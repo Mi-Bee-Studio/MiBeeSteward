@@ -9,6 +9,7 @@
 
 ### Added
 - **可验证的数据生命周期备份包（#786）**：新增内置 `backup` / `verify-backup` / `restore`，把全部顶层 SQLite 库及 uploads/fingerprints/instance-id/config 打入带 SHA-256、SQLite 完整性和 schema 版本的 manifest 备份包。恢复前完整校验、目标旁暂存、保留旧数据、支持 dry-run，默认拒绝跨核心 schema 恢复；`scripts/backup.sh` 改为零 `sqlite3` 依赖的兼容包装器。
+- **可信资产身份审查（#781）**：在既有管线已持久化的事实上构建只读身份投影与候选队列——规范化主机名、当前/别名 MAC、序列号、叶证书 TLS 指纹、活动时间窗重叠与反证。仅有 IP、厂商/型号或 OUI 绝不产生候选；畸形/占位信号会被拒绝。新增 `GET /api/v1/identity/candidates` 与 `GET /api/v1/devices/{id}/identity`，遵守能力与网络授权，支持可解释置信度过滤/分页；只有未过滤的全局清单查询才刷新进程级身份指标。资产场所新增身份审查标签页与设备详情身份标签页；设备列表以一次服务端批量请求取得当前页全部徽章，匹配仍针对完整授权清单而非仅可见页。严格仅供审查：不自动合并/拆分/改名/下发配置，无 schema 变更。OpenAPI、双生成客户端与 en/zh 文档同步。
 
 ### Fixed
 - **生产可信化 P0——公开占位凭据与可预测 HA JWT（#785）**：启动校验现在拒绝已知公开模板占位 JWT/管理员密钥；生产与 Docker 模板不再携带可直接使用的公开默认值；Home Assistant 首次启动生成密码学随机 JWT，以 0600 持久化到 `/data/steward/`，重启复用。
