@@ -394,6 +394,51 @@ func TestCandidatesIgnoreMalformedIdentitySignals(t *testing.T) {
 	require.Zero(t, out.Total, "placeholder/malformed fields must not become trusted identity evidence")
 }
 
+func TestIdentityHelperEdgeCases(t *testing.T) {
+	require.Equal(t, 2, confidenceRank(domain.IdentityConfidenceMedium))
+	require.Equal(t, 1, confidenceRank(domain.IdentityConfidenceLow))
+	require.Equal(t, 1, confidenceRank(domain.IdentityConfidence("unknown")))
+
+	for _, hostname := range []string{"", "192.0.2.1", "ab", "123", "a/b", "a\\b", "localhost", "unknown", "device", "router", "switch", "camera", "server", "nas"} {
+		require.Empty(t, normalizeHostname(hostname), hostname)
+	}
+	require.Equal(t, "node", normalizeHostname(" Node.Example.test. "))
+	require.False(t, hasASCIILetter("123"))
+	require.True(t, hasASCIILetter("1a"))
+	require.True(t, hasASCIILetter("1A"))
+
+	require.True(t, contains([]string{"a", "b"}, "b"))
+	require.False(t, contains([]string{"a", "b"}, "c"))
+	require.Equal(t, pairKey(2, 1), pairKey(1, 2))
+	require.Empty(t, placeholders(0))
+	require.Equal(t, "?,?", placeholders(2))
+	scopeSQL, scopeArgs := scopeClause(domain.Scope{}, "d")
+	require.Equal(t, " AND 0=1", scopeSQL)
+	require.Empty(t, scopeArgs)
+
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	later := now.Add(time.Hour)
+	require.False(t, temporalOverlap(domain.IdentityDevice{}, domain.IdentityDevice{LastSeen: &now}))
+	require.True(t, temporalOverlap(
+		domain.IdentityDevice{LastSeen: &now},
+		domain.IdentityDevice{FirstSeen: &now, LastSeen: &later},
+	))
+	require.True(t, temporalOverlap(
+		domain.IdentityDevice{FirstSeen: &now, LastSeen: &later},
+		domain.IdentityDevice{LastSeen: &now},
+	))
+	require.Nil(t, latestSeen(nil, nil))
+	require.Equal(t, &now, latestSeen(nil, &now))
+	require.Equal(t, &now, latestSeen(&now, nil))
+	require.Equal(t, &later, latestSeen(&now, &later))
+	require.Equal(t, &now, latestSeen(&now, &now))
+
+	require.Empty(t, parseMACAliases("not-json"))
+	require.Equal(t, []string{"aa:bb:cc:dd:ee:01", "aa:bb:cc:dd:ee:02"}, parseMACAliases(
+		`{"mac_aliases":["aa:bb:cc:dd:ee:01",42," ","aa:bb:cc:dd:ee:02"]}`,
+	))
+}
+
 func TestMetricsRefreshOnlyForUnfilteredGlobalInventory(t *testing.T) {
 	svc, db := newService(t)
 	net := sql.NullInt64{Int64: seedNetwork(t, db, "lan-a"), Valid: true}

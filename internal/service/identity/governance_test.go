@@ -446,6 +446,222 @@ func TestIdentityGovernanceValidationAndNotFound(t *testing.T) {
 	require.ErrorIs(t, err, ErrIdentityConflict)
 }
 
+func TestMergeUndoRestoresArchivedSourceMetadata(t *testing.T) {
+	svc, db := newService(t)
+	actor := seedIdentityActor(t, db)
+	networkID := seedNetwork(t, db, "identity-archive")
+	net := sql.NullInt64{Int64: networkID, Valid: true}
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	source := seedDevice(t, db, deviceSeedOptions{
+		name: "archived-source", mac: "aa:bb:cc:dd:ee:01", networkID: net, status: "offline",
+		archived: true, firstSeen: now.Add(-time.Hour), lastSeen: now,
+	})
+	target := seedDevice(t, db, deviceSeedOptions{
+		name: "active-target", mac: "aa:bb:cc:dd:ee:02", networkID: net, status: "online", firstSeen: now, lastSeen: now,
+	})
+	_, err := db.Exec(`UPDATE devices SET archive_pin='', archive_offline_days_override=17 WHERE id=?`, source)
+	require.NoError(t, err)
+
+	merge, err := svc.Merge(context.Background(), domain.Scope{Global: true}, actor, MergeInput{
+		SourceDeviceID: source, TargetDeviceID: target, Reason: "duplicate archived row",
+	})
+	require.NoError(t, err)
+	require.NotNil(t, merge.SourceArchivedAt)
+	require.Equal(t, now, *merge.SourceArchivedAt)
+	require.Empty(t, merge.SourceArchivePin)
+	require.NotNil(t, merge.SourceArchiveOfflineOverride)
+	require.Equal(t, int64(17), *merge.SourceArchiveOfflineOverride)
+
+	// An already archived source may be restored even if its old IP is now live;
+	// only a source that was active before the merge needs the IP-slot guard.
+	occupant := seedDevice(t, db, deviceSeedOptions{
+		name: "ip-occupant", mac: "aa:bb:cc:dd:ee:03", networkID: net, status: "online", firstSeen: now, lastSeen: now,
+	})
+	var sourceIP string
+	require.NoError(t, db.QueryRow(`SELECT ip_address FROM devices WHERE id=?`, source).Scan(&sourceIP))
+	_, err = db.Exec(`UPDATE devices SET ip_address=? WHERE id=?`, sourceIP, occupant)
+	require.NoError(t, err)
+	undone, err := svc.UndoMerge(context.Background(), domain.Scope{Global: true}, actor, merge.ID, UndoInput{Reason: "restore archive"})
+	require.NoError(t, err)
+	require.Equal(t, "undone", undone.Status)
+
+	var archivedAt sql.NullTime
+	var pin string
+	var override sql.NullInt64
+	require.NoError(t, db.QueryRow(`SELECT archived_at, archive_pin, archive_offline_days_override FROM devices WHERE id=?`, source).
+		Scan(&archivedAt, &pin, &override))
+	require.True(t, archivedAt.Valid)
+	require.Equal(t, now, archivedAt.Time)
+	require.Empty(t, pin)
+	require.True(t, override.Valid)
+	require.Equal(t, int64(17), override.Int64)
+	var mergedInto sql.NullInt64
+	require.NoError(t, db.QueryRow(`SELECT identity_merged_into FROM devices WHERE id=?`, source).Scan(&mergedInto))
+	require.False(t, mergedInto.Valid)
+}
+
+func TestMergeReusesApprovedSourceAliasAndRejectsForeignAlias(t *testing.T) {
+	svc, db := newService(t)
+	actor := seedIdentityActor(t, db)
+	networkID := seedNetwork(t, db, "identity-alias-conflict")
+	net := sql.NullInt64{Int64: networkID, Valid: true}
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	source := seedDevice(t, db, deviceSeedOptions{name: "source", mac: "aa:bb:cc:dd:ee:01", networkID: net, status: "online", firstSeen: now, lastSeen: now})
+	target := seedDevice(t, db, deviceSeedOptions{name: "target", mac: "aa:bb:cc:dd:ee:03", networkID: net, status: "online", firstSeen: now, lastSeen: now})
+	_, err := db.Exec(`INSERT INTO device_interfaces (device_id, if_index, mac_address, first_seen, last_seen)
+		VALUES (?, 2, 'aa:bb:cc:dd:ee:02', ?, ?)`, source, now, now)
+	require.NoError(t, err)
+	existing, err := svc.ApproveAlias(context.Background(), domain.Scope{Global: true}, actor, AliasInput{
+		MACAddress: "aa:bb:cc:dd:ee:02", DeviceID: source, Note: "already approved",
+	})
+	require.NoError(t, err)
+
+	merge, err := svc.Merge(context.Background(), domain.Scope{Global: true}, actor, MergeInput{
+		SourceDeviceID: source, TargetDeviceID: target, Reason: "same chassis",
+	})
+	require.NoError(t, err)
+	var duplicateCount int
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM identity_mac_aliases WHERE mac_address='aa:bb:cc:dd:ee:02'`).Scan(&duplicateCount))
+	require.Equal(t, 1, duplicateCount)
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM identity_mac_aliases WHERE id=? AND merge_id IS NULL AND status='approved'`, existing.ID).Scan(&duplicateCount))
+	require.Equal(t, 1, duplicateCount)
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM identity_mac_aliases WHERE mac_address='aa:bb:cc:dd:ee:01' AND merge_id=? AND status='approved'`, merge.ID).Scan(&duplicateCount))
+	require.Equal(t, 1, duplicateCount)
+
+	other := seedDevice(t, db, deviceSeedOptions{name: "other", mac: "aa:bb:cc:dd:ee:06", networkID: net, status: "online", firstSeen: now, lastSeen: now})
+	foreignSource := seedDevice(t, db, deviceSeedOptions{name: "foreign-source", mac: "aa:bb:cc:dd:ee:04", networkID: net, status: "online", firstSeen: now, lastSeen: now})
+	foreignTarget := seedDevice(t, db, deviceSeedOptions{name: "foreign-target", mac: "aa:bb:cc:dd:ee:05", networkID: net, status: "online", firstSeen: now, lastSeen: now})
+	_, err = svc.ApproveAlias(context.Background(), domain.Scope{Global: true}, actor, AliasInput{
+		MACAddress: "aa:bb:cc:dd:ee:04", DeviceID: other,
+	})
+	require.NoError(t, err)
+	_, err = svc.Merge(context.Background(), domain.Scope{Global: true}, actor, MergeInput{
+		SourceDeviceID: foreignSource, TargetDeviceID: foreignTarget, Reason: "must not steal alias",
+	})
+	require.ErrorIs(t, err, ErrIdentityConflict)
+}
+
+func TestUndoMergeWithoutNetworkUsesNullIPSlot(t *testing.T) {
+	svc, db := newService(t)
+	actor := seedIdentityActor(t, db)
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	source := seedDevice(t, db, deviceSeedOptions{name: "source", mac: "aa:bb:cc:dd:ee:01", status: "online", firstSeen: now, lastSeen: now})
+	target := seedDevice(t, db, deviceSeedOptions{name: "target", mac: "aa:bb:cc:dd:ee:02", status: "online", firstSeen: now, lastSeen: now})
+	occupant := seedDevice(t, db, deviceSeedOptions{name: "occupant", mac: "aa:bb:cc:dd:ee:03", status: "online", firstSeen: now, lastSeen: now})
+	merge, err := svc.Merge(context.Background(), domain.Scope{Global: true}, actor, MergeInput{
+		SourceDeviceID: source, TargetDeviceID: target, Reason: "duplicate",
+	})
+	require.NoError(t, err)
+	var sourceIP string
+	require.NoError(t, db.QueryRow(`SELECT ip_address FROM devices WHERE id=?`, source).Scan(&sourceIP))
+	_, err = db.Exec(`UPDATE devices SET ip_address=? WHERE id=?`, sourceIP, occupant)
+	require.NoError(t, err)
+	_, err = svc.UndoMerge(context.Background(), domain.Scope{Global: true}, actor, merge.ID, UndoInput{Reason: "restore"})
+	require.ErrorIs(t, err, ErrIdentityIPConflict)
+}
+
+func TestIdentityListsExposeScopedDurableHistory(t *testing.T) {
+	svc, db := newService(t)
+	actor := seedIdentityActor(t, db)
+	localNetwork := seedNetwork(t, db, "history-local")
+	remoteNetwork := seedNetwork(t, db, "history-remote")
+	local := sql.NullInt64{Int64: localNetwork, Valid: true}
+	remote := sql.NullInt64{Int64: remoteNetwork, Valid: true}
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	source := seedDevice(t, db, deviceSeedOptions{name: "source", mac: "aa:bb:cc:dd:ee:01", networkID: local, status: "online", firstSeen: now, lastSeen: now})
+	target := seedDevice(t, db, deviceSeedOptions{name: "target", mac: "aa:bb:cc:dd:ee:02", networkID: local, status: "online", firstSeen: now, lastSeen: now})
+	other := seedDevice(t, db, deviceSeedOptions{name: "other", mac: "aa:bb:cc:dd:ee:03", networkID: remote, status: "online", firstSeen: now, lastSeen: now})
+	merge, err := svc.Merge(context.Background(), domain.Scope{Global: true}, actor, MergeInput{
+		SourceDeviceID: source, TargetDeviceID: target, Reason: "duplicate",
+	})
+	require.NoError(t, err)
+	_, err = svc.ApproveAlias(context.Background(), domain.Scope{Global: true}, actor, AliasInput{MACAddress: "aa:bb:cc:dd:ee:88", DeviceID: target})
+	require.NoError(t, err)
+	_, err = svc.ApproveAlias(context.Background(), domain.Scope{Global: true}, actor, AliasInput{MACAddress: "aa:bb:cc:dd:ee:99", DeviceID: other})
+	require.NoError(t, err)
+
+	scope := domain.Scope{NetworkIDs: []int64{localNetwork}}
+	merges, err := svc.ListMerges(context.Background(), scope, "all", 50, 0)
+	require.NoError(t, err)
+	require.Equal(t, 1, merges.Total)
+	require.Len(t, merges.Merges, 1)
+	require.Equal(t, merge.ID, merges.Merges[0].ID)
+	_, err = svc.UndoMerge(context.Background(), scope, actor, merge.ID, UndoInput{Reason: "distinct"})
+	require.NoError(t, err)
+	active, err := svc.ListMerges(context.Background(), scope, "active", 50, 0)
+	require.NoError(t, err)
+	require.Zero(t, active.Total)
+	undone, err := svc.ListMerges(context.Background(), scope, "undone", 50, 0)
+	require.NoError(t, err)
+	require.Equal(t, 1, undone.Total)
+	require.Equal(t, "undone", undone.Merges[0].Status)
+
+	aliases, err := svc.ListAliases(context.Background(), scope, "all", 50, 0)
+	require.NoError(t, err)
+	require.Equal(t, 2, aliases.Total)
+	require.Len(t, aliases.Aliases, 2)
+	approved, err := svc.ListAliases(context.Background(), scope, "approved", 50, 0)
+	require.NoError(t, err)
+	require.Equal(t, 1, approved.Total)
+	revoked, err := svc.ListAliases(context.Background(), scope, "revoked", 50, 0)
+	require.NoError(t, err)
+	require.Equal(t, 1, revoked.Total)
+	global, err := svc.ListAliases(context.Background(), domain.Scope{Global: true}, "all", 50, 0)
+	require.NoError(t, err)
+	require.Equal(t, 3, global.Total)
+}
+
+func TestCenterObservationResolutionAndDefaults(t *testing.T) {
+	svc, db := newService(t)
+	networkID := seedNetwork(t, db, "observation-defaults")
+	net := sql.NullInt64{Int64: networkID, Valid: true}
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	device := seedDevice(t, db, deviceSeedOptions{name: "asset", mac: "aa:bb:cc:dd:ee:01", networkID: net, status: "online", firstSeen: now, lastSeen: now})
+
+	resolved, err := svc.resolveObservationDevice(context.Background(), "aa:bb:cc:dd:ee:01")
+	require.NoError(t, err)
+	require.Equal(t, device, resolved)
+	resolved, err = svc.resolveObservationDevice(context.Background(), "aa:bb:cc:dd:ee:02")
+	require.NoError(t, err)
+	require.Nil(t, resolved)
+	alias, err := svc.ApproveAlias(context.Background(), domain.Scope{Global: true}, seedIdentityActor(t, db), AliasInput{
+		MACAddress: "aa:bb:cc:dd:ee:02", DeviceID: device,
+	})
+	require.NoError(t, err)
+	resolved, err = svc.resolveObservationDevice(context.Background(), alias.MACAddress)
+	require.NoError(t, err)
+	require.Equal(t, device, resolved)
+	require.NoError(t, svc.RecordCenterObservation(context.Background(), CenterObservation{
+		Source: "dhcp_leases", IPAddress: "192.0.2.201", MACAddress: alias.MACAddress,
+		NetworkID: networkID, ObservedAt: now,
+	}))
+	var resolvedDevice, resolvedNetwork int64
+	require.NoError(t, db.QueryRow(`SELECT device_id, network_id FROM identity_observations WHERE mac_address=?`, alias.MACAddress).
+		Scan(&resolvedDevice, &resolvedNetwork))
+	require.Equal(t, device, resolvedDevice)
+	require.Equal(t, networkID, resolvedNetwork)
+
+	require.NoError(t, svc.RecordCenterObservation(context.Background(), CenterObservation{
+		Source: "arp_cache", IPAddress: "192.0.2.200", MACAddress: "aa:bb:cc:dd:ee:fe",
+		Details: map[string]string{"interface": " eth0 ", "hostname": strings.Repeat("x", 257)},
+	}))
+	var deviceID sql.NullInt64
+	var network sql.NullInt64
+	var observedAt sql.NullTime
+	var details string
+	require.NoError(t, db.QueryRow(`SELECT device_id, network_id, observed_at, details_json FROM identity_observations WHERE mac_address='aa:bb:cc:dd:ee:fe'`).
+		Scan(&deviceID, &network, &observedAt, &details))
+	require.False(t, deviceID.Valid)
+	require.False(t, network.Valid)
+	require.True(t, observedAt.Valid)
+	require.Equal(t, svc.now().UTC(), observedAt.Time)
+	require.JSONEq(t, `{"interface":"eth0"}`, details)
+
+	timeline, err := svc.Timeline(context.Background(), domain.Scope{Global: true}, device, 999)
+	require.NoError(t, err)
+	require.Equal(t, 500, timeline.Limit)
+}
+
 func mustParseID(t *testing.T, value string) int64 {
 	t.Helper()
 	id, err := strconv.ParseInt(strings.TrimPrefix(value, "merge:"), 10, 64)
