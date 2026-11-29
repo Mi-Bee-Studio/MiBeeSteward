@@ -204,6 +204,90 @@ func (e ChangeLogEntryChangeType) Valid() bool {
 	}
 }
 
+// Defines values for CopilotExplanationAiGenerated.
+const (
+	True CopilotExplanationAiGenerated = true
+)
+
+// Valid indicates whether the value is a known member of the CopilotExplanationAiGenerated enum.
+func (e CopilotExplanationAiGenerated) Valid() bool {
+	switch e {
+	case True:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CopilotSettingsPrivacySchemaVersion.
+const (
+	CopilotSettingsPrivacySchemaVersionN1 CopilotSettingsPrivacySchemaVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the CopilotSettingsPrivacySchemaVersion enum.
+func (e CopilotSettingsPrivacySchemaVersion) Valid() bool {
+	switch e {
+	case CopilotSettingsPrivacySchemaVersionN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CopilotSettingsProviderType.
+const (
+	CopilotSettingsProviderTypeOpenai           CopilotSettingsProviderType = "openai"
+	CopilotSettingsProviderTypeOpenaiCompatible CopilotSettingsProviderType = "openai_compatible"
+)
+
+// Valid indicates whether the value is a known member of the CopilotSettingsProviderType enum.
+func (e CopilotSettingsProviderType) Valid() bool {
+	switch e {
+	case CopilotSettingsProviderTypeOpenai:
+		return true
+	case CopilotSettingsProviderTypeOpenaiCompatible:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CopilotSettingsSource.
+const (
+	CopilotSettingsSourceConfig  CopilotSettingsSource = "config"
+	CopilotSettingsSourceOverlay CopilotSettingsSource = "overlay"
+)
+
+// Valid indicates whether the value is a known member of the CopilotSettingsSource enum.
+func (e CopilotSettingsSource) Valid() bool {
+	switch e {
+	case CopilotSettingsSourceConfig:
+		return true
+	case CopilotSettingsSourceOverlay:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CopilotSettingsWriteProviderType.
+const (
+	CopilotSettingsWriteProviderTypeOpenai           CopilotSettingsWriteProviderType = "openai"
+	CopilotSettingsWriteProviderTypeOpenaiCompatible CopilotSettingsWriteProviderType = "openai_compatible"
+)
+
+// Valid indicates whether the value is a known member of the CopilotSettingsWriteProviderType enum.
+func (e CopilotSettingsWriteProviderType) Valid() bool {
+	switch e {
+	case CopilotSettingsWriteProviderTypeOpenai:
+		return true
+	case CopilotSettingsWriteProviderTypeOpenaiCompatible:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DashboardConfigDataSource.
 const (
 	Builtin    DashboardConfigDataSource = "builtin"
@@ -576,6 +660,24 @@ func (e DossierEntryKind) Valid() bool {
 	case DossierEntryKindDocument:
 		return true
 	case DossierEntryKindSighting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExplainDiagnosisRequestLocale.
+const (
+	En ExplainDiagnosisRequestLocale = "en"
+	Zh ExplainDiagnosisRequestLocale = "zh"
+)
+
+// Valid indicates whether the value is a known member of the ExplainDiagnosisRequestLocale enum.
+func (e ExplainDiagnosisRequestLocale) Valid() bool {
+	switch e {
+	case En:
+		return true
+	case Zh:
 		return true
 	default:
 		return false
@@ -2115,6 +2217,96 @@ type ChangeLogEntry struct {
 // ChangeLogEntryChangeType defines model for ChangeLogEntry.ChangeType.
 type ChangeLogEntryChangeType string
 
+// CopilotExplanation Ephemeral AI-generated advice; deterministic diagnosis remains authoritative
+type CopilotExplanation struct {
+	AiGenerated CopilotExplanationAiGenerated `json:"ai_generated"`
+	Caveats     []string                      `json:"caveats"`
+	Findings    []CopilotFindingExplanation   `json:"findings"`
+	GeneratedAt time.Time                     `json:"generated_at"`
+	Model       string                        `json:"model"`
+	Provider    string                        `json:"provider"`
+	Summary     string                        `json:"summary"`
+	Truncated   bool                          `json:"truncated"`
+	Usage       CopilotTokenUsage             `json:"usage"`
+}
+
+// CopilotExplanationAiGenerated defines model for CopilotExplanation.AiGenerated.
+type CopilotExplanationAiGenerated bool
+
+// CopilotFindingExplanation defines model for CopilotFindingExplanation.
+type CopilotFindingExplanation struct {
+	// EvidenceIndices Indices into that finding's deterministic evidence array
+	EvidenceIndices []int  `json:"evidence_indices"`
+	Explanation     string `json:"explanation"`
+
+	// FindingIndex Index into the deterministic diagnosis findings array
+	FindingIndex int `json:"finding_index"`
+}
+
+// CopilotSettings defines model for CopilotSettings.
+type CopilotSettings struct {
+	// ApiKeyConfigured Whether a YAML/env key exists; the key is never returned
+	ApiKeyConfigured     bool                                `json:"api_key_configured"`
+	Enabled              bool                                `json:"enabled"`
+	MaxConcurrency       int                                 `json:"max_concurrency"`
+	MaxInputBytes        int                                 `json:"max_input_bytes"`
+	MaxInputTokens       int                                 `json:"max_input_tokens"`
+	MaxOutputTokens      int                                 `json:"max_output_tokens"`
+	MaxRequestsPerDay    int                                 `json:"max_requests_per_day"`
+	MaxTokensPerDay      int                                 `json:"max_tokens_per_day"`
+	PrivacySchemaVersion CopilotSettingsPrivacySchemaVersion `json:"privacy_schema_version"`
+	ProviderBaseUrl      string                              `json:"provider_base_url"`
+	ProviderModel        string                              `json:"provider_model"`
+	ProviderType         CopilotSettingsProviderType         `json:"provider_type"`
+	Source               CopilotSettingsSource               `json:"source"`
+	TimeoutSeconds       int                                 `json:"timeout_seconds"`
+}
+
+// CopilotSettingsPrivacySchemaVersion defines model for CopilotSettings.PrivacySchemaVersion.
+type CopilotSettingsPrivacySchemaVersion int
+
+// CopilotSettingsProviderType defines model for CopilotSettings.ProviderType.
+type CopilotSettingsProviderType string
+
+// CopilotSettingsSource defines model for CopilotSettings.Source.
+type CopilotSettingsSource string
+
+// CopilotSettingsWrite defines model for CopilotSettingsWrite.
+type CopilotSettingsWrite struct {
+	Enabled           bool                             `json:"enabled"`
+	MaxConcurrency    int                              `json:"max_concurrency"`
+	MaxInputBytes     int                              `json:"max_input_bytes"`
+	MaxInputTokens    int                              `json:"max_input_tokens"`
+	MaxOutputTokens   int                              `json:"max_output_tokens"`
+	MaxRequestsPerDay int                              `json:"max_requests_per_day"`
+	MaxTokensPerDay   int                              `json:"max_tokens_per_day"`
+	ProviderBaseUrl   string                           `json:"provider_base_url"`
+	ProviderModel     string                           `json:"provider_model"`
+	ProviderType      CopilotSettingsWriteProviderType `json:"provider_type"`
+	TimeoutSeconds    int                              `json:"timeout_seconds"`
+}
+
+// CopilotSettingsWriteProviderType defines model for CopilotSettingsWrite.ProviderType.
+type CopilotSettingsWriteProviderType string
+
+// CopilotStatus defines model for CopilotStatus.
+type CopilotStatus struct {
+	// Configured Effective provider configuration passed validation
+	Configured bool `json:"configured"`
+
+	// Enabled Enabled and ready to use
+	Enabled        bool    `json:"enabled"`
+	ProviderModel  *string `json:"provider_model,omitempty"`
+	TimeoutSeconds int     `json:"timeout_seconds"`
+}
+
+// CopilotTokenUsage defines model for CopilotTokenUsage.
+type CopilotTokenUsage struct {
+	CompletionTokens int `json:"completion_tokens"`
+	PromptTokens     int `json:"prompt_tokens"`
+	TotalTokens      int `json:"total_tokens"`
+}
+
 // DashboardConfig Saved dashboard widget card (db.DashboardConfig, id is an integer)
 type DashboardConfig struct {
 	CreatedAt  time.Time                 `json:"created_at"`
@@ -2596,6 +2788,14 @@ type Error struct {
 	// Error Human-readable message (single-field error model)
 	Error string `json:"error"`
 }
+
+// ExplainDiagnosisRequest defines model for ExplainDiagnosisRequest.
+type ExplainDiagnosisRequest struct {
+	Locale *ExplainDiagnosisRequestLocale `json:"locale,omitempty"`
+}
+
+// ExplainDiagnosisRequestLocale defines model for ExplainDiagnosisRequest.Locale.
+type ExplainDiagnosisRequestLocale string
 
 // HeartbeatConfig One heartbeat probe row. NOTE enabled is 0/1 on the wire (SQLite INTEGER column), not a JSON boolean.
 type HeartbeatConfig struct {
@@ -4548,6 +4748,9 @@ type PostDevicesIdArchiveJSONRequestBody PostDevicesIdArchiveJSONBody
 // PutDevicesIdArchiveSettingsJSONRequestBody defines body for PutDevicesIdArchiveSettings for application/json ContentType.
 type PutDevicesIdArchiveSettingsJSONRequestBody PutDevicesIdArchiveSettingsJSONBody
 
+// PostDevicesIdDiagnosisExplanationsJSONRequestBody defines body for PostDevicesIdDiagnosisExplanations for application/json ContentType.
+type PostDevicesIdDiagnosisExplanationsJSONRequestBody = ExplainDiagnosisRequest
+
 // PostDevicesIdRestoreJSONRequestBody defines body for PostDevicesIdRestore for application/json ContentType.
 type PostDevicesIdRestoreJSONRequestBody PostDevicesIdRestoreJSONBody
 
@@ -4562,6 +4765,9 @@ type PostFingerprintsMultipartRequestBody PostFingerprintsMultipartBody
 
 // PutFingerprintsMultipartRequestBody defines body for PutFingerprints for multipart/form-data ContentType.
 type PutFingerprintsMultipartRequestBody PutFingerprintsMultipartBody
+
+// PutSettingsCopilotJSONRequestBody defines body for PutSettingsCopilot for application/json ContentType.
+type PutSettingsCopilotJSONRequestBody = CopilotSettingsWrite
 
 // PutSettingsProbesJSONRequestBody defines body for PutSettingsProbes for application/json ContentType.
 type PutSettingsProbesJSONRequestBody PutSettingsProbesJSONBody
@@ -5344,6 +5550,11 @@ type ClientInterface interface {
 	// Corresponds with GET /changes/watch (the `GetChangesWatch` operationId).
 	GetChangesWatch(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetCopilotStatus Whether Copilot is enabled and ready for operator-triggered explanations
+	//
+	// Corresponds with GET /copilot/status (the `GetCopilotStatus` operationId).
+	GetCopilotStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDashboardConfigs Saved dashboard configurations ({configs,total})
 	//
 	// Corresponds with GET /dashboard/configs (the `GetDashboardConfigs` operationId).
@@ -5478,6 +5689,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /devices/{id}/diagnosis (the `GetDevicesIdDiagnosis` operationId).
 	GetDevicesIdDiagnosis(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostDevicesIdDiagnosisExplanationsWithBody Explicitly request an AI explanation of existing diagnosis evidence (#788)
+	//
+	// Operator-only, read-only and never invoked automatically. The server projects the deterministic diagnosis into a typed allowlist, removes direct identifiers/free text, enforces timeout/concurrency/daily token budgets, and validates every model evidence reference. AI output is advisory and cannot execute tools or mutate assets.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /devices/{id}/diagnosis/explanations (the `PostDevicesIdDiagnosisExplanations` operationId).
+	PostDevicesIdDiagnosisExplanationsWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostDevicesIdDiagnosisExplanations Explicitly request an AI explanation of existing diagnosis evidence (#788)
+	//
+	// Operator-only, read-only and never invoked automatically. The server projects the deterministic diagnosis into a typed allowlist, removes direct identifiers/free text, enforces timeout/concurrency/daily token budgets, and validates every model evidence reference. AI output is advisory and cannot execute tools or mutate assets.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /devices/{id}/diagnosis/explanations (the `PostDevicesIdDiagnosisExplanations` operationId).
+	PostDevicesIdDiagnosisExplanations(ctx context.Context, id Id, body PostDevicesIdDiagnosisExplanationsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDevicesIdDocuments Documents linked to a device
 	//
@@ -6061,6 +6290,25 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /settings/auth (the `PutSettingsAuth` operationId).
 	PutSettingsAuth(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSettingsCopilot Effective secret-free AI Copilot settings (admin; overlay > YAML)
+	//
+	// Corresponds with GET /settings/copilot (the `GetSettingsCopilot` operationId).
+	GetSettingsCopilot(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutSettingsCopilotWithBody Replace the secret-free Copilot policy (admin; takes effect immediately)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /settings/copilot (the `PutSettingsCopilot` operationId).
+	PutSettingsCopilotWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutSettingsCopilot Replace the secret-free Copilot policy (admin; takes effect immediately)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /settings/copilot (the `PutSettingsCopilot` operationId).
+	PutSettingsCopilot(ctx context.Context, body PutSettingsCopilotJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSettingsProbes Effective probe policy switches (egress-quality matrix + autogen; DB overlay > YAML, absent quality key defaults ON)
 	//
@@ -6911,6 +7159,21 @@ func (c *Client) GetChangesWatch(ctx context.Context, reqEditors ...RequestEdito
 	return c.Client.Do(req)
 }
 
+// GetCopilotStatus Whether Copilot is enabled and ready for operator-triggered explanations
+//
+// Corresponds with GET /copilot/status (the `GetCopilotStatus` operationId).
+func (c *Client) GetCopilotStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCopilotStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetDashboardConfigs Saved dashboard configurations ({configs,total})
 //
 // Corresponds with GET /dashboard/configs (the `GetDashboardConfigs` operationId).
@@ -7286,6 +7549,44 @@ func (c *Client) GetDevicesIdConfigsConfigId(ctx context.Context, id Id, configI
 // Corresponds with GET /devices/{id}/diagnosis (the `GetDevicesIdDiagnosis` operationId).
 func (c *Client) GetDevicesIdDiagnosis(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDevicesIdDiagnosisRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostDevicesIdDiagnosisExplanationsWithBody Explicitly request an AI explanation of existing diagnosis evidence (#788)
+//
+// Operator-only, read-only and never invoked automatically. The server projects the deterministic diagnosis into a typed allowlist, removes direct identifiers/free text, enforces timeout/concurrency/daily token budgets, and validates every model evidence reference. AI output is advisory and cannot execute tools or mutate assets.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /devices/{id}/diagnosis/explanations (the `PostDevicesIdDiagnosisExplanations` operationId).
+func (c *Client) PostDevicesIdDiagnosisExplanationsWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostDevicesIdDiagnosisExplanationsRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostDevicesIdDiagnosisExplanations Explicitly request an AI explanation of existing diagnosis evidence (#788)
+//
+// Operator-only, read-only and never invoked automatically. The server projects the deterministic diagnosis into a typed allowlist, removes direct identifiers/free text, enforces timeout/concurrency/daily token budgets, and validates every model evidence reference. AI output is advisory and cannot execute tools or mutate assets.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /devices/{id}/diagnosis/explanations (the `PostDevicesIdDiagnosisExplanations` operationId).
+func (c *Client) PostDevicesIdDiagnosisExplanations(ctx context.Context, id Id, body PostDevicesIdDiagnosisExplanationsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostDevicesIdDiagnosisExplanationsRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8979,6 +9280,55 @@ func (c *Client) GetSettingsAuth(ctx context.Context, reqEditors ...RequestEdito
 // Corresponds with PUT /settings/auth (the `PutSettingsAuth` operationId).
 func (c *Client) PutSettingsAuth(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutSettingsAuthRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSettingsCopilot Effective secret-free AI Copilot settings (admin; overlay > YAML)
+//
+// Corresponds with GET /settings/copilot (the `GetSettingsCopilot` operationId).
+func (c *Client) GetSettingsCopilot(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSettingsCopilotRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutSettingsCopilotWithBody Replace the secret-free Copilot policy (admin; takes effect immediately)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /settings/copilot (the `PutSettingsCopilot` operationId).
+func (c *Client) PutSettingsCopilotWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutSettingsCopilotRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutSettingsCopilot Replace the secret-free Copilot policy (admin; takes effect immediately)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /settings/copilot (the `PutSettingsCopilot` operationId).
+func (c *Client) PutSettingsCopilot(ctx context.Context, body PutSettingsCopilotJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutSettingsCopilotRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10969,6 +11319,33 @@ func NewGetChangesWatchRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetCopilotStatusRequest constructs an http.Request for the GetCopilotStatus method
+func NewGetCopilotStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/copilot/status")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetDashboardConfigsRequest constructs an http.Request for the GetDashboardConfigs method
 func NewGetDashboardConfigsRequest(server string) (*http.Request, error) {
 	var err error
@@ -11990,6 +12367,53 @@ func NewGetDevicesIdDiagnosisRequest(server string, id Id) (*http.Request, error
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewPostDevicesIdDiagnosisExplanationsRequest calls the generic PostDevicesIdDiagnosisExplanations builder with application/json body
+func NewPostDevicesIdDiagnosisExplanationsRequest(server string, id Id, body PostDevicesIdDiagnosisExplanationsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostDevicesIdDiagnosisExplanationsRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPostDevicesIdDiagnosisExplanationsRequestWithBody constructs an http.Request for the PostDevicesIdDiagnosisExplanations method, with any body, and a specified content type
+func NewPostDevicesIdDiagnosisExplanationsRequestWithBody(server string, id Id, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/devices/%s/diagnosis/explanations", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -16482,6 +16906,73 @@ func NewPutSettingsAuthRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetSettingsCopilotRequest constructs an http.Request for the GetSettingsCopilot method
+func NewGetSettingsCopilotRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/settings/copilot")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutSettingsCopilotRequest calls the generic PutSettingsCopilot builder with application/json body
+func NewPutSettingsCopilotRequest(server string, body PutSettingsCopilotJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutSettingsCopilotRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPutSettingsCopilotRequestWithBody constructs an http.Request for the PutSettingsCopilot method, with any body, and a specified content type
+func NewPutSettingsCopilotRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/settings/copilot")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetSettingsProbesRequest constructs an http.Request for the GetSettingsProbes method
 func NewGetSettingsProbesRequest(server string) (*http.Request, error) {
 	var err error
@@ -17978,6 +18469,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /changes/watch (the `GetChangesWatch` operationId).
 	GetChangesWatchWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetChangesWatchResponse, error)
 
+	// GetCopilotStatusWithResponse Whether Copilot is enabled and ready for operator-triggered explanations
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /copilot/status (the `GetCopilotStatus` operationId).
+	GetCopilotStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCopilotStatusResponse, error)
+
 	// GetDashboardConfigsWithResponse Saved dashboard configurations ({configs,total})
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -18154,6 +18652,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /devices/{id}/diagnosis (the `GetDevicesIdDiagnosis` operationId).
 	GetDevicesIdDiagnosisWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*GetDevicesIdDiagnosisResponse, error)
+
+	// PostDevicesIdDiagnosisExplanationsWithBodyWithResponse Explicitly request an AI explanation of existing diagnosis evidence (#788)
+	//
+	// Operator-only, read-only and never invoked automatically. The server projects the deterministic diagnosis into a typed allowlist, removes direct identifiers/free text, enforces timeout/concurrency/daily token budgets, and validates every model evidence reference. AI output is advisory and cannot execute tools or mutate assets.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /devices/{id}/diagnosis/explanations (the `PostDevicesIdDiagnosisExplanations` operationId).
+	PostDevicesIdDiagnosisExplanationsWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostDevicesIdDiagnosisExplanationsResponse, error)
+
+	// PostDevicesIdDiagnosisExplanationsWithResponse Explicitly request an AI explanation of existing diagnosis evidence (#788)
+	//
+	// Operator-only, read-only and never invoked automatically. The server projects the deterministic diagnosis into a typed allowlist, removes direct identifiers/free text, enforces timeout/concurrency/daily token budgets, and validates every model evidence reference. AI output is advisory and cannot execute tools or mutate assets.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /devices/{id}/diagnosis/explanations (the `PostDevicesIdDiagnosisExplanations` operationId).
+	PostDevicesIdDiagnosisExplanationsWithResponse(ctx context.Context, id Id, body PostDevicesIdDiagnosisExplanationsJSONRequestBody, reqEditors ...RequestEditorFn) (*PostDevicesIdDiagnosisExplanationsResponse, error)
 
 	// GetDevicesIdDocumentsWithResponse Documents linked to a device
 	//
@@ -18945,6 +19461,27 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /settings/auth (the `PutSettingsAuth` operationId).
 	PutSettingsAuthWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PutSettingsAuthResponse, error)
+
+	// GetSettingsCopilotWithResponse Effective secret-free AI Copilot settings (admin; overlay > YAML)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /settings/copilot (the `GetSettingsCopilot` operationId).
+	GetSettingsCopilotWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSettingsCopilotResponse, error)
+
+	// PutSettingsCopilotWithBodyWithResponse Replace the secret-free Copilot policy (admin; takes effect immediately)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /settings/copilot (the `PutSettingsCopilot` operationId).
+	PutSettingsCopilotWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutSettingsCopilotResponse, error)
+
+	// PutSettingsCopilotWithResponse Replace the secret-free Copilot policy (admin; takes effect immediately)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /settings/copilot (the `PutSettingsCopilot` operationId).
+	PutSettingsCopilotWithResponse(ctx context.Context, body PutSettingsCopilotJSONRequestBody, reqEditors ...RequestEditorFn) (*PutSettingsCopilotResponse, error)
 
 	// GetSettingsProbesWithResponse Effective probe policy switches (egress-quality matrix + autogen; DB overlay > YAML, absent quality key defaults ON)
 	//
@@ -20673,6 +21210,47 @@ func (r GetChangesWatchResponse) ContentType() string {
 	return ""
 }
 
+type GetCopilotStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CopilotStatus
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCopilotStatusResponse) GetJSON200() *CopilotStatus {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCopilotStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCopilotStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCopilotStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCopilotStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDashboardConfigsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21603,6 +22181,110 @@ func (r GetDevicesIdDiagnosisResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetDevicesIdDiagnosisResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostDevicesIdDiagnosisExplanationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CopilotExplanation
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostDevicesIdDiagnosisExplanationsResponse) GetJSON200() *CopilotExplanation {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostDevicesIdDiagnosisExplanationsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostDevicesIdDiagnosisExplanationsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostDevicesIdDiagnosisExplanationsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostDevicesIdDiagnosisExplanationsResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r PostDevicesIdDiagnosisExplanationsResponse) GetJSON413() *Error {
+	return r.JSON413
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PostDevicesIdDiagnosisExplanationsResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r PostDevicesIdDiagnosisExplanationsResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PostDevicesIdDiagnosisExplanationsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r PostDevicesIdDiagnosisExplanationsResponse) GetJSON504() *Error {
+	return r.JSON504
+}
+
+// GetBody returns the raw response body bytes
+func (r PostDevicesIdDiagnosisExplanationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostDevicesIdDiagnosisExplanationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostDevicesIdDiagnosisExplanationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostDevicesIdDiagnosisExplanationsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25944,6 +26626,102 @@ func (r PutSettingsAuthResponse) ContentType() string {
 	return ""
 }
 
+type GetSettingsCopilotResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CopilotSettings
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSettingsCopilotResponse) GetJSON200() *CopilotSettings {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSettingsCopilotResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSettingsCopilotResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSettingsCopilotResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSettingsCopilotResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutSettingsCopilotResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CopilotSettings
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutSettingsCopilotResponse) GetJSON200() *CopilotSettings {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutSettingsCopilotResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PutSettingsCopilotResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutSettingsCopilotResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutSettingsCopilotResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutSettingsCopilotResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutSettingsCopilotResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetSettingsProbesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -27666,6 +28444,19 @@ func (c *ClientWithResponses) GetChangesWatchWithResponse(ctx context.Context, r
 	return ParseGetChangesWatchResponse(rsp)
 }
 
+// GetCopilotStatusWithResponse Whether Copilot is enabled and ready for operator-triggered explanations
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /copilot/status (the `GetCopilotStatus` operationId).
+func (c *ClientWithResponses) GetCopilotStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCopilotStatusResponse, error) {
+	rsp, err := c.GetCopilotStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCopilotStatusResponse(rsp)
+}
+
 // GetDashboardConfigsWithResponse Saved dashboard configurations ({configs,total})
 //
 // Returns a wrapper object for the known response body format(s).
@@ -27991,6 +28782,36 @@ func (c *ClientWithResponses) GetDevicesIdDiagnosisWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseGetDevicesIdDiagnosisResponse(rsp)
+}
+
+// PostDevicesIdDiagnosisExplanationsWithBodyWithResponse Explicitly request an AI explanation of existing diagnosis evidence (#788)
+//
+// Operator-only, read-only and never invoked automatically. The server projects the deterministic diagnosis into a typed allowlist, removes direct identifiers/free text, enforces timeout/concurrency/daily token budgets, and validates every model evidence reference. AI output is advisory and cannot execute tools or mutate assets.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /devices/{id}/diagnosis/explanations (the `PostDevicesIdDiagnosisExplanations` operationId).
+func (c *ClientWithResponses) PostDevicesIdDiagnosisExplanationsWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostDevicesIdDiagnosisExplanationsResponse, error) {
+	rsp, err := c.PostDevicesIdDiagnosisExplanationsWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostDevicesIdDiagnosisExplanationsResponse(rsp)
+}
+
+// PostDevicesIdDiagnosisExplanationsWithResponse Explicitly request an AI explanation of existing diagnosis evidence (#788)
+//
+// Operator-only, read-only and never invoked automatically. The server projects the deterministic diagnosis into a typed allowlist, removes direct identifiers/free text, enforces timeout/concurrency/daily token budgets, and validates every model evidence reference. AI output is advisory and cannot execute tools or mutate assets.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /devices/{id}/diagnosis/explanations (the `PostDevicesIdDiagnosisExplanations` operationId).
+func (c *ClientWithResponses) PostDevicesIdDiagnosisExplanationsWithResponse(ctx context.Context, id Id, body PostDevicesIdDiagnosisExplanationsJSONRequestBody, reqEditors ...RequestEditorFn) (*PostDevicesIdDiagnosisExplanationsResponse, error) {
+	rsp, err := c.PostDevicesIdDiagnosisExplanations(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostDevicesIdDiagnosisExplanationsResponse(rsp)
 }
 
 // GetDevicesIdDocumentsWithResponse Documents linked to a device
@@ -29450,6 +30271,45 @@ func (c *ClientWithResponses) PutSettingsAuthWithResponse(ctx context.Context, r
 	return ParsePutSettingsAuthResponse(rsp)
 }
 
+// GetSettingsCopilotWithResponse Effective secret-free AI Copilot settings (admin; overlay > YAML)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /settings/copilot (the `GetSettingsCopilot` operationId).
+func (c *ClientWithResponses) GetSettingsCopilotWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSettingsCopilotResponse, error) {
+	rsp, err := c.GetSettingsCopilot(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSettingsCopilotResponse(rsp)
+}
+
+// PutSettingsCopilotWithBodyWithResponse Replace the secret-free Copilot policy (admin; takes effect immediately)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /settings/copilot (the `PutSettingsCopilot` operationId).
+func (c *ClientWithResponses) PutSettingsCopilotWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutSettingsCopilotResponse, error) {
+	rsp, err := c.PutSettingsCopilotWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutSettingsCopilotResponse(rsp)
+}
+
+// PutSettingsCopilotWithResponse Replace the secret-free Copilot policy (admin; takes effect immediately)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /settings/copilot (the `PutSettingsCopilot` operationId).
+func (c *ClientWithResponses) PutSettingsCopilotWithResponse(ctx context.Context, body PutSettingsCopilotJSONRequestBody, reqEditors ...RequestEditorFn) (*PutSettingsCopilotResponse, error) {
+	rsp, err := c.PutSettingsCopilot(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutSettingsCopilotResponse(rsp)
+}
+
 // GetSettingsProbesWithResponse Effective probe policy switches (egress-quality matrix + autogen; DB overlay > YAML, absent quality key defaults ON)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -30792,6 +31652,32 @@ func ParseGetChangesWatchResponse(rsp *http.Response) (*GetChangesWatchResponse,
 	return response, nil
 }
 
+// ParseGetCopilotStatusResponse parses an HTTP response from a GetCopilotStatusWithResponse call
+func ParseGetCopilotStatusResponse(rsp *http.Response) (*GetCopilotStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCopilotStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CopilotStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDashboardConfigsResponse parses an HTTP response from a GetDashboardConfigsWithResponse call
 func ParseGetDashboardConfigsResponse(rsp *http.Response) (*GetDashboardConfigsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -31359,6 +32245,95 @@ func ParseGetDevicesIdDiagnosisResponse(rsp *http.Response) (*GetDevicesIdDiagno
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostDevicesIdDiagnosisExplanationsResponse parses an HTTP response from a PostDevicesIdDiagnosisExplanationsWithResponse call
+func ParsePostDevicesIdDiagnosisExplanationsResponse(rsp *http.Response) (*PostDevicesIdDiagnosisExplanationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostDevicesIdDiagnosisExplanationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CopilotExplanation
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
 
 	}
 
@@ -33966,6 +34941,72 @@ func ParsePutSettingsAuthResponse(rsp *http.Response) (*PutSettingsAuthResponse,
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetSettingsCopilotResponse parses an HTTP response from a GetSettingsCopilotWithResponse call
+func ParseGetSettingsCopilotResponse(rsp *http.Response) (*GetSettingsCopilotResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSettingsCopilotResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CopilotSettings
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutSettingsCopilotResponse parses an HTTP response from a PutSettingsCopilotWithResponse call
+func ParsePutSettingsCopilotResponse(rsp *http.Response) (*PutSettingsCopilotResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutSettingsCopilotResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CopilotSettings
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

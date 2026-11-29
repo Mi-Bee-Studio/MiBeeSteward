@@ -372,6 +372,8 @@ sudo systemctl start mibee-steward
 
 ## 升级
 
+> **Schema v12（#788，不就地升级）**：可选 AI Copilot 新增仅计数的每日用量账本。从 schema v11 升级需备份 → 新库 → 重扫；Copilot 设置与用量计数不迁移。`copilot.enabled=false`（默认）时不会创建 AI 客户端、worker 或外网请求。
+
 > **v0.10.0 重要升级说明（schema v9 → v10 → v11，不就地升级）**：从 v0.9.x 或更早数据库升级时，先运行 `scripts/backup.sh` 备份，再删除旧数据库并从全新数据库启动，最后重新扫描回填。**拨测历史序列会清零，归档条目不会随重建保留**，会在设备离线周期中重新积累。v11 内部的小版本升级仍只需替换二进制。agent 建议同步升级到 **0.2.4**；旧 agent 仍可上报，但 HostNet 归因、SNTP 时钟偏移、UDP DNS 重传与链式压缩指针解析等新能力需要 0.2.4。
 
 ### v0.9.x → v0.10.0 跨界操作

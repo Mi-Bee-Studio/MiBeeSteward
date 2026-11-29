@@ -127,6 +127,12 @@ The settings page also covers profile, password change, TOTP two-factor, and the
 
 ![Settings](images/settings.webp)
 
+## AI & Privacy
+
+**Settings → AI & Privacy** configures the optional Copilot (#788). It is default-off; no provider client, worker or outbound request exists while disabled. The form is secret-free: cloud API keys are supplied through YAML or `MIBEE_COPILOT_PROVIDER_API_KEY`, never entered into or returned by the browser. Local OpenAI-compatible endpoints may omit a key.
+
+On a device's Network Diagnosis panel, operators/admins can explicitly choose **Explain evidence with AI**. The UI shows disabled/loading/error/retry states, an AI-generated disclaimer, model/provider/time, token usage and truncation. Explanations are plain text and cite the existing deterministic finding/evidence indices; they cannot execute actions or alter the diagnosis. Only typed, pseudonymized facts are sent—never raw identifiers, free-text evidence, credentials, attachments, packets or full device JSON. Prompts/responses/explanations are not persisted by Steward; provider retention is outside its control.
+
 ## Credential Vault
 
 SNMPv3 (USM authNoPriv / authPriv) and SSH credentials live in the encrypted credential vault: AES-256-GCM at rest, keyed by `security.master_key`; the read API never echoes passphrases back (masked display only), and scans and config backups match credentials per target automatically.

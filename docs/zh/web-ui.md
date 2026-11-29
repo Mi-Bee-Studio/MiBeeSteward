@@ -127,6 +127,12 @@ v0.5.0 起采用**角色-能力模型**：`admin` / `operator` / `viewer` 三种
 
 ![设置](images/settings.webp)
 
+## AI 与隐私
+
+**设置 → AI 与隐私**配置可选 Copilot（#788），默认关闭；关闭时不创建 Provider 客户端、worker 或外网请求。表单不保存密钥：云 API key 只能通过 YAML 或 `MIBEE_COPILOT_PROVIDER_API_KEY` 提供，浏览器绝不输入或回显；本地 OpenAI-compatible 端点可不带密钥。
+
+设备详情的网络诊断面板中，operator/admin 可显式点击**用 AI 解释证据**。界面展示未启用/加载/错误/重试状态、AI 生成免责声明、模型/Provider/时间、token 用量与截断标志。解释以纯文本呈现并引用既有确定性 finding/evidence 索引，不能执行动作或改变诊断。只发送 typed、假名化事实，绝不发送原始标识符、自由文本证据、凭据、附件、抓包或完整设备 JSON。Steward 不持久化提示词/响应/解释；Provider 自身保留策略不受其控制。
+
 ## 凭据库
 
 SNMPv3（USM authNoPriv / authPriv）与 SSH 凭据集中存放在加密凭据库中：AES-256-GCM 静态加密，密钥来自 `security.master_key`；读取接口永不回显口令（仅显示掩码），扫描与配置备份按目标自动匹配凭据。

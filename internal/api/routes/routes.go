@@ -36,6 +36,7 @@ import (
 	"mibee-steward/internal/service"
 	"mibee-steward/internal/service/agentwatch"
 	"mibee-steward/internal/service/archive"
+	"mibee-steward/internal/service/copilot"
 	"mibee-steward/internal/service/demoseed"
 	"mibee-steward/internal/service/diagnostics"
 	"mibee-steward/internal/service/discovery"
@@ -219,7 +220,10 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	// the next validation/login, no restart. /system is read-only instance
 	// info for every signed-in role.
 	settingsHandler := handler.NewSettingsHandler(settingsSvc, userSvc, cfg, auditRepo)
-	registerSettingsRoutes(r, settingsHandler)
+	copilotSvc := copilot.NewService(dbConn, cfg.Copilot, settingsSvc)
+	copilotHandler := handler.NewCopilotHandler(copilotSvc, settingsSvc, auditRepo)
+	registerSettingsRoutes(r, settingsHandler, copilotHandler)
+	registerCopilotRoutes(r, scopeResolver, dbConn, copilotHandler)
 	// Heartbeat service + its dedicated time-series store. heartbeat_results
 	// lives in a separate SQLite file (data/heartbeat.db) so its high write
 	// volume (~270k rows/day) doesn't contend with the main DB's CRUD writers.

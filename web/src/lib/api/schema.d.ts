@@ -1903,6 +1903,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/devices/{id}/diagnosis/explanations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explicitly request an AI explanation of existing diagnosis evidence (#788)
+         * @description Operator-only, read-only and never invoked automatically. The server projects the deterministic diagnosis into a typed allowlist, removes direct identifiers/free text, enforces timeout/concurrency/daily token budgets, and validates every model evidence reference. AI output is advisory and cannot execute tools or mutate assets.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ExplainDiagnosisRequest"];
+                };
+            };
+            responses: {
+                /** @description Ephemeral AI-generated explanation with deterministic evidence references */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CopilotExplanation"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                413: components["responses"]["Error"];
+                429: components["responses"]["Error"];
+                502: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+                504: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/{id}/interfaces": {
         parameters: {
             query?: never;
@@ -6374,6 +6428,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/copilot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Effective secret-free AI Copilot settings (admin; overlay > YAML) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Copilot settings; API keys are never returned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CopilotSettings"];
+                    };
+                };
+            };
+        };
+        /** Replace the secret-free Copilot policy (admin; takes effect immediately) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CopilotSettingsWrite"];
+                };
+            };
+            responses: {
+                /** @description Post-update effective settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CopilotSettings"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copilot/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether Copilot is enabled and ready for operator-triggered explanations */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Copilot status (no secrets) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CopilotStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/probes": {
         parameters: {
             query?: never;
@@ -7170,6 +7322,81 @@ export interface components {
             last_seen: string;
             /** Format: int64 */
             see_count: number;
+        };
+        CopilotSettings: {
+            enabled: boolean;
+            /** @enum {string} */
+            provider_type: "openai" | "openai_compatible";
+            provider_base_url: string;
+            provider_model: string;
+            /** @description Whether a YAML/env key exists; the key is never returned */
+            api_key_configured: boolean;
+            timeout_seconds: number;
+            max_concurrency: number;
+            max_input_tokens: number;
+            max_input_bytes: number;
+            max_output_tokens: number;
+            max_requests_per_day: number;
+            max_tokens_per_day: number;
+            /** @enum {string} */
+            source: "config" | "overlay";
+            /** @enum {integer} */
+            privacy_schema_version: 1;
+        };
+        CopilotSettingsWrite: {
+            enabled: boolean;
+            /** @enum {string} */
+            provider_type: "openai" | "openai_compatible";
+            provider_base_url: string;
+            provider_model: string;
+            timeout_seconds: number;
+            max_concurrency: number;
+            max_input_tokens: number;
+            max_input_bytes: number;
+            max_output_tokens: number;
+            max_requests_per_day: number;
+            max_tokens_per_day: number;
+        };
+        CopilotStatus: {
+            /** @description Enabled and ready to use */
+            enabled: boolean;
+            /** @description Effective provider configuration passed validation */
+            configured: boolean;
+            provider_model?: string;
+            timeout_seconds: number;
+        };
+        ExplainDiagnosisRequest: {
+            /**
+             * @default en
+             * @enum {string}
+             */
+            locale: "en" | "zh";
+        };
+        /** @description Ephemeral AI-generated advice; deterministic diagnosis remains authoritative */
+        CopilotExplanation: {
+            /** @enum {boolean} */
+            ai_generated: true;
+            provider: string;
+            model: string;
+            /** Format: date-time */
+            generated_at: string;
+            summary: string;
+            findings: components["schemas"]["CopilotFindingExplanation"][];
+            caveats: string[];
+            truncated: boolean;
+            usage: components["schemas"]["CopilotTokenUsage"];
+        };
+        CopilotFindingExplanation: {
+            /** @description Index into the deterministic diagnosis findings array */
+            finding_index: number;
+            explanation: string;
+            /** @description Indices into that finding's deterministic evidence array */
+            evidence_indices: number[];
+        };
+        CopilotTokenUsage: {
+            prompt_tokens: number;
+            completion_tokens: number;
+            total_tokens: number;
         };
         /**
          * @description Explainable confidence tier derived from the candidate signals, not a black-box score

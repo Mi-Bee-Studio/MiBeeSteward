@@ -23,7 +23,7 @@ chmod +x mibee-steward-linux-amd64
 
 Checksums are in `SHA256SUMS.center`; variants with optional LLDP/CDP and ARP support are `mibee-steward-linux-amd64-full` / `mibee-steward-linux-arm64-full`.
 
-> **Upgrading from v0.9.x or older?** v0.10.0 crosses schema v9 → v10 → v11 with no in-place upgrade. Run `scripts/backup.sh`, remove the old database, start with a fresh one, and rescan. Probe history resets, and archive entries do not survive the rebuild. See the [deployment guide](deployment.md#v09x--v0100-schema-boundary-procedure).
+> **Upgrading from v0.9.x or older?** v0.10.0 crosses schema v9 → v10 → v11 with no in-place upgrade. Run `scripts/backup.sh`, remove the old database, start with a fresh one, and rescan. Probe history resets, and archive entries do not survive the rebuild. Schema v12 (#788) likewise requires a fresh database; optional AI Copilot settings/usage do not migrate. See the [deployment guide](deployment.md#v09x--v0100-schema-boundary-procedure).
 
 ### Option 2: Docker
 

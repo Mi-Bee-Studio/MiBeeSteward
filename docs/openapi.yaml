@@ -37,6 +37,7 @@ tags:
   - {name: Users}
   - {name: Devices}
   - {name: Identity}
+  - {name: Copilot}
   - {name: Networks}
   - {name: Scanner}
   - {name: ProbeTargets}
@@ -722,6 +723,37 @@ paths:
         "403": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
         "500": {$ref: "#/components/responses/Error"}
+  /devices/{id}/diagnosis/explanations:
+    post:
+      tags: [Copilot]
+      summary: Explicitly request an AI explanation of existing diagnosis evidence (#788)
+      description: >-
+        Operator-only, read-only and never invoked automatically. The server
+        projects the deterministic diagnosis into a typed allowlist, removes
+        direct identifiers/free text, enforces timeout/concurrency/daily token
+        budgets, and validates every model evidence reference. AI output is
+        advisory and cannot execute tools or mutate assets.
+      parameters: [{$ref: "#/components/parameters/id"}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ExplainDiagnosisRequest"}
+      responses:
+        "200":
+          description: Ephemeral AI-generated explanation with deterministic evidence references
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CopilotExplanation"}
+        "400": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "413": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+        "504": {$ref: "#/components/responses/Error"}
   /devices/{id}/interfaces:
     get:
       tags: [Devices]
@@ -2114,6 +2146,42 @@ paths:
       summary: Update auth settings
       responses:
         "200": {$ref: "#/components/responses/OK"}
+  /settings/copilot:
+    get:
+      tags: [Copilot]
+      summary: Effective secret-free AI Copilot settings (admin; overlay > YAML)
+      responses:
+        "200":
+          description: Copilot settings; API keys are never returned
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CopilotSettings"}
+    put:
+      tags: [Copilot]
+      summary: Replace the secret-free Copilot policy (admin; takes effect immediately)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CopilotSettingsWrite"}
+      responses:
+        "200":
+          description: Post-update effective settings
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CopilotSettings"}
+        "400": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /copilot/status:
+    get:
+      tags: [Copilot]
+      summary: Whether Copilot is enabled and ready for operator-triggered explanations
+      responses:
+        "200":
+          description: Copilot status (no secrets)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CopilotStatus"}
   /settings/probes:
     get:
       tags: [Settings]
@@ -2682,6 +2750,82 @@ components:
         first_seen: {type: string, format: date-time}
         last_seen: {type: string, format: date-time}
         see_count: {type: integer, format: int64}
+    CopilotSettings:
+      type: object
+      required: [enabled, provider_type, provider_base_url, provider_model, api_key_configured, timeout_seconds, max_concurrency, max_input_tokens, max_input_bytes, max_output_tokens, max_requests_per_day, max_tokens_per_day, source, privacy_schema_version]
+      properties:
+        enabled: {type: boolean}
+        provider_type: {type: string, enum: [openai, openai_compatible]}
+        provider_base_url: {type: string}
+        provider_model: {type: string}
+        api_key_configured: {type: boolean, description: Whether a YAML/env key exists; the key is never returned}
+        timeout_seconds: {type: integer, minimum: 1, maximum: 120}
+        max_concurrency: {type: integer, minimum: 1, maximum: 8}
+        max_input_tokens: {type: integer, minimum: 100, maximum: 32000}
+        max_input_bytes: {type: integer, minimum: 1024, maximum: 262144}
+        max_output_tokens: {type: integer, minimum: 1, maximum: 8192}
+        max_requests_per_day: {type: integer, minimum: 1, maximum: 10000}
+        max_tokens_per_day: {type: integer, minimum: 100, maximum: 2000000}
+        source: {type: string, enum: [config, overlay]}
+        privacy_schema_version: {type: integer, enum: [1]}
+    CopilotSettingsWrite:
+      type: object
+      required: [enabled, provider_type, provider_base_url, provider_model, timeout_seconds, max_concurrency, max_input_tokens, max_input_bytes, max_output_tokens, max_requests_per_day, max_tokens_per_day]
+      properties:
+        enabled: {type: boolean}
+        provider_type: {type: string, enum: [openai, openai_compatible]}
+        provider_base_url: {type: string}
+        provider_model: {type: string}
+        timeout_seconds: {type: integer, minimum: 1, maximum: 120}
+        max_concurrency: {type: integer, minimum: 1, maximum: 8}
+        max_input_tokens: {type: integer, minimum: 100, maximum: 32000}
+        max_input_bytes: {type: integer, minimum: 1024, maximum: 262144}
+        max_output_tokens: {type: integer, minimum: 1, maximum: 8192}
+        max_requests_per_day: {type: integer, minimum: 1, maximum: 10000}
+        max_tokens_per_day: {type: integer, minimum: 100, maximum: 2000000}
+    CopilotStatus:
+      type: object
+      required: [enabled, configured, timeout_seconds]
+      properties:
+        enabled: {type: boolean, description: Enabled and ready to use}
+        configured: {type: boolean, description: Effective provider configuration passed validation}
+        provider_model: {type: string}
+        timeout_seconds: {type: integer}
+    ExplainDiagnosisRequest:
+      type: object
+      properties:
+        locale: {type: string, enum: [en, zh], default: en}
+    CopilotExplanation:
+      type: object
+      description: Ephemeral AI-generated advice; deterministic diagnosis remains authoritative
+      required: [ai_generated, provider, model, generated_at, summary, findings, caveats, truncated, usage]
+      properties:
+        ai_generated: {type: boolean, enum: [true]}
+        provider: {type: string}
+        model: {type: string}
+        generated_at: {type: string, format: date-time}
+        summary: {type: string}
+        findings:
+          type: array
+          items: {$ref: "#/components/schemas/CopilotFindingExplanation"}
+        caveats: {type: array, items: {type: string}}
+        truncated: {type: boolean}
+        usage: {$ref: "#/components/schemas/CopilotTokenUsage"}
+    CopilotFindingExplanation:
+      type: object
+      required: [finding_index, explanation, evidence_indices]
+      properties:
+        finding_index: {type: integer, minimum: 0, description: Index into the deterministic diagnosis findings array}
+        explanation: {type: string}
+        evidence_indices: {type: array, items: {type: integer, minimum: 0}, description: Indices into that finding's deterministic evidence array}
+    CopilotTokenUsage:
+      type: object
+      required: [prompt_tokens, completion_tokens, total_tokens]
+      properties:
+        prompt_tokens: {type: integer, minimum: 0}
+        completion_tokens: {type: integer, minimum: 0}
+        total_tokens: {type: integer, minimum: 0}
+
     IdentityConfidence:
       type: string
       enum: [high, medium, low]

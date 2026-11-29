@@ -147,6 +147,7 @@
 	import LabelEditor from '$lib/components/scanner/LabelEditor.svelte';
 	import CertificateModal from '$lib/components/CertificateModal.svelte';
 	import IdentityReviewPanel from '$lib/components/IdentityReviewPanel.svelte';
+	import DiagnosisAIExplanation from '$lib/components/DiagnosisAIExplanation.svelte';
 
 	// --- Route param ---
 	let deviceId = $derived(Number($page.params.id));
@@ -2089,6 +2090,10 @@
 					{/each}
 				</p>
 			{/if}
+
+			<!-- Explicit-only AI interpretation. The component performs a safe
+			     status GET, but never requests an explanation until clicked. -->
+			<DiagnosisAIExplanation {deviceId} {diagnosis} />
 		</div>
 	{/if}
 

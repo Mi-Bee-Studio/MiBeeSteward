@@ -208,6 +208,28 @@ heartbeat:
   # ones). 0 = use default. A scan that revives a host clears this immediately.
   offline_backoff_ticks: 10
 
+# --- Optional AI Copilot (#788) ---
+# Default OFF. When disabled: no provider client, no worker, no outbound request.
+# AI only explains existing deterministic diagnosis evidence; it cannot merge,
+# rename, split, query, scan, execute commands or push configuration.
+copilot:
+  enabled: false
+  provider:
+    # openai = cloud API; openai_compatible = local/private compatible API.
+    type: openai_compatible
+    base_url: http://127.0.0.1:11434/v1
+    model: "" # required when enabled
+    # Secret: prefer MIBEE_COPILOT_PROVIDER_API_KEY. Never stored by the Web UI.
+    api_key: ""
+  timeout_seconds: 30
+  max_concurrency: 2
+  max_input_tokens: 4000
+  max_input_bytes: 24576
+  max_output_tokens: 800
+  # Durable UTC-day request/token budgets (portable cost guardrails).
+  max_requests_per_day: 50
+  max_tokens_per_day: 50000
+
 # --- Synthetic probing (拨测) engine ---
 # Per-target interval/timeout live on each probe_targets row (managed in the
 # UI); this block tunes the engine itself and the two built-in subsystems.

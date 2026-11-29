@@ -1520,6 +1520,14 @@ Identity review is a read-only projection over facts already persisted by discov
 
 Evidence signals are normalized hostname (case/FQDN-aware), current or alias MAC, serial number, and leaf TLS certificate fingerprint. Candidates also carry activity-window overlap and counter-evidence such as conflicting non-empty serials or non-overlapping observation windows. IP address, vendor/model and OUI alone are never identity proof. Confidence is the explainable `high` / `medium` / `low` tier derived from these signals, not a black-box score. Both endpoints require the `device.read` capability and honor the caller's network scope.
 
+### Optional AI Copilot (#788)
+
+- `GET /api/v1/settings/copilot` and `PUT /api/v1/settings/copilot` are admin-only, secret-free settings endpoints. The API key is never accepted or returned; configure it through `copilot.provider.api_key` or `MIBEE_COPILOT_PROVIDER_API_KEY`.
+- `GET /api/v1/copilot/status` is available to operator/admin and reports whether the feature is enabled and ready.
+- `POST /api/v1/devices/{id}/diagnosis/explanations` explicitly requests an explanation (`{"locale":"en"|"zh"}`). It requires `copilot:use`, device network scope, and a ready provider. No request is made automatically.
+
+The server projects the existing deterministic diagnosis into a typed, pseudonymized allowlist and enforces input/output/token/request/concurrency limits. Model output is untrusted plain data: every finding/evidence reference is validated against the deterministic diagnosis, no tools are exposed, and no asset mutation is possible. Responses are ephemeral and marked `ai_generated: true` with provider/model/time/usage. Errors are isolated to this endpoint (403 disabled, 409 in-flight, 413 privacy limit, 429 budget/provider quota, 502 provider failure, 503 not configured, 504 timeout).
+
 ## Device Systems
 
 

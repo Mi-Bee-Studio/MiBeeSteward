@@ -78,6 +78,14 @@ type ChangeLog struct {
 	DetectedAt time.Time `json:"detected_at"`
 }
 
+type CopilotDailyUsage struct {
+	Day            string    `json:"day"`
+	Requests       int64     `json:"requests"`
+	TokensUsed     int64     `json:"tokens_used"`
+	TokensReserved int64     `json:"tokens_reserved"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
 type DashboardConfig struct {
 	ID              int64     `json:"id"`
 	Name            string    `json:"name"`

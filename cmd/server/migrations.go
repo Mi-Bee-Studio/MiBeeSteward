@@ -31,8 +31,9 @@ import (
 // recorded address (history), so a new occupant of that address must not be
 // blocked by — or morph — the archived record (#737). Version 11 adds burst
 // sampling metrics to probe_results (loss_pct/jitter_ms, #744) and the
-// vantage_hostnet series for local-network attribution (#746).
-const SchemaVersion = 11
+// vantage_hostnet series for local-network attribution (#746). Version 12 adds
+// the optional Copilot's durable, counter-only daily usage ledger (#788).
+const SchemaVersion = 12
 
 // runMigrations creates a fresh database from the embedded schema and stamps
 // the version, or verifies an existing database is at the current version.
