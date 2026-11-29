@@ -95,7 +95,7 @@ func (s *ExportService) fetchDevices(ctx context.Context, offset int64, scope do
 	args = append(args, exportChunkSize, offset)
 	rows, err := s.dbConn.QueryContext(ctx,
 		`SELECT id, name, type, status, ip_address, mac_address, brand, model, location, purpose, description, tags, created_at, updated_at `+
-			`FROM devices WHERE `+pred+` ORDER BY id LIMIT ? OFFSET ?`, args...)
+			`FROM devices WHERE `+pred+` AND identity_merged_into IS NULL ORDER BY id LIMIT ? OFFSET ?`, args...)
 	if err != nil {
 		return nil, err
 	}

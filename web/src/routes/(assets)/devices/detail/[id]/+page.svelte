@@ -147,6 +147,7 @@
 	import LabelEditor from '$lib/components/scanner/LabelEditor.svelte';
 	import CertificateModal from '$lib/components/CertificateModal.svelte';
 	import IdentityReviewPanel from '$lib/components/IdentityReviewPanel.svelte';
+	import IdentityGovernancePanel from '$lib/components/IdentityGovernancePanel.svelte';
 	import DiagnosisAIExplanation from '$lib/components/DiagnosisAIExplanation.svelte';
 
 	// --- Route param ---
@@ -1685,6 +1686,9 @@
 	{#if activeTab === 'identity'}
 	<div id="tab-panel-identity" role="tabpanel" aria-labelledby="tab-btn-identity">
 		<IdentityReviewPanel {deviceId} />
+		<div class="mt-6 border-t border-border pt-6">
+			<IdentityGovernancePanel deviceId={deviceId} showRegistry={false} />
+		</div>
 	</div>
 	{/if}
 

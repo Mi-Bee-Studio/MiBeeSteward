@@ -111,12 +111,26 @@ func registerDeviceSightingsRoutes(r chi.Router, scopeResolver *scoperesolver.Re
 	})
 }
 
-// registerIdentityRoutes registers the global, read-only identity review list.
+// registerIdentityRoutes registers identity review, durable governance history,
+// and explicit human merge/alias actions. Body-carried device ids are authorized
+// by the service; route middleware cannot see them.
 func registerIdentityRoutes(r chi.Router, scopeResolver *scoperesolver.Resolver, identityHandler *handler.IdentityHandler) {
 	r.Route("/api/v1/identity", func(r chi.Router) {
-		r.Use(middleware.RequireCapability(domain.CapDeviceRead))
-		r.Use(middleware.NetworkScope(scopeResolver))
-		r.Get("/candidates", identityHandler.ListCandidates)
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.RequireCapability(domain.CapDeviceRead))
+			r.Use(middleware.NetworkScope(scopeResolver))
+			r.Get("/candidates", identityHandler.ListCandidates)
+			r.Get("/merges", identityHandler.ListMerges)
+			r.Get("/aliases", identityHandler.ListAliases)
+		})
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.RequireCapability(domain.CapDeviceWrite))
+			r.Use(middleware.NetworkScope(scopeResolver))
+			r.Post("/merges", identityHandler.CreateMerge)
+			r.Post("/merges/{id}/undo", identityHandler.UndoMerge)
+			r.Post("/aliases", identityHandler.ApproveAlias)
+			r.Post("/aliases/{id}/revoke", identityHandler.RevokeAlias)
+		})
 	})
 }
 
@@ -127,6 +141,7 @@ func registerDeviceIdentityRoutes(r chi.Router, scopeResolver *scoperesolver.Res
 		r.Use(middleware.ValidateDeviceScope(dbConn))
 		r.Use(middleware.RequireCapability(domain.CapDeviceRead))
 		r.Get("/", identityHandler.GetDeviceIdentity)
+		r.Get("/timeline", identityHandler.GetTimeline)
 	})
 }
 

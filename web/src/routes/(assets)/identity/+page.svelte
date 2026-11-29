@@ -16,6 +16,7 @@
 	import { getErrorMessage } from '$lib/utils/error';
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import IdentityReviewPanel from '$lib/components/IdentityReviewPanel.svelte';
+	import IdentityGovernancePanel from '$lib/components/IdentityGovernancePanel.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
@@ -256,6 +257,8 @@
 		</div>
 	</div>
 
+	<IdentityGovernancePanel onchanged={refresh} />
+
 	<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 		<div>
 			<label for="identity-confidence" class="mb-1 block text-xs text-text-muted">
@@ -472,5 +475,8 @@
 <Modal bind:open={reviewOpen} title={reviewTitle} maxWidth="56rem" onClose={closeReview}>
 	{#if selectedDevice}
 		<IdentityReviewPanel deviceId={selectedDevice.id} />
+		<div class="mt-6 border-t border-border pt-6">
+			<IdentityGovernancePanel deviceId={selectedDevice.id} showRegistry={false} onchanged={refresh} />
+		</div>
 	{/if}
 </Modal>

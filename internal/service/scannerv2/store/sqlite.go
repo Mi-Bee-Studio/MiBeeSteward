@@ -428,22 +428,22 @@ func (r *SQLiteRepository) RecordDevice(ctx context.Context, ip string, d scanne
 			// (the return path), never an IP-slot fallback.
 			if r.networkID.Valid {
 				err = tx.QueryRowContext(ctx,
-					`SELECT id FROM devices WHERE ip_address = ? AND network_id = ? AND archived_at IS NULL LIMIT 1`,
+					`SELECT id FROM devices WHERE ip_address = ? AND network_id = ? AND archived_at IS NULL AND identity_merged_into IS NULL LIMIT 1`,
 					ip, r.networkID.Int64).Scan(&existingID)
 			} else {
 				err = tx.QueryRowContext(ctx,
-					`SELECT id FROM devices WHERE ip_address = ? AND network_id IS NULL AND archived_at IS NULL LIMIT 1`,
+					`SELECT id FROM devices WHERE ip_address = ? AND network_id IS NULL AND archived_at IS NULL AND identity_merged_into IS NULL LIMIT 1`,
 					ip).Scan(&existingID)
 			}
 		}
 	default:
 		if r.networkID.Valid {
 			err = tx.QueryRowContext(ctx,
-				`SELECT id FROM devices WHERE ip_address = ? AND network_id = ? AND archived_at IS NULL LIMIT 1`,
+				`SELECT id FROM devices WHERE ip_address = ? AND network_id = ? AND archived_at IS NULL AND identity_merged_into IS NULL LIMIT 1`,
 				ip, r.networkID.Int64).Scan(&existingID)
 		} else {
 			err = tx.QueryRowContext(ctx,
-				`SELECT id FROM devices WHERE ip_address = ? AND network_id IS NULL AND archived_at IS NULL LIMIT 1`,
+				`SELECT id FROM devices WHERE ip_address = ? AND network_id IS NULL AND archived_at IS NULL AND identity_merged_into IS NULL LIMIT 1`,
 				ip).Scan(&existingID)
 		}
 	}
@@ -513,6 +513,21 @@ func identityNetworkClause(networkID sql.NullInt64) (string, []any) {
 	return "network_id IS NULL", nil
 }
 
+func normalizeScannerMAC(raw string) string {
+	if mac, err := net.ParseMAC(strings.TrimSpace(raw)); err == nil && len(mac) == 6 {
+		return strings.ToLower(mac.String())
+	}
+	return strings.ToLower(strings.TrimSpace(raw))
+}
+
+func (r *SQLiteRepository) canonicalDeviceID(ctx context.Context, id int64) (int64, error) {
+	var canonical int64
+	if err := r.db.QueryRowContext(ctx, `SELECT COALESCE(identity_merged_into, id) FROM devices WHERE id=?`, id).Scan(&canonical); err != nil {
+		return 0, err
+	}
+	return canonical, nil
+}
+
 // ResolveDeviceIdentity is the read-only half of the MAC-primary identity
 // upsert. It is the single authoritative resolver for which devices row a scan
 // should update (or whether a new row must be created), ported verbatim from the
@@ -534,11 +549,11 @@ func (r *SQLiteRepository) ResolveDeviceIdentity(ctx context.Context, mac, ip st
 		var err error
 		if networkID.Valid {
 			err = r.db.QueryRowContext(ctx,
-				`SELECT id FROM devices WHERE ip_address = ? AND network_id = ? AND archived_at IS NULL LIMIT 1`,
+				`SELECT id FROM devices WHERE ip_address = ? AND network_id = ? AND archived_at IS NULL AND identity_merged_into IS NULL LIMIT 1`,
 				ip, networkID.Int64).Scan(&targetID)
 		} else {
 			err = r.db.QueryRowContext(ctx,
-				`SELECT id FROM devices WHERE ip_address = ? AND network_id IS NULL AND archived_at IS NULL LIMIT 1`,
+				`SELECT id FROM devices WHERE ip_address = ? AND network_id IS NULL AND archived_at IS NULL AND identity_merged_into IS NULL LIMIT 1`,
 				ip).Scan(&targetID)
 		}
 		if err == sql.ErrNoRows {
@@ -550,14 +565,37 @@ func (r *SQLiteRepository) ResolveDeviceIdentity(ctx context.Context, mac, ip st
 		return scannerv2.IdentityResolution{TargetID: targetID}, nil
 	}
 
-	// MAC present → global identity lookup. ORDER BY matters when duplicate
-	// rows share the MAC (the legacy churn the randomized-MAC guard now
-	// prevents could leave several): prefer the live row, then the freshest,
-	// so resolution is deterministic instead of rowid-order luck.
+	// An approved identity alias is an explicit human trust decision and wins
+	// over raw scanner observations. Canonicalize one hop so an alias that was
+	// approved before a merge still resolves to the surviving asset. The resolved
+	// target still goes through the normal roam/replacement checks below.
+	normalizedMAC := normalizeScannerMAC(mac)
+	mac = normalizedMAC
+	var aliasTargetID int64
 	var targetID int64
-	err := r.db.QueryRowContext(ctx,
-		`SELECT id FROM devices WHERE mac_address = ?
-		 ORDER BY (status='online') DESC, last_seen DESC LIMIT 1`, mac).Scan(&targetID)
+	var err error
+	matchedByAlias := false
+	aliasErr := r.db.QueryRowContext(ctx,
+		`SELECT device_id FROM identity_mac_aliases WHERE mac_address=? AND status='approved'`, normalizedMAC).Scan(&aliasTargetID)
+	if aliasErr == nil {
+		targetID, err = r.canonicalDeviceID(ctx, aliasTargetID)
+		if err != nil {
+			return scannerv2.IdentityResolution{}, err
+		}
+		matchedByAlias = true
+	} else if aliasErr != sql.ErrNoRows {
+		return scannerv2.IdentityResolution{}, aliasErr
+	}
+
+	if !matchedByAlias {
+		// MAC present → global identity lookup. ORDER BY matters when duplicate
+		// rows share the MAC (the legacy churn the randomized-MAC guard now
+		// prevents could leave several): prefer the live row, then the freshest,
+		// so resolution is deterministic instead of rowid-order luck.
+		err = r.db.QueryRowContext(ctx,
+			`SELECT id FROM devices WHERE mac_address = ?
+			 ORDER BY (status='online') DESC, last_seen DESC LIMIT 1`, normalizedMAC).Scan(&targetID)
+	}
 	if err == sql.ErrNoRows {
 		// A no-location report (empty IP, or an anchor placeholder from the
 		// chassis synthesizer, #522) carries no slot identity: it can neither
@@ -573,11 +611,11 @@ func (r *SQLiteRepository) ResolveDeviceIdentity(ctx context.Context, mac, ip st
 		// starts its own row (the partial slot index allows the coexistence).
 		if networkID.Valid {
 			err = r.db.QueryRowContext(ctx,
-				`SELECT id FROM devices WHERE ip_address = ? AND network_id = ? AND mac_address = '' AND archived_at IS NULL LIMIT 1`,
+				`SELECT id FROM devices WHERE ip_address = ? AND network_id = ? AND mac_address = '' AND archived_at IS NULL AND identity_merged_into IS NULL LIMIT 1`,
 				ip, networkID.Int64).Scan(&targetID)
 		} else {
 			err = r.db.QueryRowContext(ctx,
-				`SELECT id FROM devices WHERE ip_address = ? AND network_id IS NULL AND mac_address = '' AND archived_at IS NULL LIMIT 1`,
+				`SELECT id FROM devices WHERE ip_address = ? AND network_id IS NULL AND mac_address = '' AND archived_at IS NULL AND identity_merged_into IS NULL LIMIT 1`,
 				ip).Scan(&targetID)
 		}
 		if err == sql.ErrNoRows {
@@ -595,11 +633,11 @@ func (r *SQLiteRepository) ResolveDeviceIdentity(ctx context.Context, mac, ip st
 			var holdErr error
 			if networkID.Valid {
 				holdErr = r.db.QueryRowContext(ctx,
-					`SELECT id, mac_address FROM devices WHERE ip_address = ? AND network_id = ? AND archived_at IS NULL LIMIT 1`,
+					`SELECT id, mac_address FROM devices WHERE ip_address = ? AND network_id = ? AND archived_at IS NULL AND identity_merged_into IS NULL LIMIT 1`,
 					ip, networkID.Int64).Scan(&holderID, &holderMAC)
 			} else {
 				holdErr = r.db.QueryRowContext(ctx,
-					`SELECT id, mac_address FROM devices WHERE ip_address = ? AND network_id IS NULL AND archived_at IS NULL LIMIT 1`,
+					`SELECT id, mac_address FROM devices WHERE ip_address = ? AND network_id IS NULL AND archived_at IS NULL AND identity_merged_into IS NULL LIMIT 1`,
 					ip).Scan(&holderID, &holderMAC)
 			}
 			if holdErr == nil && holderMAC != "" {
@@ -632,6 +670,10 @@ func (r *SQLiteRepository) ResolveDeviceIdentity(ctx context.Context, mac, ip st
 		}
 		return scannerv2.IdentityResolution{TargetID: targetID}, nil
 	}
+	if err != nil {
+		return scannerv2.IdentityResolution{}, err
+	}
+	targetID, err = r.canonicalDeviceID(ctx, targetID)
 	if err != nil {
 		return scannerv2.IdentityResolution{}, err
 	}
@@ -674,11 +716,11 @@ func (r *SQLiteRepository) ResolveDeviceIdentity(ctx context.Context, mac, ip st
 	var ipLookErr error
 	if networkID.Valid {
 		ipLookErr = r.db.QueryRowContext(ctx,
-			`SELECT id, mac_address FROM devices WHERE ip_address = ? AND network_id = ? AND archived_at IS NULL LIMIT 1`,
+			`SELECT id, mac_address FROM devices WHERE ip_address = ? AND network_id = ? AND archived_at IS NULL AND identity_merged_into IS NULL LIMIT 1`,
 			ip, networkID.Int64).Scan(&ipHolderID, &ipHolderMAC)
 	} else {
 		ipLookErr = r.db.QueryRowContext(ctx,
-			`SELECT id, mac_address FROM devices WHERE ip_address = ? AND network_id IS NULL AND archived_at IS NULL LIMIT 1`,
+			`SELECT id, mac_address FROM devices WHERE ip_address = ? AND network_id IS NULL AND archived_at IS NULL AND identity_merged_into IS NULL LIMIT 1`,
 			ip).Scan(&ipHolderID, &ipHolderMAC)
 	}
 	if ipLookErr == sql.ErrNoRows {
@@ -797,6 +839,13 @@ func identityUpdateArgs(in scannerv2.IdentityWrite, now string) []any {
 // transaction (mirrors the former log-and-continue semantics). See
 // Repository.ApplyDeviceIdentity for the contract.
 func (r *SQLiteRepository) ApplyDeviceIdentity(ctx context.Context, in scannerv2.IdentityWrite) (int64, error) {
+	if !in.IsNew {
+		canonical, err := r.canonicalDeviceID(ctx, in.TargetID)
+		if err != nil {
+			return 0, err
+		}
+		in.TargetID = canonical
+	}
 	// Randomized-MAC guard: park the slot holder (off its IP) before creating
 	// or roaming onto its IP, or the unique (ip, network_id) index would
 	// reject the write. Parking is destructive only to the holder's IP CLAIM
@@ -1059,7 +1108,7 @@ func (r *SQLiteRepository) updateDeviceIdentity(ctx context.Context, in scannerv
 				"ip", in.IP, "device_id", in.TargetID, "error", err)
 			if netClause, netArg := identityNetworkClause(in.NetworkID); netClause != "" {
 				_, _ = r.db.ExecContext(ctx,
-					`DELETE FROM devices WHERE ip_address = ? AND `+netClause+` AND mac_address = '' AND archived_at IS NULL AND id != ?`,
+					`DELETE FROM devices WHERE ip_address = ? AND `+netClause+` AND mac_address = '' AND archived_at IS NULL AND identity_merged_into IS NULL AND id != ?`,
 					append([]any{in.IP}, append(netArg, in.TargetID)...)...)
 			}
 			_, err = r.db.ExecContext(ctx, `
@@ -1887,10 +1936,10 @@ func (r *SQLiteRepository) resolveDeviceUUID(ctx context.Context, ip string) (st
 	var q string
 	var args []any
 	if r.networkID.Valid {
-		q = `SELECT device_uuid FROM devices WHERE ip_address = ? AND network_id = ? LIMIT 1`
+		q = `SELECT device_uuid FROM devices WHERE ip_address = ? AND network_id = ? AND identity_merged_into IS NULL ORDER BY (archived_at IS NULL) DESC, last_seen DESC LIMIT 1`
 		args = []any{ip, r.networkID.Int64}
 	} else {
-		q = `SELECT device_uuid FROM devices WHERE ip_address = ? AND (network_id IS NULL OR network_id = (SELECT MIN(network_id) FROM devices WHERE ip_address = ?)) LIMIT 1`
+		q = `SELECT device_uuid FROM devices WHERE ip_address = ? AND identity_merged_into IS NULL AND (network_id IS NULL OR network_id = (SELECT MIN(network_id) FROM devices WHERE ip_address = ? AND identity_merged_into IS NULL)) ORDER BY (archived_at IS NULL) DESC, last_seen DESC LIMIT 1`
 		args = []any{ip, ip}
 	}
 	var u string
@@ -1899,7 +1948,7 @@ func (r *SQLiteRepository) resolveDeviceUUID(ctx context.Context, ip string) (st
 		// Fall back to any device with this IP (cross-network / NULL-network).
 		if r.networkID.Valid {
 			err = r.db.QueryRowContext(ctx,
-				`SELECT device_uuid FROM devices WHERE ip_address = ? LIMIT 1`, ip).Scan(&u)
+				`SELECT device_uuid FROM devices WHERE ip_address = ? AND identity_merged_into IS NULL ORDER BY (archived_at IS NULL) DESC, last_seen DESC LIMIT 1`, ip).Scan(&u)
 		}
 		if err != nil {
 			// Do NOT cache the negative result (""), a device may be created
@@ -1919,6 +1968,12 @@ func (r *SQLiteRepository) resolveDeviceUUID(ctx context.Context, ip string) (st
 // scan_attributes.mac_aliases — the recorded other NICs of a multi-homed
 // host (written when a take-over/replacement force-changed the slot's MAC).
 func (r *SQLiteRepository) macIsHolderAlias(ctx context.Context, deviceID int64, mac string) bool {
+	var approved bool
+	if err := r.db.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM identity_mac_aliases WHERE mac_address=? AND device_id=? AND status='approved')`,
+		normalizeScannerMAC(mac), deviceID).Scan(&approved); err == nil && approved {
+		return true
+	}
 	var aliases string
 	if err := r.db.QueryRowContext(ctx,
 		`SELECT COALESCE(json_extract(scan_attributes, '$.mac_aliases'), '[]') FROM devices WHERE id = ?`,

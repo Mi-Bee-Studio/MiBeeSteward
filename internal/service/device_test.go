@@ -67,6 +67,7 @@ func setupDeviceService(t *testing.T) (*DeviceService, *sql.DB) {
 			archived_at TIMESTAMP,
 			archive_pin TEXT NOT NULL DEFAULT '',
 			archive_offline_days_override INTEGER,
+			identity_merged_into INTEGER,
 			online_since TIMESTAMP,
 			periodic INTEGER NOT NULL DEFAULT 0,
 			periodic_cycle_days REAL NOT NULL DEFAULT 0,
@@ -75,6 +76,12 @@ func setupDeviceService(t *testing.T) (*DeviceService, *sql.DB) {
 			asset_no TEXT NOT NULL DEFAULT '',
 			created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+		);
+		CREATE TABLE IF NOT EXISTS identity_merges (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			source_device_id INTEGER NOT NULL,
+			target_device_id INTEGER NOT NULL,
+			status TEXT NOT NULL DEFAULT 'active'
 		);
 		CREATE TABLE IF NOT EXISTS probe_targets (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,

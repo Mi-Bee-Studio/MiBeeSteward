@@ -32,7 +32,7 @@ func TestBackupSubcommandsRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO devices (name) VALUES ('camera-1')`)
 	require.NoError(t, err)
-	_, err = db.Exec(`PRAGMA user_version = 12`)
+	_, err = db.Exec(`PRAGMA user_version = 13`)
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
 	require.NoError(t, os.WriteFile(filepath.Join(dataDir, "instance-id"), []byte("instance-test"), 0o600))

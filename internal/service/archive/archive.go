@@ -94,6 +94,9 @@ var (
 	// archived record's ip_address is history; two live rows cannot share the
 	// slot, so the user resolves the duplicate consciously first.
 	ErrIPConflict = errors.New("the device's last recorded IP is now held by an active device; edit this record's address or remove the duplicate before restoring")
+	// ErrIdentityMerged: the row is an Identity v1 tombstone and may only be
+	// restored through the identity merge undo operation.
+	ErrIdentityMerged = errors.New("device is merged into another identity; undo the identity merge before restoring")
 )
 
 // Service is the archive lifecycle engine.
@@ -396,6 +399,13 @@ func (s *Service) RestoreDeviceManually(ctx context.Context, id int64, force boo
 	if dev.ArchivedAt == nil {
 		return ErrNotArchived
 	}
+	mergedInto, err := s.queries.GetDeviceIdentityMergedInto(ctx, id)
+	if err != nil {
+		return fmt.Errorf("get identity merge state: %w", err)
+	}
+	if mergedInto != nil {
+		return ErrIdentityMerged
+	}
 	now := time.Now()
 	if dev.ArchivePin == PinForceArchive {
 		if !force {
@@ -425,6 +435,13 @@ func (s *Service) SetPin(ctx context.Context, id int64, pin string) error {
 	case PinNone, PinForceArchive, PinForceActive:
 	default:
 		return ErrInvalidPin
+	}
+	mergedInto, err := s.queries.GetDeviceIdentityMergedInto(ctx, id)
+	if err != nil {
+		return fmt.Errorf("get identity merge state: %w", err)
+	}
+	if mergedInto != nil {
+		return ErrIdentityMerged
 	}
 	return s.setPin(ctx, id, pin, time.Now())
 }

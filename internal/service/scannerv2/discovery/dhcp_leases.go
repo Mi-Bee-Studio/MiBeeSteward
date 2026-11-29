@@ -14,6 +14,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -57,7 +58,7 @@ type DHCPLeasesSource struct {
 	logger     *slog.Logger
 
 	mu       sync.Mutex
-	previous map[string]bool // "ip\x00mac" set, last sweep: for diff
+	previous map[string]string // lease identity + expiry/hostname, last sweep: for diff
 }
 
 // NewDHCPLeasesSource constructs the source. interval is the poll cadence
@@ -80,7 +81,7 @@ func NewDHCPLeasesSource(interval time.Duration, leaseFile string, svc *Service,
 		interval:   interval,
 		svc:        svc,
 		logger:     logger,
-		previous:   map[string]bool{},
+		previous:   map[string]string{},
 	}
 }
 
@@ -117,9 +118,9 @@ func (s *DHCPLeasesSource) sweep() {
 		return
 	}
 
-	current := make(map[string]bool, len(leases))
+	current := make(map[string]string, len(leases))
 	for _, l := range leases {
-		current[l.ip+"\x00"+l.mac] = true
+		current[l.ip+"\x00"+l.mac] = strings.Join([]string{l.hostname, strconv.FormatInt(l.expiry, 10), l.clientID}, "\x00")
 	}
 
 	s.mu.Lock()
@@ -131,7 +132,9 @@ func (s *DHCPLeasesSource) sweep() {
 	// unchanged leases every tick would re-trigger the identify pipeline; the
 	// coordinator dedups against the device DB anyway, but the diff keeps the
 	// event stream quiet in steady state.
+	newCount := 0
 	for _, l := range leases {
+		leaseKey := l.ip + "\x00" + l.mac
 		// Seed-evidence cache (#377): every sweep refreshes the lease hostname
 		// as a Kind:"hostname" observation so the NEXT scan of this IP carries
 		// it into the fingerprint classifiers even when the rDNS probe flakes
@@ -148,9 +151,10 @@ func (s *DHCPLeasesSource) sweep() {
 				ObservedAt: time.Now(),
 			})
 		}
-		if prev[l.ip+"\x00"+l.mac] {
+		if prev[leaseKey] == current[leaseKey] {
 			continue
 		}
+		newCount++
 		hints := map[string]string{"discovery_note": "dhcp"}
 		if l.hostname != "" && l.hostname != "*" {
 			// node_hostname is the field the device bridge reads for the device's
@@ -159,14 +163,23 @@ func (s *DHCPLeasesSource) sweep() {
 			// for hosts that don't answer reverse DNS / SNMP sysName.
 			hints["node_hostname"] = l.hostname
 		}
+		details := map[string]string{}
+		if l.hostname != "" && l.hostname != "*" {
+			details["hostname"] = l.hostname
+		}
+		if l.expiry > 0 {
+			details["lease_expires_at"] = time.Unix(l.expiry, 0).UTC().Format(time.RFC3339)
+		}
 		s.svc.Emit(NewHostEvent{
-			IP:     l.ip,
-			MAC:    l.mac,
-			Source: "dhcp_leases",
-			Hints:  hints,
+			IP:         l.ip,
+			MAC:        l.mac,
+			Source:     "dhcp_leases",
+			Hints:      hints,
+			Details:    details,
+			ObservedAt: time.Now().UTC(),
 		})
 	}
-	s.logger.Debug("discovery: dhcp_leases sweep", "path", path, "leases", len(leases), "new", len(leases)-len(prev))
+	s.logger.Debug("discovery: dhcp_leases sweep", "path", path, "leases", len(leases), "new", newCount)
 }
 
 // dhcpLease is one parsed row of the dnsmasq lease file.

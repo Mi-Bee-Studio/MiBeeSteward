@@ -13,6 +13,7 @@ import (
 const countByStatus = `-- name: CountByStatus :many
 SELECT status, COUNT(*) AS count
 FROM devices
+WHERE identity_merged_into IS NULL
 GROUP BY status
 `
 
@@ -47,7 +48,7 @@ func (q *Queries) CountByStatus(ctx context.Context) ([]CountByStatusRow, error)
 const countByStatusForNetwork = `-- name: CountByStatusForNetwork :many
 SELECT status, COUNT(*) AS count
 FROM devices
-WHERE (? = 0 OR network_id = ?)
+WHERE (? = 0 OR network_id = ?) AND identity_merged_into IS NULL
 GROUP BY status
 `
 
@@ -90,6 +91,7 @@ const countDevices = `-- name: CountDevices :one
 SELECT COUNT(*)
 FROM devices
 WHERE (? = '' OR status = ?)
+  AND identity_merged_into IS NULL
   AND (? = '' OR type = ?)
 `
 
@@ -115,6 +117,7 @@ func (q *Queries) CountDevices(ctx context.Context, arg CountDevicesParams) (int
 const countDevicesByType = `-- name: CountDevicesByType :many
 SELECT type, COUNT(*) AS count
 FROM devices
+WHERE identity_merged_into IS NULL
 GROUP BY type
 `
 
@@ -149,7 +152,7 @@ func (q *Queries) CountDevicesByType(ctx context.Context) ([]CountDevicesByTypeR
 const countDevicesByTypeForNetwork = `-- name: CountDevicesByTypeForNetwork :many
 SELECT type, COUNT(*) AS count
 FROM devices
-WHERE (? = 0 OR network_id = ?)
+WHERE (? = 0 OR network_id = ?) AND identity_merged_into IS NULL
 GROUP BY type
 `
 
@@ -194,7 +197,7 @@ INSERT INTO devices (
     purchase_date, warranty_expiry, tags, user_attributes,
     lifecycle_state, owner, asset_no
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
+RETURNING id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, identity_merged_into, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
 `
 
 type CreateDeviceParams struct {
@@ -292,6 +295,7 @@ func (q *Queries) CreateDevice(ctx context.Context, arg CreateDeviceParams) (Dev
 		&i.ArchivedAt,
 		&i.ArchivePin,
 		&i.ArchiveOfflineDaysOverride,
+		&i.IdentityMergedInto,
 		&i.OnlineSince,
 		&i.Periodic,
 		&i.PeriodicCycleDays,
@@ -305,8 +309,9 @@ func (q *Queries) CreateDevice(ctx context.Context, arg CreateDeviceParams) (Dev
 }
 
 const deleteDevice = `-- name: DeleteDevice :execrows
-DELETE FROM devices
-WHERE id = ?
+DELETE FROM devices AS d
+WHERE d.id = ? AND d.identity_merged_into IS NULL
+  AND NOT EXISTS (SELECT 1 FROM identity_merges WHERE target_device_id = d.id AND status = 'active')
 `
 
 func (q *Queries) DeleteDevice(ctx context.Context, id int64) (int64, error) {
@@ -318,7 +323,7 @@ func (q *Queries) DeleteDevice(ctx context.Context, id int64) (int64, error) {
 }
 
 const getDevice = `-- name: GetDevice :one
-SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
+SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, identity_merged_into, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
 FROM devices
 WHERE id = ?
 `
@@ -366,6 +371,7 @@ func (q *Queries) GetDevice(ctx context.Context, id int64) (Device, error) {
 		&i.ArchivedAt,
 		&i.ArchivePin,
 		&i.ArchiveOfflineDaysOverride,
+		&i.IdentityMergedInto,
 		&i.OnlineSince,
 		&i.Periodic,
 		&i.PeriodicCycleDays,
@@ -379,9 +385,9 @@ func (q *Queries) GetDevice(ctx context.Context, id int64) (Device, error) {
 }
 
 const getDeviceByIP = `-- name: GetDeviceByIP :one
-SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
+SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, identity_merged_into, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
 FROM devices
-WHERE ip_address = ?
+WHERE ip_address = ? AND identity_merged_into IS NULL
 LIMIT 1
 `
 
@@ -428,6 +434,7 @@ func (q *Queries) GetDeviceByIP(ctx context.Context, ipAddress string) (Device, 
 		&i.ArchivedAt,
 		&i.ArchivePin,
 		&i.ArchiveOfflineDaysOverride,
+		&i.IdentityMergedInto,
 		&i.OnlineSince,
 		&i.Periodic,
 		&i.PeriodicCycleDays,
@@ -441,9 +448,9 @@ func (q *Queries) GetDeviceByIP(ctx context.Context, ipAddress string) (Device, 
 }
 
 const getDeviceByMAC = `-- name: GetDeviceByMAC :one
-SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
+SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, identity_merged_into, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
 FROM devices
-WHERE json_extract(scan_attributes, '$.mac') = ?
+WHERE json_extract(scan_attributes, '$.mac') = ? AND identity_merged_into IS NULL
 LIMIT 1
 `
 
@@ -494,6 +501,7 @@ func (q *Queries) GetDeviceByMAC(ctx context.Context, scanAttributes string) (De
 		&i.ArchivedAt,
 		&i.ArchivePin,
 		&i.ArchiveOfflineDaysOverride,
+		&i.IdentityMergedInto,
 		&i.OnlineSince,
 		&i.Periodic,
 		&i.PeriodicCycleDays,
@@ -509,7 +517,7 @@ func (q *Queries) GetDeviceByMAC(ctx context.Context, scanAttributes string) (De
 const getGatewayDeviceForNetwork = `-- name: GetGatewayDeviceForNetwork :one
 SELECT id, name, scan_attributes
 FROM devices
-WHERE network_id = ? AND type = 'router' AND archived_at IS NULL
+WHERE network_id = ? AND type = 'router' AND archived_at IS NULL AND identity_merged_into IS NULL
 ORDER BY id
 LIMIT 1
 `
@@ -530,9 +538,10 @@ func (q *Queries) GetGatewayDeviceForNetwork(ctx context.Context, networkID *int
 }
 
 const listDevices = `-- name: ListDevices :many
-SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
+SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, identity_merged_into, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
 FROM devices
-WHERE (? = '' OR status = ?)
+WHERE identity_merged_into IS NULL
+  AND (? = '' OR status = ?)
   AND (? = '' OR type = ?)
 ORDER BY id
 LIMIT ? OFFSET ?
@@ -603,6 +612,7 @@ func (q *Queries) ListDevices(ctx context.Context, arg ListDevicesParams) ([]Dev
 			&i.ArchivedAt,
 			&i.ArchivePin,
 			&i.ArchiveOfflineDaysOverride,
+			&i.IdentityMergedInto,
 			&i.OnlineSince,
 			&i.Periodic,
 			&i.PeriodicCycleDays,
@@ -628,7 +638,7 @@ func (q *Queries) ListDevices(ctx context.Context, arg ListDevicesParams) ([]Dev
 const listDevicesForProbeAutogen = `-- name: ListDevicesForProbeAutogen :many
 SELECT id, type, ip_address, network_id, detected_services
 FROM devices
-WHERE detected_services != '[]' AND detected_services != ''
+WHERE detected_services != '[]' AND detected_services != '' AND identity_merged_into IS NULL
 ORDER BY id
 `
 
@@ -678,7 +688,7 @@ func (q *Queries) ListDevicesForProbeAutogen(ctx context.Context) ([]ListDevices
 const listNetworkDeviceServiceState = `-- name: ListNetworkDeviceServiceState :many
 SELECT ip_address, open_ports, detected_services
 FROM devices
-WHERE network_id = ?
+WHERE network_id = ? AND identity_merged_into IS NULL
 ORDER BY ip_address
 `
 
@@ -720,7 +730,7 @@ const listTopologyDevices = `-- name: ListTopologyDevices :many
 SELECT id, name, ip_address, mac_address, type, status, scan_vendor, scan_mac, scan_os, scan_hostname, network_id,
        CAST(COALESCE(json_extract(scan_attributes, '$.stp.is_root'), 0) AS INTEGER) AS stp_root
 FROM devices
-WHERE (? <= 0 OR network_id = ?)
+WHERE (? <= 0 OR network_id = ?) AND identity_merged_into IS NULL
 ORDER BY id
 `
 
@@ -793,7 +803,7 @@ SET name = ?, type = ?, brand = ?, model = ?, location = ?, purpose = ?, descrip
     purchase_date = ?, warranty_expiry = ?, tags = ?,
     lifecycle_state = ?, owner = ?, asset_no = ?, updated_at = CURRENT_TIMESTAMP
 WHERE id = ?
-RETURNING id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
+RETURNING id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, identity_merged_into, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
 `
 
 type UpdateDeviceParams struct {
@@ -882,6 +892,7 @@ func (q *Queries) UpdateDevice(ctx context.Context, arg UpdateDeviceParams) (Dev
 		&i.ArchivedAt,
 		&i.ArchivePin,
 		&i.ArchiveOfflineDaysOverride,
+		&i.IdentityMergedInto,
 		&i.OnlineSince,
 		&i.Periodic,
 		&i.PeriodicCycleDays,

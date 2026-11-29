@@ -1512,14 +1512,19 @@ flowchart LR
 
 
 
-### 可信资产身份审查（#781）
+### 可信资产身份审查与治理（#781 / Identity v1）
 
-身份审查是基于发现流程已持久化事实生成的只读投影。它绝不修改设备行，也不执行自动合并、拆分、改名或配置下发。
+候选审查始终只读：分数绝不自动合并、拆分、改名或配置设备。Identity v1 新增独立、显式的人工治理操作。
 
 - `GET /api/v1/identity/candidates?limit=&offset=&min_confidence=&network_id=&device_ids=` 返回 `{candidates, summary, total, limit, offset}`。候选按可解释得分降序排列；`summary` 始终描述候选过滤/分页前的授权在册清单。`device_ids` 是逗号分隔的锚点 ID 列表（最多 200 个）：结果包含涉及这些设备的候选对，但比较范围仍是完整的授权在册清单，因此匹配行位于其他清单页时也不会被隐藏。
 - `GET /api/v1/devices/{id}/identity` 返回单台设备的 `{device, candidates}`。归档设备可直接查看身份投影，但不进入在册候选生成；未知 ID 返回 404，网络受限调用者访问越界设备返回 403。
+- `GET /api/v1/identity/merges?status=active|undone|all&limit=&offset=` 返回持久化软合并历史。`POST /api/v1/identity/merges` 接受 `{source_device_id,target_device_id,reason}`；`POST /api/v1/identity/merges/{id}/undo` 接受 `{reason}`。事务内校验所有参与者的能力、网络范围与来源。源行及全部附属历史永久保留；源行写入独立的 `identity_merged_into` 墓碑并归档，不再占用在册 IP 槽位。撤销是新的状态迁移，不删除历史；若恢复会与在册 IP 槽位冲突则拒绝。
+- `GET /api/v1/identity/aliases?status=approved|revoked|all&limit=&offset=` 返回 MAC 别名注册表。`POST /api/v1/identity/aliases` 接受 `{mac_address,device_id,note}`；`POST /api/v1/identity/aliases/{id}/revoke` 接受 `{reason}`。扫描器原始 `mac_aliases` 绝不会自动成为已批准别名；重新批准会新增历史行，不擦除撤销记录。
+- `GET /api/v1/devices/{id}/identity/timeline?limit=` 返回持久化合并/别名操作，以及该设备和当前合并来源的中心侧 DHCP 租约、ARP 缓存观测。v1 中 `center_local_only` 始终为 true。ARP 缓存条目只代表中心观察到的事实，不等于 ARP reply 证明；Agent 抓包上传刻意不属于该端点。
 
-证据信号包括规范化主机名（识别大小写与 FQDN）、当前 MAC 或 MAC 别名、序列号、叶证书 TLS 指纹。候选同时携带活动时间窗重叠与反证（例如双方非空序列号冲突、观测时间窗不重叠）。仅有 IP 地址、厂商/型号或 OUI 永远不构成身份证明。置信度是由这些信号推导出的可解释 `high` / `medium` / `low` 等级，不是黑盒分数。两个接口都要求 `device.read` 能力，并遵守调用者的网络授权范围。
+证据信号包括规范化主机名（识别大小写与 FQDN）、当前 MAC 或 MAC 别名、序列号、叶证书 TLS 指纹。候选同时携带活动时间窗重叠与反证（例如双方非空序列号冲突、观测时间窗不重叠）。仅有 IP 地址、厂商/型号或 OUI 永远不构成身份证明。置信度是由这些信号推导出的可解释 `high` / `medium` / `low` 等级，不是黑盒分数。读取要求 `device.read`，合并/别名写入要求 `device.write`。所有端点遵守调用者网络范围；Agent 管理来源只读。
+
+**Schema v13：** Identity v1 新增 `identity_merges`、`identity_mac_aliases`、`identity_observations` 与 `devices.identity_merged_into`。从 schema v12 升级遵循既定全新建库策略：备份 → 新库 → 重扫。合并/别名/观测历史不随重建迁移。
 
 ### 可选 AI Copilot（#788）
 

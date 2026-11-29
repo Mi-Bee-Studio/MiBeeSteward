@@ -150,6 +150,9 @@ vi.mock('$lib/api/client', () => ({
 					candidates: []
 				});
 			}
+			if (path === '/devices/1/identity/timeline') {
+				return Promise.resolve({ device_id: 1, center_local_only: true, events: [], limit: 100 });
+			}
 			if (path === '/devices/1/diagnosis') {
 				return Promise.resolve(mocks.diagnosis);
 			}

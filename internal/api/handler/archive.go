@@ -116,7 +116,7 @@ func (h *ArchiveHandler) RestoreDevice(w http.ResponseWriter, r *http.Request) {
 			Error(w, http.StatusConflict, "device is not archived")
 		case errors.Is(err, archive.ErrPinned):
 			Error(w, http.StatusConflict, "device is pinned force_archive; retry with force=true")
-		case errors.Is(err, archive.ErrIPConflict):
+		case errors.Is(err, archive.ErrIPConflict), errors.Is(err, archive.ErrIdentityMerged):
 			Error(w, http.StatusConflict, err.Error())
 		default:
 			Error(w, http.StatusInternalServerError, "failed to restore device")
@@ -148,6 +148,10 @@ func (h *ArchiveHandler) PutArchiveSettings(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		if err := h.svc.SetPin(r.Context(), id, pin); err != nil {
+			if errors.Is(err, archive.ErrIdentityMerged) {
+				Error(w, http.StatusConflict, err.Error())
+				return
+			}
 			Error(w, http.StatusInternalServerError, "failed to set pin")
 			return
 		}
@@ -159,6 +163,10 @@ func (h *ArchiveHandler) PutArchiveSettings(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		if err := h.svc.SetThresholdOverride(r.Context(), id, days); err != nil {
+			if errors.Is(err, archive.ErrIdentityMerged) {
+				Error(w, http.StatusConflict, err.Error())
+				return
+			}
 			Error(w, http.StatusInternalServerError, "failed to set threshold override")
 			return
 		}

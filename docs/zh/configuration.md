@@ -411,6 +411,8 @@ Web UI 在**设置 → AI 与隐私**提供无密钥配置。云 API 密钥只�
 
 **Schema v12：** 持久化 Copilot 用量表新增 `copilot_daily_usage`。从 schema v11 升级遵循既定全新建库策略：备份 → 新库 → 重扫；AI 设置与用量计数不随重建迁移。
 
+**Schema v13：** 可信 Identity v1 新增软合并历史、已批准 MAC 别名、中心侧 DHCP/ARP 观测与 `devices.identity_merged_into` 墓碑。从 schema v12 升级同样需要备份 → 新库 → 重扫；治理与观测历史不迁移。
+
 ## 拨测（Synthetic Probing）配置
 
 每目标的 interval/timeout 存放在 `probe_targets` 行上（由 UI/API 管理）；本配置块调的是引擎本身及其两个内置子系统--出口质量矩阵（#608）与「发现即拨测」自动生成策略（#606）。

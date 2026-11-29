@@ -425,6 +425,8 @@ The Web UI exposes secret-free settings under **Settings → AI & Privacy**. A c
 
 **Schema v12:** the durable Copilot usage ledger adds `copilot_daily_usage`. Upgrading from schema v11 follows the standing fresh-database policy: backup → fresh database → rescan. AI settings and usage counters do not migrate across that rebuild.
 
+**Schema v13:** trusted Identity v1 adds soft-merge history, approved MAC aliases, center-local DHCP/ARP observations, and the `devices.identity_merged_into` tombstone. Upgrading from schema v12 likewise requires backup → fresh database → rescan; governance and observation history do not migrate.
+
 ## Probe (Synthetic Probing) Configuration
 
 Per-target interval/timeout live on each `probe_targets` row (managed in the UI/API); this block tunes the engine itself and its two built-in subsystems, the egress-quality matrix (#608) and the discover-then-probe autogen policy (#606).

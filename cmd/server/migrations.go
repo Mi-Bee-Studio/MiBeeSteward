@@ -33,7 +33,9 @@ import (
 // sampling metrics to probe_results (loss_pct/jitter_ms, #744) and the
 // vantage_hostnet series for local-network attribution (#746). Version 12 adds
 // the optional Copilot's durable, counter-only daily usage ledger (#788).
-const SchemaVersion = 12
+// Version 13 adds trusted identity soft merges, approved MAC aliases, and the
+// center-local DHCP/ARP causal observation timeline.
+const SchemaVersion = 13
 
 // runMigrations creates a fresh database from the embedded schema and stamps
 // the version, or verifies an existing database is at the current version.

@@ -138,6 +138,7 @@ type Device struct {
 	ArchivedAt                 *time.Time `json:"archived_at"`
 	ArchivePin                 string     `json:"archive_pin"`
 	ArchiveOfflineDaysOverride *int64     `json:"archive_offline_days_override"`
+	IdentityMergedInto         *int64     `json:"identity_merged_into"`
 	OnlineSince                *time.Time `json:"online_since"`
 	Periodic                   int64      `json:"periodic"`
 	PeriodicCycleDays          float64    `json:"periodic_cycle_days"`
@@ -333,6 +334,51 @@ type HostTlsCert struct {
 	Trusted           int64     `json:"trusted"`
 	Error             string    `json:"error"`
 	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+type IdentityMacAlias struct {
+	ID               int64      `json:"id"`
+	MacAddress       string     `json:"mac_address"`
+	DeviceID         int64      `json:"device_id"`
+	Status           string     `json:"status"`
+	Note             string     `json:"note"`
+	MergeID          *int64     `json:"merge_id"`
+	CreatedBy        int64      `json:"created_by"`
+	CreatedAt        time.Time  `json:"created_at"`
+	RevokedBy        *int64     `json:"revoked_by"`
+	RevokedAt        *time.Time `json:"revoked_at"`
+	RevocationReason string     `json:"revocation_reason"`
+}
+
+type IdentityMerge struct {
+	ID                               int64      `json:"id"`
+	SourceDeviceID                   int64      `json:"source_device_id"`
+	TargetDeviceID                   int64      `json:"target_device_id"`
+	Status                           string     `json:"status"`
+	Reason                           string     `json:"reason"`
+	SourceArchivedAt                 *time.Time `json:"source_archived_at"`
+	SourceArchivePin                 string     `json:"source_archive_pin"`
+	SourceArchiveOfflineDaysOverride *int64     `json:"source_archive_offline_days_override"`
+	CreatedBy                        int64      `json:"created_by"`
+	CreatedAt                        time.Time  `json:"created_at"`
+	UndoneBy                         *int64     `json:"undone_by"`
+	UndoneAt                         *time.Time `json:"undone_at"`
+	UndoReason                       string     `json:"undo_reason"`
+}
+
+type IdentityObservation struct {
+	ID             int64     `json:"id"`
+	EventKey       string    `json:"event_key"`
+	DeviceID       *int64    `json:"device_id"`
+	Kind           string    `json:"kind"`
+	Source         string    `json:"source"`
+	NetworkID      *int64    `json:"network_id"`
+	MacAddress     string    `json:"mac_address"`
+	IpAddress      string    `json:"ip_address"`
+	CorrelationKey string    `json:"correlation_key"`
+	DetailsJson    string    `json:"details_json"`
+	ObservedAt     time.Time `json:"observed_at"`
+	ReceivedAt     time.Time `json:"received_at"`
 }
 
 type Network struct {
