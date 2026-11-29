@@ -8,6 +8,7 @@
 ## [Unreleased]
 
 ### Added
+- **可选 AI Copilot 基座与诊断证据解释（#788，SCHEMA v12——升级需重建数据库）**：为云 OpenAI 与本地/私网 OpenAI-compatible 端点提供默认关闭的 Provider 抽象；关闭时无客户端、worker 或外网请求。首个功能只显式解释既有确定性诊断证据，无工具、无写路径。typed allowlist 去除直接标识符/自由文本，只发送请求内假名、计数、活性/时间桶、finding code 与 evidence kind；模型每个 finding/evidence 引用都对照确定性诊断校验。Provider 调用有总 deadline、并发/同设备 single-flight 限制，以及仅计数的持久化 UTC 日请求/token 账本；审计只记元数据/哈希，绝不记提示词/响应/密钥。管理员「设置 → AI 与隐私」不保存密钥（仅 YAML/env），operator 显式触发解释，Provider 故障/额度/超时不影响核心诊断 API。OpenAPI、双生成客户端与 en/zh 文档同步。**升级注记：SchemaVersion 11 → 12——备份 → 新库 → 重扫；AI 设置/用量不迁移。**
 - **可验证的数据生命周期备份包（#786）**：新增内置 `backup` / `verify-backup` / `restore`，把全部顶层 SQLite 库及 uploads/fingerprints/instance-id/config 打入带 SHA-256、SQLite 完整性和 schema 版本的 manifest 备份包。恢复前完整校验、目标旁暂存、保留旧数据、支持 dry-run，默认拒绝跨核心 schema 恢复；`scripts/backup.sh` 改为零 `sqlite3` 依赖的兼容包装器。
 - **可信资产身份审查（#781）**：在既有管线已持久化的事实上构建只读身份投影与候选队列——规范化主机名、当前/别名 MAC、序列号、叶证书 TLS 指纹、活动时间窗重叠与反证。仅有 IP、厂商/型号或 OUI 绝不产生候选；畸形/占位信号会被拒绝。新增 `GET /api/v1/identity/candidates` 与 `GET /api/v1/devices/{id}/identity`，遵守能力与网络授权，支持可解释置信度过滤/分页；只有未过滤的全局清单查询才刷新进程级身份指标。资产场所新增身份审查标签页与设备详情身份标签页；设备列表以一次服务端批量请求取得当前页全部徽章，匹配仍针对完整授权清单而非仅可见页。严格仅供审查：不自动合并/拆分/改名/下发配置，无 schema 变更。OpenAPI、双生成客户端与 en/zh 文档同步。
 

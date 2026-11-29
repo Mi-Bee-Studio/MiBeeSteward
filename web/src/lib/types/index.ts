@@ -72,6 +72,18 @@ export type IdentityCandidateList = Schemas['IdentityCandidateList'];
 export type DeviceIdentity = Schemas['DeviceIdentity'];
 
 // ---------------------------------------------------------------------------
+// Optional AI Copilot (#788) — secret-free settings + ephemeral explanations
+// ---------------------------------------------------------------------------
+
+export type CopilotSettings = Schemas['CopilotSettings'];
+export type CopilotSettingsWrite = Schemas['CopilotSettingsWrite'];
+export type CopilotStatus = Schemas['CopilotStatus'];
+export type ExplainDiagnosisRequest = Schemas['ExplainDiagnosisRequest'];
+export type CopilotExplanation = Schemas['CopilotExplanation'];
+export type CopilotFindingExplanation = Schemas['CopilotFindingExplanation'];
+export type CopilotTokenUsage = Schemas['CopilotTokenUsage'];
+
+// ---------------------------------------------------------------------------
 // TLS certificates (host_tls_certs via GET /devices/{id}/certificates)
 // ---------------------------------------------------------------------------
 

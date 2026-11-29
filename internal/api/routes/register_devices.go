@@ -130,6 +130,21 @@ func registerDeviceIdentityRoutes(r chi.Router, scopeResolver *scoperesolver.Res
 	})
 }
 
+// registerCopilotRoutes registers the operator status and explicit, read-only
+// AI explanation request. No route invokes a provider automatically.
+func registerCopilotRoutes(r chi.Router, scopeResolver *scoperesolver.Resolver, dbConn *sql.DB, copilotHandler *handler.CopilotHandler) {
+	r.Route("/api/v1/copilot", func(r chi.Router) {
+		r.Use(middleware.RequireCapability(domain.CapCopilotUse))
+		r.Get("/status", copilotHandler.Status)
+	})
+	r.Route("/api/v1/devices/{id}/diagnosis/explanations", func(r chi.Router) {
+		r.Use(middleware.NetworkScope(scopeResolver))
+		r.Use(middleware.ValidateDeviceScope(dbConn))
+		r.Use(middleware.RequireCapability(domain.CapCopilotUse))
+		r.Post("/", copilotHandler.ExplainDiagnosis)
+	})
+}
+
 // registerDeviceDiagnosisRoutes registers the per-device network-anomaly
 // verdict (#761): address timeline with liveness facts + classified
 // findings with an evidence chain. Read-only.

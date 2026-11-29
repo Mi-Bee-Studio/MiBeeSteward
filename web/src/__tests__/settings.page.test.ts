@@ -62,6 +62,24 @@ vi.mock('$lib/api/client', () => ({
 				return Promise.resolve({ id: 1, username: 'admin', email: 'admin@example.com', role: 'admin' });
 			}
 			if (url === '/auth/2fa/status') return Promise.resolve({ enabled: false });
+			if (url === '/settings/copilot') {
+				return Promise.resolve({
+					enabled: false,
+					provider_type: 'openai_compatible',
+					provider_base_url: 'http://127.0.0.1:11434/v1',
+					provider_model: '',
+					api_key_configured: false,
+					timeout_seconds: 30,
+					max_concurrency: 2,
+					max_input_tokens: 4000,
+					max_input_bytes: 24576,
+					max_output_tokens: 800,
+					max_requests_per_day: 50,
+					max_tokens_per_day: 50000,
+					source: 'config',
+					privacy_schema_version: 1
+				});
+			}
 			if (url === '/fingerprints') {
 				return Promise.resolve({
 					source: 'embedded',
@@ -100,6 +118,7 @@ const SECTION_IDS = [
 	'snmp',
 	'fingerprints',
 	'security',
+	'ai-privacy',
 	'language'
 ] as const;
 
@@ -112,7 +131,7 @@ function hidden(el: HTMLElement | null): boolean {
 }
 
 describe('Settings page accordion', () => {
-	it('renders all nine sections with only the default (profile) expanded', async () => {
+	it('renders the settings sections with only the default (profile) expanded', async () => {
 		const { container } = render(Settings);
 		await waitFor(() => expect(panel('profile')).toBeTruthy());
 
@@ -138,6 +157,18 @@ describe('Settings page accordion', () => {
 		await waitFor(() => expect(panel('fingerprints')).toBeTruthy());
 		expect(api.get).toHaveBeenCalledWith('/fingerprints');
 		expect(hidden(panel('fingerprints'))).toBe(false);
+		expect(hidden(panel('profile'))).toBe(true);
+	});
+
+	it('opens the AI privacy section and loads its secret-free settings', async () => {
+		const { container } = render(Settings);
+		await waitFor(() => expect(panel('profile')).toBeTruthy());
+
+		await fireEvent.click(container.querySelector('#settings-ai-privacy button')!);
+
+		await waitFor(() => expect(panel('ai-privacy')).toBeTruthy());
+		expect(api.get).toHaveBeenCalledWith('/settings/copilot');
+		expect(hidden(panel('ai-privacy'))).toBe(false);
 		expect(hidden(panel('profile'))).toBe(true);
 	});
 

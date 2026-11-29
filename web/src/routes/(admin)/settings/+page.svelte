@@ -26,6 +26,7 @@
 	import SnmpCredentialsSettings from '$lib/components/settings/SnmpCredentialsSettings.svelte';
 	import FingerprintSettings from '$lib/components/settings/FingerprintSettings.svelte';
 	import SecuritySettings from '$lib/components/settings/SecuritySettings.svelte';
+	import AIPrivacySettings from '$lib/components/settings/AIPrivacySettings.svelte';
 	import ProbeSettings from '$lib/components/settings/ProbeSettings.svelte';
 
 	// Accordion: one section open at a time — opening a section collapses the
@@ -42,6 +43,7 @@
 		| 'tags'
 		| 'fingerprints'
 		| 'security'
+		| 'ai-privacy'
 		| 'probes'
 		| 'language';
 	const SECTION_IDS: SectionId[] = [
@@ -54,6 +56,7 @@
 		'tags',
 		'fingerprints',
 		'security',
+		'ai-privacy',
 		'probes',
 		'language'
 	];
@@ -521,6 +524,12 @@ function handleCancel2FASetup() {
 		<AccordionSection id="security" title={m["security.title"]()}
 			open={openSection === 'security'} onToggle={() => toggleSection('security')}>
 			<SecuritySettings />
+		</AccordionSection>
+
+		<!-- AI Copilot privacy + secret-free provider policy (admin). -->
+		<AccordionSection id="ai-privacy" title={m["settings.AI Privacy"]()}
+			open={openSection === 'ai-privacy'} onToggle={() => toggleSection('ai-privacy')}>
+			<AIPrivacySettings />
 		</AccordionSection>
 
 		<!-- Probe policy section (admin): egress-quality matrix + autogen

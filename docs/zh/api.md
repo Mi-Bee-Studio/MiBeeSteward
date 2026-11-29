@@ -1521,6 +1521,14 @@ flowchart LR
 
 证据信号包括规范化主机名（识别大小写与 FQDN）、当前 MAC 或 MAC 别名、序列号、叶证书 TLS 指纹。候选同时携带活动时间窗重叠与反证（例如双方非空序列号冲突、观测时间窗不重叠）。仅有 IP 地址、厂商/型号或 OUI 永远不构成身份证明。置信度是由这些信号推导出的可解释 `high` / `medium` / `low` 等级，不是黑盒分数。两个接口都要求 `device.read` 能力，并遵守调用者的网络授权范围。
 
+### 可选 AI Copilot（#788）
+
+- `GET /api/v1/settings/copilot` 与 `PUT /api/v1/settings/copilot` 仅管理员可用，且不携带密钥：API 绝不接受或返回 Provider key，只能通过 `copilot.provider.api_key` 或 `MIBEE_COPILOT_PROVIDER_API_KEY` 配置。
+- `GET /api/v1/copilot/status` 面向 operator/admin，报告功能是否启用且可用。
+- `POST /api/v1/devices/{id}/diagnosis/explanations` 显式请求解释（`{"locale":"en"|"zh"}`），要求 `copilot:use`、设备网络 scope 和可用 Provider；绝不自动调用。
+
+服务端把既有确定性诊断投影为 typed、假名化 allowlist，并强制执行输入/输出/token/请求/并发上限。模型输出是不可信纯数据：每个 finding/evidence 引用都必须对照确定性诊断校验，不暴露工具，也不能修改资产。响应临时返回并标记 `ai_generated: true`，附 Provider/模型/时间/用量。故障只隔离在该端点：403 未启用、409 同设备进行中、413 隐私上限、429 预算/Provider 额度、502 Provider 故障、503 未配置、504 超时。
+
 ## 设备系统
 
 

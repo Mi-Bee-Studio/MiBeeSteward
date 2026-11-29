@@ -64,7 +64,7 @@ func registerUserRoutes(r chi.Router, userHandler *handler.UserHandler, batchHan
 
 // registerSettingsRoutes registers /api/v1/settings plus the
 // read-only /api/v1/system endpoint.
-func registerSettingsRoutes(r chi.Router, settingsHandler *handler.SettingsHandler) {
+func registerSettingsRoutes(r chi.Router, settingsHandler *handler.SettingsHandler, copilotHandler *handler.CopilotHandler) {
 	r.Route("/api/v1/settings", func(r chi.Router) {
 		r.Use(middleware.RequireCapability(domain.CapUserManage))
 		r.Get("/auth", settingsHandler.GetAuth)
@@ -78,6 +78,10 @@ func registerSettingsRoutes(r chi.Router, settingsHandler *handler.SettingsHandl
 		r.Get("/probes/stun-servers", settingsHandler.GetSTUNServers)
 		r.Put("/probes/stun-servers", settingsHandler.UpdateSTUNServers)
 		r.Post("/probes/stun-servers/test", settingsHandler.TestSTUNServer)
+		// Optional AI Copilot policy. Secret-free: provider API keys remain in
+		// YAML/environment and are never accepted by this endpoint.
+		r.Get("/copilot", copilotHandler.GetSettings)
+		r.Put("/copilot", copilotHandler.UpdateSettings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.RequireAuth)

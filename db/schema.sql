@@ -1124,3 +1124,15 @@ CREATE TABLE IF NOT EXISTS system_settings (
     value TEXT NOT NULL,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Optional AI Copilot durable UTC-day budgets (#788). This ledger stores
+-- counters only: never prompts, evidence, explanations, provider responses or
+-- key material. tokens_reserved is charged before outbound I/O so a crash or
+-- ambiguous timeout cannot reset the day's portable cost guardrail.
+CREATE TABLE IF NOT EXISTS copilot_daily_usage (
+    day TEXT PRIMARY KEY,
+    requests INTEGER NOT NULL DEFAULT 0,
+    tokens_used INTEGER NOT NULL DEFAULT 0,
+    tokens_reserved INTEGER NOT NULL DEFAULT 0,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

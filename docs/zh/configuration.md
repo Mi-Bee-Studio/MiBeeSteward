@@ -386,6 +386,31 @@ scanner:
     unicast_queries: false
 ```
 
+## 可选 AI Copilot 配置（#788）
+
+`copilot.enabled` 默认 **关闭**。关闭时不创建 Provider 客户端、不启动 worker、不产生外网请求。AI 只提供建议：解释既有确定性诊断证据，不能合并/拆分/改名资产，不能执行 SQL/SSH/扫描/webhook，也不能下发配置。
+
+| 配置键 | 默认值 | 用途 |
+|---|---:|---|
+| `copilot.enabled` | `false` | 总开关；Web 设置可即时覆盖 |
+| `copilot.provider.type` | `openai_compatible` | `openai`（云 API）或 `openai_compatible`（本地/私网） |
+| `copilot.provider.base_url` | `http://127.0.0.1:11434/v1` | API 基址；HTTP 仅允许 loopback/private/local 主机 |
+| `copilot.provider.model` | 空 | 启用时必填 |
+| `copilot.provider.api_key` | 空 | 云 API 密钥；建议用 `MIBEE_COPILOT_PROVIDER_API_KEY`，Web UI 从不保存 |
+| `copilot.timeout_seconds` | `30` | 排队 + Provider 总 deadline（1–120） |
+| `copilot.max_concurrency` | `2` | 同时调用数（1–8） |
+| `copilot.max_input_tokens` | `4000` | 规范化脱敏输入 token 上限 |
+| `copilot.max_input_bytes` | `24576` | 序列化输入硬上限 |
+| `copilot.max_output_tokens` | `800` | Provider 输出上限 |
+| `copilot.max_requests_per_day` | `50` | 持久化 UTC 日请求预算 |
+| `copilot.max_tokens_per_day` | `50000` | 持久化 UTC 日 token 预算（通用成本护栏） |
+
+首个功能是**诊断证据解释**。服务端只发送 typed allowlist：裁决/分类/置信度、请求内地址别名、计数/活性/时间桶、finding code/severity 与 evidence kind。原始设备名、IP、MAC、主机名、序列号、自由文本 summary/detail、凭据、附件、抓包和完整设备 JSON 绝不外发。提示词、Provider 响应与解释不持久化；审计只记录状态、模型/Provider、耗时、token 计数、截断标志与载荷哈希。Provider 自身的数据保留策略不受 Steward 控制。
+
+Web UI 在**设置 → AI 与隐私**提供无密钥配置。云 API 密钥只能通过 YAML/环境变量提供；本地兼容端点可不带密钥。Provider 故障/超时/额度耗尽只影响解释端点，确定性诊断 API 仍可用。
+
+**Schema v12：** 持久化 Copilot 用量表新增 `copilot_daily_usage`。从 schema v11 升级遵循既定全新建库策略：备份 → 新库 → 重扫；AI 设置与用量计数不随重建迁移。
+
 ## 拨测（Synthetic Probing）配置
 
 每目标的 interval/timeout 存放在 `probe_targets` 行上（由 UI/API 管理）；本配置块调的是引擎本身及其两个内置子系统--出口质量矩阵（#608）与「发现即拨测」自动生成策略（#606）。

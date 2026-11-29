@@ -400,6 +400,31 @@ scanner:
     unicast_queries: false
 ```
 
+## Optional AI Copilot Configuration (#788)
+
+`copilot.enabled` defaults to **false**. While disabled, Steward constructs no provider client, starts no worker and makes no outbound request. AI is advisory only: it explains existing deterministic diagnosis evidence and cannot merge/split/rename assets, execute SQL/SSH/scans/webhooks, or push configuration.
+
+| Key | Default | Purpose |
+|---|---:|---|
+| `copilot.enabled` | `false` | Master opt-in; Web settings can override it without restart |
+| `copilot.provider.type` | `openai_compatible` | `openai` (cloud) or `openai_compatible` (local/private) |
+| `copilot.provider.base_url` | `http://127.0.0.1:11434/v1` | API base; HTTP is accepted only for loopback/private/local hosts |
+| `copilot.provider.model` | empty | Required when enabled |
+| `copilot.provider.api_key` | empty | Cloud key; prefer `MIBEE_COPILOT_PROVIDER_API_KEY`; never stored by the Web UI |
+| `copilot.timeout_seconds` | `30` | Total queue + provider deadline (1–120) |
+| `copilot.max_concurrency` | `2` | Simultaneous provider calls (1–8) |
+| `copilot.max_input_tokens` | `4000` | Canonical pseudonymized input ceiling |
+| `copilot.max_input_bytes` | `24576` | Hard serialized input ceiling |
+| `copilot.max_output_tokens` | `800` | Provider output ceiling |
+| `copilot.max_requests_per_day` | `50` | Durable UTC-day request budget |
+| `copilot.max_tokens_per_day` | `50000` | Durable UTC-day token budget (portable cost guardrail) |
+
+The first feature is **diagnosis evidence explanation**. The server sends only a typed allowlist: verdict/classification/confidence, request-local address aliases, counts/liveness/age buckets, finding codes/severities and evidence kinds. Raw device names, IPs, MACs, hostnames, serials, free-text summaries/details, credentials, attachments, packets and full device JSON are never sent. Prompts, provider responses and explanations are not persisted; audit records contain only status, model/provider, timing, token counters, truncation and a payload hash. Provider retention policy remains outside Steward's control.
+
+The Web UI exposes secret-free settings under **Settings → AI & Privacy**. A cloud API key must be supplied through YAML/environment. Local compatible endpoints may omit a key. Provider failures/timeouts/quota exhaustion affect only the explanation endpoint; the deterministic diagnosis API remains available.
+
+**Schema v12:** the durable Copilot usage ledger adds `copilot_daily_usage`. Upgrading from schema v11 follows the standing fresh-database policy: backup → fresh database → rescan. AI settings and usage counters do not migrate across that rebuild.
+
 ## Probe (Synthetic Probing) Configuration
 
 Per-target interval/timeout live on each `probe_targets` row (managed in the UI/API); this block tunes the engine itself and its two built-in subsystems, the egress-quality matrix (#608) and the discover-then-probe autogen policy (#606).

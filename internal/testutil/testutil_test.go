@@ -55,6 +55,7 @@ func TestSetupTestDBFromSchema(t *testing.T) {
 		"asset_archive_events",
 		"audit_logs",
 		"change_log",
+		"copilot_daily_usage",
 		"dashboard_configs",
 		"device_configs",
 		"device_documents",

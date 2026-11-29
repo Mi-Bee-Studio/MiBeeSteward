@@ -33,6 +33,7 @@ const (
 	CapHeartbeatManage Capability = "heartbeat:manage" // heartbeat config CRUD
 	CapDocumentWrite   Capability = "document:write"
 	CapProbeManage     Capability = "probe:manage" // synthetic probing target CRUD + trigger (拨测)
+	CapCopilotUse      Capability = "copilot:use"  // explicitly request an AI explanation (operator+)
 
 	// --- Administrative capabilities (admin only) ---
 	CapNetworkManage      Capability = "network:manage"     // create/edit/delete networks
@@ -43,6 +44,7 @@ const (
 	CapAuditManage        Capability = "audit:manage"
 	CapDashboardManage    Capability = "dashboard:manage"
 	CapNotificationManage Capability = "notification:manage" // channels + rules
+	CapCopilotManage      Capability = "copilot:manage"      // AI provider/privacy policy (admin only)
 )
 
 // readCaps is the read-only capability set granted to viewer. operator and
@@ -58,6 +60,7 @@ var readCaps = map[Capability]bool{
 var operatorCaps = union(readCaps, map[Capability]bool{
 	CapDeviceWrite: true, CapScanTrigger: true, CapScanManage: true,
 	CapHeartbeatManage: true, CapDocumentWrite: true, CapProbeManage: true,
+	CapCopilotUse: true,
 })
 
 // adminCaps = every defined capability.
@@ -66,6 +69,7 @@ var adminCaps = union(operatorCaps, map[Capability]bool{
 	CapAgentManage: true, CapAuditManage: true, CapDashboardManage: true,
 	CapFingerprintManage:  true,
 	CapNotificationManage: true,
+	CapCopilotManage:      true,
 })
 
 // roleCapabilities is the authoritative role → capability map. It is the single

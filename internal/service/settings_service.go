@@ -36,6 +36,9 @@ const (
 	// switches above this overlay IS the source of truth (the shipped
 	// defaults are only a starting point; YAML carries no server list).
 	SettingProbeNat = "probe.nat"
+	// Copilot is the secret-free AI policy overlay. Provider API keys remain
+	// in YAML/environment only; this row never carries key material.
+	SettingCopilot = "copilot.settings"
 )
 
 // SettingsService is the runtime-editable settings overlay: system_settings

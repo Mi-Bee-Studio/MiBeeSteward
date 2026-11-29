@@ -55,7 +55,7 @@ func TestDoctor_VerifiedBundleBranch(t *testing.T) {
 	require.NoError(t, err)
 	_, err = db.Exec(`CREATE TABLE devices (id INTEGER PRIMARY KEY)`)
 	require.NoError(t, err)
-	_, err = db.Exec(`PRAGMA user_version = 11`)
+	_, err = db.Exec(`PRAGMA user_version = 12`)
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
 	cfg := writeDoctorConfig(t, dbPath, "0123456789abcdef0123456789abcdef")

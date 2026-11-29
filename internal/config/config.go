@@ -23,11 +23,13 @@ import (
 
 // Config is the root configuration struct.
 type Config struct {
-	Server     ServerConfig     `koanf:"server"`
-	Database   DatabaseConfig   `koanf:"database"`
-	Auth       AuthConfig       `koanf:"auth"`
-	Heartbeat  HeartbeatConfig  `koanf:"heartbeat"`
-	Probe      ProbeConfig      `koanf:"probe"`
+	Server    ServerConfig    `koanf:"server"`
+	Database  DatabaseConfig  `koanf:"database"`
+	Auth      AuthConfig      `koanf:"auth"`
+	Heartbeat HeartbeatConfig `koanf:"heartbeat"`
+	Probe     ProbeConfig     `koanf:"probe"`
+	// Copilot is the optional, default-off AI assistance layer (#788).
+	Copilot    CopilotConfig    `koanf:"copilot"`
 	Notify     NotifyConfig     `koanf:"notify"`
 	Prometheus PrometheusConfig `koanf:"prometheus"`
 	Dashboard  DashboardConfig  `koanf:"dashboard"`
@@ -562,6 +564,7 @@ func Load(configPath string) (*Config, error) {
 	normalizeDiscovery(&cfg)
 	normalizeRBAC(&cfg)
 	normalizeProbe(&cfg)
+	NormalizeCopilot(&cfg.Copilot)
 	// agent_fleet.offline_threshold_minutes: 0 = the documented default (10).
 	if cfg.AgentFleet.OfflineThresholdMinutes == 0 {
 		cfg.AgentFleet.OfflineThresholdMinutes = 10
@@ -736,10 +739,16 @@ func isPlaceholderSecret(value string) bool {
 
 // Validate checks the configuration for errors.
 func Validate(cfg *Config) error {
+	if err := ValidateCopilot(cfg.Copilot); err != nil {
+		return err
+	}
 	// Agent mode (center URL set) doesn't serve users/SPA, so it has no JWT,
 	// no admin seed, no auth cookie surface. Validate the agent-specific bits
 	// instead and skip the center-only checks below.
 	if cfg.Center.URL != "" {
+		if cfg.Copilot.Enabled {
+			return errors.New("copilot.enabled is not supported in agent mode")
+		}
 		if cfg.Center.AuthToken == "" {
 			return errors.New("center.auth_token is required in agent mode (mint one on the center via POST /api/v1/agents/tokens)")
 		}

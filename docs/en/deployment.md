@@ -386,6 +386,8 @@ Restore verifies every file, stages a complete copy beside the target, then swap
 
 ## Upgrading
 
+> **Schema v12 (#788, no in-place upgrade)**: the optional AI Copilot adds a counter-only daily usage ledger. Upgrading from schema v11 requires backup → fresh database → rescan; Copilot settings and usage counters do not migrate. With `copilot.enabled=false` (the default), no AI client, worker or outbound request is created.
+
 > **v0.10.0 important upgrade note (schema v9 → v10 → v11; no in-place upgrade)**: when upgrading from a v0.9.x or older database, run `scripts/backup.sh`, remove the old database, start with a fresh database, and rescan to repopulate it. **Probe history series reset, and archive entries do not survive the rebuild**; they re-accumulate as devices cycle offline. Minor upgrades within v11 still need only a binary swap. Agents should also move to **0.2.4**; older agents keep reporting, but HostNet attribution, SNTP clock offset, UDP DNS retransmit, and chained compression-pointer parsing require 0.2.4.
 
 ### v0.9.x → v0.10.0 schema-boundary procedure
