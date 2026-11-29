@@ -22,11 +22,12 @@ COPY web/package.json web/package-lock.json* ./
 RUN NPM_CONFIG_REGISTRY="${NPM_REGISTRY}" npm_config_legacy_peer_deps=true npm ci
 COPY web/ .
 # Vite + SvelteKit SSR-compile can exceed node's default heap on larger apps.
-# Raise to 2GB. NOTE: the build host needs >=2GB RAM (swap alone won't save a
-# heap that grows faster than the kernel can page). On memory-starved VMs
-# (e.g. 1GB), build the frontend outside docker (make build-frontend) and copy
-# web/dist in, or build on a beefier machine and push the image.
-ENV NODE_OPTIONS="--max-old-space-size=2048"
+# Raise to 4GB: the Identity v1 governance panel pushed the Docker build past
+# the former 2GB ceiling. NOTE: the build host needs >=4GB RAM (swap alone won't
+# save a heap that grows faster than the kernel can page). On memory-starved
+# VMs, build the frontend outside docker (make build-frontend) and copy web/dist
+# in, or build on a beefier machine and push the image.
+ENV NODE_OPTIONS="--max-old-space-size=4096"
 RUN npm run build
 
 # Stage 2: Backend build (Go binary)
