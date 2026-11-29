@@ -59,7 +59,7 @@ export type Device = Schemas['Device'];
 export type DeviceStats = Schemas['DeviceStats'];
 
 // ---------------------------------------------------------------------------
-// Trusted asset identity review (#781) — read-only candidate/evidence model
+// Trusted asset identity review + explicit governance (#781 / Identity v1)
 // ---------------------------------------------------------------------------
 
 export type IdentityConfidence = Schemas['IdentityConfidence'];
@@ -70,6 +70,12 @@ export type IdentityCandidate = Schemas['IdentityCandidate'];
 export type IdentitySummary = Schemas['IdentitySummary'];
 export type IdentityCandidateList = Schemas['IdentityCandidateList'];
 export type DeviceIdentity = Schemas['DeviceIdentity'];
+export type IdentityMerge = Schemas['IdentityMerge'];
+export type IdentityMergeList = Schemas['IdentityMergeList'];
+export type IdentityAlias = Schemas['IdentityAlias'];
+export type IdentityAliasList = Schemas['IdentityAliasList'];
+export type IdentityTimeline = Schemas['IdentityTimeline'];
+export type IdentityTimelineEvent = Schemas['IdentityTimelineEvent'];
 
 // ---------------------------------------------------------------------------
 // Optional AI Copilot (#788) — secret-free settings + ephemeral explanations

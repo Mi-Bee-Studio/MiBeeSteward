@@ -206,13 +206,13 @@ func (e ChangeLogEntryChangeType) Valid() bool {
 
 // Defines values for CopilotExplanationAiGenerated.
 const (
-	True CopilotExplanationAiGenerated = true
+	CopilotExplanationAiGeneratedTrue CopilotExplanationAiGenerated = true
 )
 
 // Valid indicates whether the value is a known member of the CopilotExplanationAiGenerated enum.
 func (e CopilotExplanationAiGenerated) Valid() bool {
 	switch e {
-	case True:
+	case CopilotExplanationAiGeneratedTrue:
 		return true
 	default:
 		return false
@@ -747,6 +747,24 @@ func (e HeartbeatResultStatus) Valid() bool {
 	}
 }
 
+// Defines values for IdentityAliasStatus.
+const (
+	IdentityAliasStatusApproved IdentityAliasStatus = "approved"
+	IdentityAliasStatusRevoked  IdentityAliasStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the IdentityAliasStatus enum.
+func (e IdentityAliasStatus) Valid() bool {
+	switch e {
+	case IdentityAliasStatusApproved:
+		return true
+	case IdentityAliasStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IdentityCandidateKind.
 const (
 	IdentityCandidateKindCertificate IdentityCandidateKind = "certificate"
@@ -816,6 +834,45 @@ func (e IdentityDeviceStatus) Valid() bool {
 	}
 }
 
+// Defines values for IdentityMergeSourceArchivePin.
+const (
+	IdentityMergeSourceArchivePinEmpty        IdentityMergeSourceArchivePin = ""
+	IdentityMergeSourceArchivePinForceActive  IdentityMergeSourceArchivePin = "force_active"
+	IdentityMergeSourceArchivePinForceArchive IdentityMergeSourceArchivePin = "force_archive"
+)
+
+// Valid indicates whether the value is a known member of the IdentityMergeSourceArchivePin enum.
+func (e IdentityMergeSourceArchivePin) Valid() bool {
+	switch e {
+	case IdentityMergeSourceArchivePinEmpty:
+		return true
+	case IdentityMergeSourceArchivePinForceActive:
+		return true
+	case IdentityMergeSourceArchivePinForceArchive:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IdentityMergeStatus.
+const (
+	IdentityMergeStatusActive IdentityMergeStatus = "active"
+	IdentityMergeStatusUndone IdentityMergeStatus = "undone"
+)
+
+// Valid indicates whether the value is a known member of the IdentityMergeStatus enum.
+func (e IdentityMergeStatus) Valid() bool {
+	switch e {
+	case IdentityMergeStatusActive:
+		return true
+	case IdentityMergeStatusUndone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IdentitySignal.
 const (
 	IdentitySignalCertificate IdentitySignal = "certificate"
@@ -834,6 +891,51 @@ func (e IdentitySignal) Valid() bool {
 	case IdentitySignalMacAlias:
 		return true
 	case IdentitySignalSerial:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IdentityTimelineCenterLocalOnly.
+const (
+	IdentityTimelineCenterLocalOnlyTrue IdentityTimelineCenterLocalOnly = true
+)
+
+// Valid indicates whether the value is a known member of the IdentityTimelineCenterLocalOnly enum.
+func (e IdentityTimelineCenterLocalOnly) Valid() bool {
+	switch e {
+	case IdentityTimelineCenterLocalOnlyTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IdentityTimelineEventKind.
+const (
+	AliasApproved IdentityTimelineEventKind = "alias_approved"
+	AliasRevoked  IdentityTimelineEventKind = "alias_revoked"
+	ArpCache      IdentityTimelineEventKind = "arp_cache"
+	DhcpLease     IdentityTimelineEventKind = "dhcp_lease"
+	Merge         IdentityTimelineEventKind = "merge"
+	MergeUndo     IdentityTimelineEventKind = "merge_undo"
+)
+
+// Valid indicates whether the value is a known member of the IdentityTimelineEventKind enum.
+func (e IdentityTimelineEventKind) Valid() bool {
+	switch e {
+	case AliasApproved:
+		return true
+	case AliasRevoked:
+		return true
+	case ArpCache:
+		return true
+	case DhcpLease:
+		return true
+	case Merge:
+		return true
+	case MergeUndo:
 		return true
 	default:
 		return false
@@ -1887,6 +1989,27 @@ func (e PutDevicesIdArchiveSettingsJSONBodyPin) Valid() bool {
 	}
 }
 
+// Defines values for GetIdentityAliasesParamsStatus.
+const (
+	GetIdentityAliasesParamsStatusAll      GetIdentityAliasesParamsStatus = "all"
+	GetIdentityAliasesParamsStatusApproved GetIdentityAliasesParamsStatus = "approved"
+	GetIdentityAliasesParamsStatusRevoked  GetIdentityAliasesParamsStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the GetIdentityAliasesParamsStatus enum.
+func (e GetIdentityAliasesParamsStatus) Valid() bool {
+	switch e {
+	case GetIdentityAliasesParamsStatusAll:
+		return true
+	case GetIdentityAliasesParamsStatusApproved:
+		return true
+	case GetIdentityAliasesParamsStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetIdentityCandidatesParamsMinConfidence.
 const (
 	GetIdentityCandidatesParamsMinConfidenceHigh   GetIdentityCandidatesParamsMinConfidence = "high"
@@ -1902,6 +2025,27 @@ func (e GetIdentityCandidatesParamsMinConfidence) Valid() bool {
 	case GetIdentityCandidatesParamsMinConfidenceLow:
 		return true
 	case GetIdentityCandidatesParamsMinConfidenceMedium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetIdentityMergesParamsStatus.
+const (
+	GetIdentityMergesParamsStatusActive GetIdentityMergesParamsStatus = "active"
+	GetIdentityMergesParamsStatusAll    GetIdentityMergesParamsStatus = "all"
+	GetIdentityMergesParamsStatusUndone GetIdentityMergesParamsStatus = "undone"
+)
+
+// Valid indicates whether the value is a known member of the GetIdentityMergesParamsStatus enum.
+func (e GetIdentityMergesParamsStatus) Valid() bool {
+	switch e {
+	case GetIdentityMergesParamsStatusActive:
+		return true
+	case GetIdentityMergesParamsStatusAll:
+		return true
+	case GetIdentityMergesParamsStatusUndone:
 		return true
 	default:
 		return false
@@ -2856,6 +3000,47 @@ type HeartbeatStats struct {
 	TimeoutCount int64   `json:"timeout_count"`
 }
 
+// IdentityAlias Explicit human-approved MAC-to-device trust decision
+type IdentityAlias struct {
+	CreatedAt        time.Time           `json:"created_at"`
+	CreatedBy        int64               `json:"created_by"`
+	DeviceId         int64               `json:"device_id"`
+	DeviceName       string              `json:"device_name"`
+	Id               int64               `json:"id"`
+	MacAddress       string              `json:"mac_address"`
+	MergeId          *int64              `json:"merge_id,omitempty"`
+	Note             string              `json:"note"`
+	RevocationReason string              `json:"revocation_reason"`
+	RevokedAt        *time.Time          `json:"revoked_at,omitempty"`
+	RevokedBy        *int64              `json:"revoked_by,omitempty"`
+	Status           IdentityAliasStatus `json:"status"`
+}
+
+// IdentityAliasStatus defines model for IdentityAlias.Status.
+type IdentityAliasStatus string
+
+// IdentityAliasInput defines model for IdentityAliasInput.
+type IdentityAliasInput struct {
+	DeviceId int64 `json:"device_id"`
+
+	// MacAddress Six-byte unicast MAC; normalized to lowercase colon form
+	MacAddress string  `json:"mac_address"`
+	Note       *string `json:"note,omitempty"`
+}
+
+// IdentityAliasList defines model for IdentityAliasList.
+type IdentityAliasList struct {
+	Aliases []IdentityAlias `json:"aliases"`
+	Limit   int             `json:"limit"`
+	Offset  int             `json:"offset"`
+	Total   int             `json:"total"`
+}
+
+// IdentityAliasRevokeInput defines model for IdentityAliasRevokeInput.
+type IdentityAliasRevokeInput struct {
+	Reason string `json:"reason"`
+}
+
 // IdentityCandidate Review suggestion only; the service never merges, splits or renames device rows
 type IdentityCandidate struct {
 	// Confidence Explainable confidence tier derived from the candidate signals, not a black-box score
@@ -2947,6 +3132,50 @@ type IdentityEvidence struct {
 	Vantage *string `json:"vantage,omitempty"`
 }
 
+// IdentityMerge Durable reversible soft-merge operation; source history is never physically deleted
+type IdentityMerge struct {
+	CreatedAt                        time.Time                     `json:"created_at"`
+	CreatedBy                        int64                         `json:"created_by"`
+	Id                               int64                         `json:"id"`
+	Reason                           string                        `json:"reason"`
+	SourceArchiveOfflineDaysOverride *int64                        `json:"source_archive_offline_days_override,omitempty"`
+	SourceArchivePin                 IdentityMergeSourceArchivePin `json:"source_archive_pin"`
+	SourceArchivedAt                 *time.Time                    `json:"source_archived_at,omitempty"`
+	SourceDeviceId                   int64                         `json:"source_device_id"`
+	SourceIpAddress                  string                        `json:"source_ip_address"`
+	SourceMacAddress                 string                        `json:"source_mac_address"`
+	SourceName                       string                        `json:"source_name"`
+	Status                           IdentityMergeStatus           `json:"status"`
+	TargetDeviceId                   int64                         `json:"target_device_id"`
+	TargetIpAddress                  string                        `json:"target_ip_address"`
+	TargetMacAddress                 string                        `json:"target_mac_address"`
+	TargetName                       string                        `json:"target_name"`
+	UndoReason                       string                        `json:"undo_reason"`
+	UndoneAt                         *time.Time                    `json:"undone_at,omitempty"`
+	UndoneBy                         *int64                        `json:"undone_by,omitempty"`
+}
+
+// IdentityMergeSourceArchivePin defines model for IdentityMerge.SourceArchivePin.
+type IdentityMergeSourceArchivePin string
+
+// IdentityMergeStatus defines model for IdentityMerge.Status.
+type IdentityMergeStatus string
+
+// IdentityMergeInput defines model for IdentityMergeInput.
+type IdentityMergeInput struct {
+	Reason         string `json:"reason"`
+	SourceDeviceId int64  `json:"source_device_id"`
+	TargetDeviceId int64  `json:"target_device_id"`
+}
+
+// IdentityMergeList defines model for IdentityMergeList.
+type IdentityMergeList struct {
+	Limit  int             `json:"limit"`
+	Merges []IdentityMerge `json:"merges"`
+	Offset int             `json:"offset"`
+	Total  int             `json:"total"`
+}
+
 // IdentitySignal Stable identity evidence; IP and OUI are deliberately absent
 type IdentitySignal string
 
@@ -2960,6 +3189,42 @@ type IdentitySummary struct {
 	StaleRate        float64 `json:"stale_rate"`
 	TotalDevices     int64   `json:"total_devices"`
 	UnknownRate      float64 `json:"unknown_rate"`
+}
+
+// IdentityTimeline defines model for IdentityTimeline.
+type IdentityTimeline struct {
+	CenterLocalOnly IdentityTimelineCenterLocalOnly `json:"center_local_only"`
+	DeviceId        int64                           `json:"device_id"`
+	Events          []IdentityTimelineEvent         `json:"events"`
+	Limit           int                             `json:"limit"`
+}
+
+// IdentityTimelineCenterLocalOnly defines model for IdentityTimeline.CenterLocalOnly.
+type IdentityTimelineCenterLocalOnly bool
+
+// IdentityTimelineEvent defines model for IdentityTimelineEvent.
+type IdentityTimelineEvent struct {
+	ActorUserId    *int64                    `json:"actor_user_id,omitempty"`
+	CorrelationKey string                    `json:"correlation_key"`
+	Details        map[string]string         `json:"details"`
+	DeviceId       *int64                    `json:"device_id,omitempty"`
+	Id             string                    `json:"id"`
+	IpAddress      string                    `json:"ip_address"`
+	Kind           IdentityTimelineEventKind `json:"kind"`
+	MacAddress     string                    `json:"mac_address"`
+	OccurredAt     time.Time                 `json:"occurred_at"`
+	RecordedAt     time.Time                 `json:"recorded_at"`
+	Source         string                    `json:"source"`
+	SourceDeviceId *int64                    `json:"source_device_id,omitempty"`
+	Summary        string                    `json:"summary"`
+}
+
+// IdentityTimelineEventKind defines model for IdentityTimelineEvent.Kind.
+type IdentityTimelineEventKind string
+
+// IdentityUndoInput defines model for IdentityUndoInput.
+type IdentityUndoInput struct {
+	Reason string `json:"reason"`
 }
 
 // InterfaceList defines model for InterfaceList.
@@ -4445,6 +4710,11 @@ type GetDevicesIdHeartbeatStatsParams struct {
 	To   time.Time `form:"to" json:"to"`
 }
 
+// GetDevicesIdIdentityTimelineParams defines parameters for GetDevicesIdIdentityTimeline.
+type GetDevicesIdIdentityTimelineParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // PostDevicesIdRestoreJSONBody defines parameters for PostDevicesIdRestore.
 type PostDevicesIdRestoreJSONBody struct {
 	Force *bool `json:"force,omitempty"`
@@ -4503,6 +4773,19 @@ type PutFingerprintsMultipartBody struct {
 	File *openapi_types.File `json:"file,omitempty"`
 }
 
+// GetIdentityAliasesParams defines parameters for GetIdentityAliases.
+type GetIdentityAliasesParams struct {
+	// Limit Page size (absent/0 → endpoint default; malformed or negative → 400; over-max clamps)
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Pagination offset (negative → 400)
+	Offset *Offset                         `form:"offset,omitempty" json:"offset,omitempty"`
+	Status *GetIdentityAliasesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// GetIdentityAliasesParamsStatus defines parameters for GetIdentityAliases.
+type GetIdentityAliasesParamsStatus string
+
 // GetIdentityCandidatesParams defines parameters for GetIdentityCandidates.
 type GetIdentityCandidatesParams struct {
 	// Limit Page size (absent/0 → endpoint default; malformed or negative → 400; over-max clamps)
@@ -4523,6 +4806,19 @@ type GetIdentityCandidatesParams struct {
 
 // GetIdentityCandidatesParamsMinConfidence defines parameters for GetIdentityCandidates.
 type GetIdentityCandidatesParamsMinConfidence string
+
+// GetIdentityMergesParams defines parameters for GetIdentityMerges.
+type GetIdentityMergesParams struct {
+	// Limit Page size (absent/0 → endpoint default; malformed or negative → 400; over-max clamps)
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Pagination offset (negative → 400)
+	Offset *Offset                        `form:"offset,omitempty" json:"offset,omitempty"`
+	Status *GetIdentityMergesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// GetIdentityMergesParamsStatus defines parameters for GetIdentityMerges.
+type GetIdentityMergesParamsStatus string
 
 // GetNetworkGrantsParams defines parameters for GetNetworkGrants.
 type GetNetworkGrantsParams struct {
@@ -4765,6 +5061,18 @@ type PostFingerprintsMultipartRequestBody PostFingerprintsMultipartBody
 
 // PutFingerprintsMultipartRequestBody defines body for PutFingerprints for multipart/form-data ContentType.
 type PutFingerprintsMultipartRequestBody PutFingerprintsMultipartBody
+
+// PostIdentityAliasesJSONRequestBody defines body for PostIdentityAliases for application/json ContentType.
+type PostIdentityAliasesJSONRequestBody = IdentityAliasInput
+
+// PostIdentityAliasesIdRevokeJSONRequestBody defines body for PostIdentityAliasesIdRevoke for application/json ContentType.
+type PostIdentityAliasesIdRevokeJSONRequestBody = IdentityAliasRevokeInput
+
+// PostIdentityMergesJSONRequestBody defines body for PostIdentityMerges for application/json ContentType.
+type PostIdentityMergesJSONRequestBody = IdentityMergeInput
+
+// PostIdentityMergesIdUndoJSONRequestBody defines body for PostIdentityMergesIdUndo for application/json ContentType.
+type PostIdentityMergesIdUndoJSONRequestBody = IdentityUndoInput
 
 // PutSettingsCopilotJSONRequestBody defines body for PutSettingsCopilot for application/json ContentType.
 type PutSettingsCopilotJSONRequestBody = CopilotSettingsWrite
@@ -5760,6 +6068,13 @@ type ClientInterface interface {
 	// Corresponds with GET /devices/{id}/identity (the `GetDevicesIdIdentity` operationId).
 	GetDevicesIdIdentity(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDevicesIdIdentityTimeline Center-local DHCP/ARP causal timeline and identity governance events
+	//
+	// Returns durable merge/alias actions plus center-local DHCP lease and ARP-cache observations for the device and its actively merged sources. An ARP-cache entry is an observation, not proof of an ARP reply. Agent packet-capture uploads are not part of this v1 endpoint.
+	//
+	// Corresponds with GET /devices/{id}/identity/timeline (the `GetDevicesIdIdentityTimeline` operationId).
+	GetDevicesIdIdentityTimeline(ctx context.Context, id Id, params *GetDevicesIdIdentityTimelineParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDevicesIdInterfaces Interface census of a device (#529, IF-MIB + ipAddrTable)
 	//
 	// The device's own port list - ifIndex, name, description, MAC, link speed, and the IPv4 each port answers at. This is the multi-homed detail the single devices.ip_address row cannot express. Ordered by ifIndex; vanished ports keep their frozen last-seen row.
@@ -5963,12 +6278,90 @@ type ClientInterface interface {
 	// Corresponds with PUT /heartbeat-configs/{id} (the `PutHeartbeatConfigsId` operationId).
 	PutHeartbeatConfigsId(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetIdentityAliases Approved/revoked MAC alias registry
+	//
+	// Corresponds with GET /identity/aliases (the `GetIdentityAliases` operationId).
+	GetIdentityAliases(ctx context.Context, params *GetIdentityAliasesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostIdentityAliasesWithBody Explicitly approve a MAC alias
+	//
+	// Raw scanner aliases never become approved aliases automatically.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /identity/aliases (the `PostIdentityAliases` operationId).
+	PostIdentityAliasesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostIdentityAliases Explicitly approve a MAC alias
+	//
+	// Raw scanner aliases never become approved aliases automatically.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /identity/aliases (the `PostIdentityAliases` operationId).
+	PostIdentityAliases(ctx context.Context, body PostIdentityAliasesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostIdentityAliasesIdRevokeWithBody Revoke an approved MAC alias
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /identity/aliases/{id}/revoke (the `PostIdentityAliasesIdRevoke` operationId).
+	PostIdentityAliasesIdRevokeWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostIdentityAliasesIdRevoke Revoke an approved MAC alias
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /identity/aliases/{id}/revoke (the `PostIdentityAliasesIdRevoke` operationId).
+	PostIdentityAliasesIdRevoke(ctx context.Context, id Id, body PostIdentityAliasesIdRevokeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetIdentityCandidates Explainable, read-only asset-identity candidate review (#781)
 	//
 	// Computes candidate pairs over the caller's scoped active inventory from normalized hostname, serial, current/alias MAC and leaf TLS certificate fingerprint evidence, with temporal overlap and counter-evidence. IP address, vendor/model and OUI alone never create a candidate. device_ids anchors results to pairs involving those devices while the comparison inventory remains the full scoped active set, so a matching row on another inventory page is not hidden. Summary always describes the scoped active inventory before candidate pagination.
 	//
 	// Corresponds with GET /identity/candidates (the `GetIdentityCandidates` operationId).
 	GetIdentityCandidates(ctx context.Context, params *GetIdentityCandidatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetIdentityMerges Durable soft-merge history
+	//
+	// Corresponds with GET /identity/merges (the `GetIdentityMerges` operationId).
+	GetIdentityMerges(ctx context.Context, params *GetIdentityMergesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostIdentityMergesWithBody Explicitly soft-merge two device identities
+	//
+	// Operator/admin only. Both device ids are scope- and origin-checked. Source history is retained; the source becomes an identity tombstone and resolves to the target. Candidate scores never trigger this write.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /identity/merges (the `PostIdentityMerges` operationId).
+	PostIdentityMergesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostIdentityMerges Explicitly soft-merge two device identities
+	//
+	// Operator/admin only. Both device ids are scope- and origin-checked. Source history is retained; the source becomes an identity tombstone and resolves to the target. Candidate scores never trigger this write.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /identity/merges (the `PostIdentityMerges` operationId).
+	PostIdentityMerges(ctx context.Context, body PostIdentityMergesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostIdentityMergesIdUndoWithBody Undo an active identity merge
+	//
+	// Appends an undo transition; refuses to restore a conflicting live IP slot.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /identity/merges/{id}/undo (the `PostIdentityMergesIdUndo` operationId).
+	PostIdentityMergesIdUndoWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostIdentityMergesIdUndo Undo an active identity merge
+	//
+	// Appends an undo transition; refuses to restore a conflicting live IP slot.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /identity/merges/{id}/undo (the `PostIdentityMergesIdUndo` operationId).
+	PostIdentityMergesIdUndo(ctx context.Context, id Id, body PostIdentityMergesIdUndoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMetrics Prometheus metrics exposition (public)
 	//
@@ -7749,6 +8142,23 @@ func (c *Client) GetDevicesIdIdentity(ctx context.Context, id Id, reqEditors ...
 	return c.Client.Do(req)
 }
 
+// GetDevicesIdIdentityTimeline Center-local DHCP/ARP causal timeline and identity governance events
+//
+// Returns durable merge/alias actions plus center-local DHCP lease and ARP-cache observations for the device and its actively merged sources. An ARP-cache entry is an observation, not proof of an ARP reply. Agent packet-capture uploads are not part of this v1 endpoint.
+//
+// Corresponds with GET /devices/{id}/identity/timeline (the `GetDevicesIdIdentityTimeline` operationId).
+func (c *Client) GetDevicesIdIdentityTimeline(ctx context.Context, id Id, params *GetDevicesIdIdentityTimelineParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDevicesIdIdentityTimelineRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetDevicesIdInterfaces Interface census of a device (#529, IF-MIB + ipAddrTable)
 //
 // The device's own port list - ifIndex, name, description, MAC, link speed, and the IPv4 each port answers at. This is the multi-homed detail the single devices.ip_address row cannot express. Ordered by ifIndex; vanished ports keep their frozen last-seen row.
@@ -8322,6 +8732,93 @@ func (c *Client) PutHeartbeatConfigsId(ctx context.Context, id Id, reqEditors ..
 	return c.Client.Do(req)
 }
 
+// GetIdentityAliases Approved/revoked MAC alias registry
+//
+// Corresponds with GET /identity/aliases (the `GetIdentityAliases` operationId).
+func (c *Client) GetIdentityAliases(ctx context.Context, params *GetIdentityAliasesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetIdentityAliasesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostIdentityAliasesWithBody Explicitly approve a MAC alias
+//
+// Raw scanner aliases never become approved aliases automatically.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /identity/aliases (the `PostIdentityAliases` operationId).
+func (c *Client) PostIdentityAliasesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostIdentityAliasesRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostIdentityAliases Explicitly approve a MAC alias
+//
+// Raw scanner aliases never become approved aliases automatically.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /identity/aliases (the `PostIdentityAliases` operationId).
+func (c *Client) PostIdentityAliases(ctx context.Context, body PostIdentityAliasesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostIdentityAliasesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostIdentityAliasesIdRevokeWithBody Revoke an approved MAC alias
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /identity/aliases/{id}/revoke (the `PostIdentityAliasesIdRevoke` operationId).
+func (c *Client) PostIdentityAliasesIdRevokeWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostIdentityAliasesIdRevokeRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostIdentityAliasesIdRevoke Revoke an approved MAC alias
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /identity/aliases/{id}/revoke (the `PostIdentityAliasesIdRevoke` operationId).
+func (c *Client) PostIdentityAliasesIdRevoke(ctx context.Context, id Id, body PostIdentityAliasesIdRevokeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostIdentityAliasesIdRevokeRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetIdentityCandidates Explainable, read-only asset-identity candidate review (#781)
 //
 // Computes candidate pairs over the caller's scoped active inventory from normalized hostname, serial, current/alias MAC and leaf TLS certificate fingerprint evidence, with temporal overlap and counter-evidence. IP address, vendor/model and OUI alone never create a candidate. device_ids anchors results to pairs involving those devices while the comparison inventory remains the full scoped active set, so a matching row on another inventory page is not hidden. Summary always describes the scoped active inventory before candidate pagination.
@@ -8329,6 +8826,97 @@ func (c *Client) PutHeartbeatConfigsId(ctx context.Context, id Id, reqEditors ..
 // Corresponds with GET /identity/candidates (the `GetIdentityCandidates` operationId).
 func (c *Client) GetIdentityCandidates(ctx context.Context, params *GetIdentityCandidatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetIdentityCandidatesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetIdentityMerges Durable soft-merge history
+//
+// Corresponds with GET /identity/merges (the `GetIdentityMerges` operationId).
+func (c *Client) GetIdentityMerges(ctx context.Context, params *GetIdentityMergesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetIdentityMergesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostIdentityMergesWithBody Explicitly soft-merge two device identities
+//
+// Operator/admin only. Both device ids are scope- and origin-checked. Source history is retained; the source becomes an identity tombstone and resolves to the target. Candidate scores never trigger this write.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /identity/merges (the `PostIdentityMerges` operationId).
+func (c *Client) PostIdentityMergesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostIdentityMergesRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostIdentityMerges Explicitly soft-merge two device identities
+//
+// Operator/admin only. Both device ids are scope- and origin-checked. Source history is retained; the source becomes an identity tombstone and resolves to the target. Candidate scores never trigger this write.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /identity/merges (the `PostIdentityMerges` operationId).
+func (c *Client) PostIdentityMerges(ctx context.Context, body PostIdentityMergesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostIdentityMergesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostIdentityMergesIdUndoWithBody Undo an active identity merge
+//
+// Appends an undo transition; refuses to restore a conflicting live IP slot.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /identity/merges/{id}/undo (the `PostIdentityMergesIdUndo` operationId).
+func (c *Client) PostIdentityMergesIdUndoWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostIdentityMergesIdUndoRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostIdentityMergesIdUndo Undo an active identity merge
+//
+// Appends an undo transition; refuses to restore a conflicting live IP slot.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /identity/merges/{id}/undo (the `PostIdentityMergesIdUndo` operationId).
+func (c *Client) PostIdentityMergesIdUndo(ctx context.Context, id Id, body PostIdentityMergesIdUndoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostIdentityMergesIdUndoRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12914,6 +13502,67 @@ func NewGetDevicesIdIdentityRequest(server string, id Id) (*http.Request, error)
 	return req, nil
 }
 
+// NewGetDevicesIdIdentityTimelineRequest constructs an http.Request for the GetDevicesIdIdentityTimeline method
+func NewGetDevicesIdIdentityTimelineRequest(server string, id Id, params *GetDevicesIdIdentityTimelineParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/devices/%s/identity/timeline", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetDevicesIdInterfacesRequest constructs an http.Request for the GetDevicesIdInterfaces method
 func NewGetDevicesIdInterfacesRequest(server string, id Id) (*http.Request, error) {
 	var err error
@@ -14234,6 +14883,171 @@ func NewPutHeartbeatConfigsIdRequest(server string, id Id) (*http.Request, error
 	return req, nil
 }
 
+// NewGetIdentityAliasesRequest constructs an http.Request for the GetIdentityAliases method
+func NewGetIdentityAliasesRequest(server string, params *GetIdentityAliasesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/aliases")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostIdentityAliasesRequest calls the generic PostIdentityAliases builder with application/json body
+func NewPostIdentityAliasesRequest(server string, body PostIdentityAliasesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostIdentityAliasesRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostIdentityAliasesRequestWithBody constructs an http.Request for the PostIdentityAliases method, with any body, and a specified content type
+func NewPostIdentityAliasesRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/aliases")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPostIdentityAliasesIdRevokeRequest calls the generic PostIdentityAliasesIdRevoke builder with application/json body
+func NewPostIdentityAliasesIdRevokeRequest(server string, id Id, body PostIdentityAliasesIdRevokeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostIdentityAliasesIdRevokeRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPostIdentityAliasesIdRevokeRequestWithBody constructs an http.Request for the PostIdentityAliasesIdRevoke method, with any body, and a specified content type
+func NewPostIdentityAliasesIdRevokeRequestWithBody(server string, id Id, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/aliases/%s/revoke", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetIdentityCandidatesRequest constructs an http.Request for the GetIdentityCandidates method
 func NewGetIdentityCandidatesRequest(server string, params *GetIdentityCandidatesParams) (*http.Request, error) {
 	var err error
@@ -14332,6 +15146,171 @@ func NewGetIdentityCandidatesRequest(server string, params *GetIdentityCandidate
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetIdentityMergesRequest constructs an http.Request for the GetIdentityMerges method
+func NewGetIdentityMergesRequest(server string, params *GetIdentityMergesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/merges")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostIdentityMergesRequest calls the generic PostIdentityMerges builder with application/json body
+func NewPostIdentityMergesRequest(server string, body PostIdentityMergesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostIdentityMergesRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostIdentityMergesRequestWithBody constructs an http.Request for the PostIdentityMerges method, with any body, and a specified content type
+func NewPostIdentityMergesRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/merges")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPostIdentityMergesIdUndoRequest calls the generic PostIdentityMergesIdUndo builder with application/json body
+func NewPostIdentityMergesIdUndoRequest(server string, id Id, body PostIdentityMergesIdUndoJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostIdentityMergesIdUndoRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPostIdentityMergesIdUndoRequestWithBody constructs an http.Request for the PostIdentityMergesIdUndo method, with any body, and a specified content type
+func NewPostIdentityMergesIdUndoRequestWithBody(server string, id Id, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/merges/%s/undo", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -18743,6 +19722,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /devices/{id}/identity (the `GetDevicesIdIdentity` operationId).
 	GetDevicesIdIdentityWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*GetDevicesIdIdentityResponse, error)
 
+	// GetDevicesIdIdentityTimelineWithResponse Center-local DHCP/ARP causal timeline and identity governance events
+	//
+	// Returns durable merge/alias actions plus center-local DHCP lease and ARP-cache observations for the device and its actively merged sources. An ARP-cache entry is an observation, not proof of an ARP reply. Agent packet-capture uploads are not part of this v1 endpoint.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /devices/{id}/identity/timeline (the `GetDevicesIdIdentityTimeline` operationId).
+	GetDevicesIdIdentityTimelineWithResponse(ctx context.Context, id Id, params *GetDevicesIdIdentityTimelineParams, reqEditors ...RequestEditorFn) (*GetDevicesIdIdentityTimelineResponse, error)
+
 	// GetDevicesIdInterfacesWithResponse Interface census of a device (#529, IF-MIB + ipAddrTable)
 	//
 	// The device's own port list - ifIndex, name, description, MAC, link speed, and the IPv4 each port answers at. This is the multi-homed detail the single devices.ip_address row cannot express. Ordered by ifIndex; vanished ports keep their frozen last-seen row.
@@ -19006,6 +19994,45 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /heartbeat-configs/{id} (the `PutHeartbeatConfigsId` operationId).
 	PutHeartbeatConfigsIdWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*PutHeartbeatConfigsIdResponse, error)
 
+	// GetIdentityAliasesWithResponse Approved/revoked MAC alias registry
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /identity/aliases (the `GetIdentityAliases` operationId).
+	GetIdentityAliasesWithResponse(ctx context.Context, params *GetIdentityAliasesParams, reqEditors ...RequestEditorFn) (*GetIdentityAliasesResponse, error)
+
+	// PostIdentityAliasesWithBodyWithResponse Explicitly approve a MAC alias
+	//
+	// Raw scanner aliases never become approved aliases automatically.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /identity/aliases (the `PostIdentityAliases` operationId).
+	PostIdentityAliasesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostIdentityAliasesResponse, error)
+
+	// PostIdentityAliasesWithResponse Explicitly approve a MAC alias
+	//
+	// Raw scanner aliases never become approved aliases automatically.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /identity/aliases (the `PostIdentityAliases` operationId).
+	PostIdentityAliasesWithResponse(ctx context.Context, body PostIdentityAliasesJSONRequestBody, reqEditors ...RequestEditorFn) (*PostIdentityAliasesResponse, error)
+
+	// PostIdentityAliasesIdRevokeWithBodyWithResponse Revoke an approved MAC alias
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /identity/aliases/{id}/revoke (the `PostIdentityAliasesIdRevoke` operationId).
+	PostIdentityAliasesIdRevokeWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostIdentityAliasesIdRevokeResponse, error)
+
+	// PostIdentityAliasesIdRevokeWithResponse Revoke an approved MAC alias
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /identity/aliases/{id}/revoke (the `PostIdentityAliasesIdRevoke` operationId).
+	PostIdentityAliasesIdRevokeWithResponse(ctx context.Context, id Id, body PostIdentityAliasesIdRevokeJSONRequestBody, reqEditors ...RequestEditorFn) (*PostIdentityAliasesIdRevokeResponse, error)
+
 	// GetIdentityCandidatesWithResponse Explainable, read-only asset-identity candidate review (#781)
 	//
 	// Computes candidate pairs over the caller's scoped active inventory from normalized hostname, serial, current/alias MAC and leaf TLS certificate fingerprint evidence, with temporal overlap and counter-evidence. IP address, vendor/model and OUI alone never create a candidate. device_ids anchors results to pairs involving those devices while the comparison inventory remains the full scoped active set, so a matching row on another inventory page is not hidden. Summary always describes the scoped active inventory before candidate pagination.
@@ -19014,6 +20041,49 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /identity/candidates (the `GetIdentityCandidates` operationId).
 	GetIdentityCandidatesWithResponse(ctx context.Context, params *GetIdentityCandidatesParams, reqEditors ...RequestEditorFn) (*GetIdentityCandidatesResponse, error)
+
+	// GetIdentityMergesWithResponse Durable soft-merge history
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /identity/merges (the `GetIdentityMerges` operationId).
+	GetIdentityMergesWithResponse(ctx context.Context, params *GetIdentityMergesParams, reqEditors ...RequestEditorFn) (*GetIdentityMergesResponse, error)
+
+	// PostIdentityMergesWithBodyWithResponse Explicitly soft-merge two device identities
+	//
+	// Operator/admin only. Both device ids are scope- and origin-checked. Source history is retained; the source becomes an identity tombstone and resolves to the target. Candidate scores never trigger this write.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /identity/merges (the `PostIdentityMerges` operationId).
+	PostIdentityMergesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostIdentityMergesResponse, error)
+
+	// PostIdentityMergesWithResponse Explicitly soft-merge two device identities
+	//
+	// Operator/admin only. Both device ids are scope- and origin-checked. Source history is retained; the source becomes an identity tombstone and resolves to the target. Candidate scores never trigger this write.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /identity/merges (the `PostIdentityMerges` operationId).
+	PostIdentityMergesWithResponse(ctx context.Context, body PostIdentityMergesJSONRequestBody, reqEditors ...RequestEditorFn) (*PostIdentityMergesResponse, error)
+
+	// PostIdentityMergesIdUndoWithBodyWithResponse Undo an active identity merge
+	//
+	// Appends an undo transition; refuses to restore a conflicting live IP slot.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /identity/merges/{id}/undo (the `PostIdentityMergesIdUndo` operationId).
+	PostIdentityMergesIdUndoWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostIdentityMergesIdUndoResponse, error)
+
+	// PostIdentityMergesIdUndoWithResponse Undo an active identity merge
+	//
+	// Appends an undo transition; refuses to restore a conflicting live IP slot.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /identity/merges/{id}/undo (the `PostIdentityMergesIdUndo` operationId).
+	PostIdentityMergesIdUndoWithResponse(ctx context.Context, id Id, body PostIdentityMergesIdUndoJSONRequestBody, reqEditors ...RequestEditorFn) (*PostIdentityMergesIdUndoResponse, error)
 
 	// GetMetricsWithResponse Prometheus metrics exposition (public)
 	//
@@ -22715,6 +23785,75 @@ func (r GetDevicesIdIdentityResponse) ContentType() string {
 	return ""
 }
 
+type GetDevicesIdIdentityTimelineResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityTimeline
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDevicesIdIdentityTimelineResponse) GetJSON200() *IdentityTimeline {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetDevicesIdIdentityTimelineResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetDevicesIdIdentityTimelineResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetDevicesIdIdentityTimelineResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetDevicesIdIdentityTimelineResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDevicesIdIdentityTimelineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDevicesIdIdentityTimelineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDevicesIdIdentityTimelineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDevicesIdIdentityTimelineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDevicesIdInterfacesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -24058,6 +25197,213 @@ func (r PutHeartbeatConfigsIdResponse) ContentType() string {
 	return ""
 }
 
+type GetIdentityAliasesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityAliasList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetIdentityAliasesResponse) GetJSON200() *IdentityAliasList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetIdentityAliasesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetIdentityAliasesResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetIdentityAliasesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetIdentityAliasesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetIdentityAliasesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetIdentityAliasesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostIdentityAliasesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityAlias
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostIdentityAliasesResponse) GetJSON200() *IdentityAlias {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostIdentityAliasesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostIdentityAliasesResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostIdentityAliasesResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostIdentityAliasesResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostIdentityAliasesResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostIdentityAliasesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostIdentityAliasesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostIdentityAliasesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostIdentityAliasesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostIdentityAliasesIdRevokeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityAlias
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostIdentityAliasesIdRevokeResponse) GetJSON200() *IdentityAlias {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostIdentityAliasesIdRevokeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostIdentityAliasesIdRevokeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostIdentityAliasesIdRevokeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostIdentityAliasesIdRevokeResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostIdentityAliasesIdRevokeResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostIdentityAliasesIdRevokeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostIdentityAliasesIdRevokeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostIdentityAliasesIdRevokeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostIdentityAliasesIdRevokeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetIdentityCandidatesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -24107,6 +25453,213 @@ func (r GetIdentityCandidatesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetIdentityCandidatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetIdentityMergesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityMergeList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetIdentityMergesResponse) GetJSON200() *IdentityMergeList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetIdentityMergesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetIdentityMergesResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetIdentityMergesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetIdentityMergesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetIdentityMergesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetIdentityMergesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostIdentityMergesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityMerge
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostIdentityMergesResponse) GetJSON200() *IdentityMerge {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostIdentityMergesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostIdentityMergesResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostIdentityMergesResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostIdentityMergesResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostIdentityMergesResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostIdentityMergesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostIdentityMergesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostIdentityMergesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostIdentityMergesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostIdentityMergesIdUndoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityMerge
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostIdentityMergesIdUndoResponse) GetJSON200() *IdentityMerge {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostIdentityMergesIdUndoResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostIdentityMergesIdUndoResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostIdentityMergesIdUndoResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostIdentityMergesIdUndoResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostIdentityMergesIdUndoResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostIdentityMergesIdUndoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostIdentityMergesIdUndoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostIdentityMergesIdUndoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostIdentityMergesIdUndoResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -28946,6 +30499,21 @@ func (c *ClientWithResponses) GetDevicesIdIdentityWithResponse(ctx context.Conte
 	return ParseGetDevicesIdIdentityResponse(rsp)
 }
 
+// GetDevicesIdIdentityTimelineWithResponse Center-local DHCP/ARP causal timeline and identity governance events
+//
+// Returns durable merge/alias actions plus center-local DHCP lease and ARP-cache observations for the device and its actively merged sources. An ARP-cache entry is an observation, not proof of an ARP reply. Agent packet-capture uploads are not part of this v1 endpoint.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /devices/{id}/identity/timeline (the `GetDevicesIdIdentityTimeline` operationId).
+func (c *ClientWithResponses) GetDevicesIdIdentityTimelineWithResponse(ctx context.Context, id Id, params *GetDevicesIdIdentityTimelineParams, reqEditors ...RequestEditorFn) (*GetDevicesIdIdentityTimelineResponse, error) {
+	rsp, err := c.GetDevicesIdIdentityTimeline(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDevicesIdIdentityTimelineResponse(rsp)
+}
+
 // GetDevicesIdInterfacesWithResponse Interface census of a device (#529, IF-MIB + ipAddrTable)
 //
 // The device's own port list - ifIndex, name, description, MAC, link speed, and the IPv4 each port answers at. This is the multi-homed detail the single devices.ip_address row cannot express. Ordered by ifIndex; vanished ports keep their frozen last-seen row.
@@ -29431,6 +30999,75 @@ func (c *ClientWithResponses) PutHeartbeatConfigsIdWithResponse(ctx context.Cont
 	return ParsePutHeartbeatConfigsIdResponse(rsp)
 }
 
+// GetIdentityAliasesWithResponse Approved/revoked MAC alias registry
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /identity/aliases (the `GetIdentityAliases` operationId).
+func (c *ClientWithResponses) GetIdentityAliasesWithResponse(ctx context.Context, params *GetIdentityAliasesParams, reqEditors ...RequestEditorFn) (*GetIdentityAliasesResponse, error) {
+	rsp, err := c.GetIdentityAliases(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetIdentityAliasesResponse(rsp)
+}
+
+// PostIdentityAliasesWithBodyWithResponse Explicitly approve a MAC alias
+//
+// Raw scanner aliases never become approved aliases automatically.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /identity/aliases (the `PostIdentityAliases` operationId).
+func (c *ClientWithResponses) PostIdentityAliasesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostIdentityAliasesResponse, error) {
+	rsp, err := c.PostIdentityAliasesWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostIdentityAliasesResponse(rsp)
+}
+
+// PostIdentityAliasesWithResponse Explicitly approve a MAC alias
+//
+// Raw scanner aliases never become approved aliases automatically.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /identity/aliases (the `PostIdentityAliases` operationId).
+func (c *ClientWithResponses) PostIdentityAliasesWithResponse(ctx context.Context, body PostIdentityAliasesJSONRequestBody, reqEditors ...RequestEditorFn) (*PostIdentityAliasesResponse, error) {
+	rsp, err := c.PostIdentityAliases(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostIdentityAliasesResponse(rsp)
+}
+
+// PostIdentityAliasesIdRevokeWithBodyWithResponse Revoke an approved MAC alias
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /identity/aliases/{id}/revoke (the `PostIdentityAliasesIdRevoke` operationId).
+func (c *ClientWithResponses) PostIdentityAliasesIdRevokeWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostIdentityAliasesIdRevokeResponse, error) {
+	rsp, err := c.PostIdentityAliasesIdRevokeWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostIdentityAliasesIdRevokeResponse(rsp)
+}
+
+// PostIdentityAliasesIdRevokeWithResponse Revoke an approved MAC alias
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /identity/aliases/{id}/revoke (the `PostIdentityAliasesIdRevoke` operationId).
+func (c *ClientWithResponses) PostIdentityAliasesIdRevokeWithResponse(ctx context.Context, id Id, body PostIdentityAliasesIdRevokeJSONRequestBody, reqEditors ...RequestEditorFn) (*PostIdentityAliasesIdRevokeResponse, error) {
+	rsp, err := c.PostIdentityAliasesIdRevoke(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostIdentityAliasesIdRevokeResponse(rsp)
+}
+
 // GetIdentityCandidatesWithResponse Explainable, read-only asset-identity candidate review (#781)
 //
 // Computes candidate pairs over the caller's scoped active inventory from normalized hostname, serial, current/alias MAC and leaf TLS certificate fingerprint evidence, with temporal overlap and counter-evidence. IP address, vendor/model and OUI alone never create a candidate. device_ids anchors results to pairs involving those devices while the comparison inventory remains the full scoped active set, so a matching row on another inventory page is not hidden. Summary always describes the scoped active inventory before candidate pagination.
@@ -29444,6 +31081,79 @@ func (c *ClientWithResponses) GetIdentityCandidatesWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseGetIdentityCandidatesResponse(rsp)
+}
+
+// GetIdentityMergesWithResponse Durable soft-merge history
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /identity/merges (the `GetIdentityMerges` operationId).
+func (c *ClientWithResponses) GetIdentityMergesWithResponse(ctx context.Context, params *GetIdentityMergesParams, reqEditors ...RequestEditorFn) (*GetIdentityMergesResponse, error) {
+	rsp, err := c.GetIdentityMerges(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetIdentityMergesResponse(rsp)
+}
+
+// PostIdentityMergesWithBodyWithResponse Explicitly soft-merge two device identities
+//
+// Operator/admin only. Both device ids are scope- and origin-checked. Source history is retained; the source becomes an identity tombstone and resolves to the target. Candidate scores never trigger this write.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /identity/merges (the `PostIdentityMerges` operationId).
+func (c *ClientWithResponses) PostIdentityMergesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostIdentityMergesResponse, error) {
+	rsp, err := c.PostIdentityMergesWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostIdentityMergesResponse(rsp)
+}
+
+// PostIdentityMergesWithResponse Explicitly soft-merge two device identities
+//
+// Operator/admin only. Both device ids are scope- and origin-checked. Source history is retained; the source becomes an identity tombstone and resolves to the target. Candidate scores never trigger this write.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /identity/merges (the `PostIdentityMerges` operationId).
+func (c *ClientWithResponses) PostIdentityMergesWithResponse(ctx context.Context, body PostIdentityMergesJSONRequestBody, reqEditors ...RequestEditorFn) (*PostIdentityMergesResponse, error) {
+	rsp, err := c.PostIdentityMerges(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostIdentityMergesResponse(rsp)
+}
+
+// PostIdentityMergesIdUndoWithBodyWithResponse Undo an active identity merge
+//
+// Appends an undo transition; refuses to restore a conflicting live IP slot.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /identity/merges/{id}/undo (the `PostIdentityMergesIdUndo` operationId).
+func (c *ClientWithResponses) PostIdentityMergesIdUndoWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostIdentityMergesIdUndoResponse, error) {
+	rsp, err := c.PostIdentityMergesIdUndoWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostIdentityMergesIdUndoResponse(rsp)
+}
+
+// PostIdentityMergesIdUndoWithResponse Undo an active identity merge
+//
+// Appends an undo transition; refuses to restore a conflicting live IP slot.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /identity/merges/{id}/undo (the `PostIdentityMergesIdUndo` operationId).
+func (c *ClientWithResponses) PostIdentityMergesIdUndoWithResponse(ctx context.Context, id Id, body PostIdentityMergesIdUndoJSONRequestBody, reqEditors ...RequestEditorFn) (*PostIdentityMergesIdUndoResponse, error) {
+	rsp, err := c.PostIdentityMergesIdUndo(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostIdentityMergesIdUndoResponse(rsp)
 }
 
 // GetMetricsWithResponse Prometheus metrics exposition (public)
@@ -32608,6 +34318,60 @@ func ParseGetDevicesIdIdentityResponse(rsp *http.Response) (*GetDevicesIdIdentit
 	return response, nil
 }
 
+// ParseGetDevicesIdIdentityTimelineResponse parses an HTTP response from a GetDevicesIdIdentityTimelineWithResponse call
+func ParseGetDevicesIdIdentityTimelineResponse(rsp *http.Response) (*GetDevicesIdIdentityTimelineResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDevicesIdIdentityTimelineResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityTimeline
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDevicesIdInterfacesResponse parses an HTTP response from a GetDevicesIdInterfacesWithResponse call
 func ParseGetDevicesIdInterfacesResponse(rsp *http.Response) (*GetDevicesIdInterfacesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -33378,6 +35142,168 @@ func ParsePutHeartbeatConfigsIdResponse(rsp *http.Response) (*PutHeartbeatConfig
 	return response, nil
 }
 
+// ParseGetIdentityAliasesResponse parses an HTTP response from a GetIdentityAliasesWithResponse call
+func ParseGetIdentityAliasesResponse(rsp *http.Response) (*GetIdentityAliasesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetIdentityAliasesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityAliasList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostIdentityAliasesResponse parses an HTTP response from a PostIdentityAliasesWithResponse call
+func ParsePostIdentityAliasesResponse(rsp *http.Response) (*PostIdentityAliasesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostIdentityAliasesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityAlias
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostIdentityAliasesIdRevokeResponse parses an HTTP response from a PostIdentityAliasesIdRevokeWithResponse call
+func ParsePostIdentityAliasesIdRevokeResponse(rsp *http.Response) (*PostIdentityAliasesIdRevokeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostIdentityAliasesIdRevokeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityAlias
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetIdentityCandidatesResponse parses an HTTP response from a GetIdentityCandidatesWithResponse call
 func ParseGetIdentityCandidatesResponse(rsp *http.Response) (*GetIdentityCandidatesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -33405,6 +35331,168 @@ func ParseGetIdentityCandidatesResponse(rsp *http.Response) (*GetIdentityCandida
 			return nil, err
 		}
 		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetIdentityMergesResponse parses an HTTP response from a GetIdentityMergesWithResponse call
+func ParseGetIdentityMergesResponse(rsp *http.Response) (*GetIdentityMergesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetIdentityMergesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityMergeList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostIdentityMergesResponse parses an HTTP response from a PostIdentityMergesWithResponse call
+func ParsePostIdentityMergesResponse(rsp *http.Response) (*PostIdentityMergesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostIdentityMergesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityMerge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostIdentityMergesIdUndoResponse parses an HTTP response from a PostIdentityMergesIdUndoWithResponse call
+func ParsePostIdentityMergesIdUndoResponse(rsp *http.Response) (*PostIdentityMergesIdUndoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostIdentityMergesIdUndoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityMerge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest Error

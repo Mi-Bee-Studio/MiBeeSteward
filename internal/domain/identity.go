@@ -109,3 +109,85 @@ type DeviceIdentity struct {
 	Device     IdentityDevice      `json:"device"`
 	Candidates []IdentityCandidate `json:"candidates"`
 }
+
+// IdentityMerge is a durable, reversible soft-merge operation. The source row
+// remains intact as a tombstone; status changes to undone instead of deleting
+// history when an operator reverses the decision.
+type IdentityMerge struct {
+	ID                           int64      `json:"id"`
+	SourceDeviceID               int64      `json:"source_device_id"`
+	TargetDeviceID               int64      `json:"target_device_id"`
+	SourceName                   string     `json:"source_name"`
+	TargetName                   string     `json:"target_name"`
+	SourceIPAddress              string     `json:"source_ip_address"`
+	TargetIPAddress              string     `json:"target_ip_address"`
+	SourceMACAddress             string     `json:"source_mac_address"`
+	TargetMACAddress             string     `json:"target_mac_address"`
+	Status                       string     `json:"status"`
+	Reason                       string     `json:"reason"`
+	CreatedBy                    int64      `json:"created_by"`
+	CreatedAt                    time.Time  `json:"created_at"`
+	UndoneBy                     *int64     `json:"undone_by,omitempty"`
+	UndoneAt                     *time.Time `json:"undone_at,omitempty"`
+	UndoReason                   string     `json:"undo_reason"`
+	SourceArchivedAt             *time.Time `json:"source_archived_at,omitempty"`
+	SourceArchivePin             string     `json:"source_archive_pin"`
+	SourceArchiveOfflineOverride *int64     `json:"source_archive_offline_days_override,omitempty"`
+}
+
+// IdentityMergeList is a paginated operation history.
+type IdentityMergeList struct {
+	Merges []IdentityMerge `json:"merges"`
+	Total  int             `json:"total"`
+	Limit  int             `json:"limit"`
+	Offset int             `json:"offset"`
+}
+
+// IdentityAlias is an explicitly approved MAC-to-device trust decision.
+type IdentityAlias struct {
+	ID               int64      `json:"id"`
+	MACAddress       string     `json:"mac_address"`
+	DeviceID         int64      `json:"device_id"`
+	DeviceName       string     `json:"device_name"`
+	Status           string     `json:"status"`
+	Note             string     `json:"note"`
+	MergeID          *int64     `json:"merge_id,omitempty"`
+	CreatedBy        int64      `json:"created_by"`
+	CreatedAt        time.Time  `json:"created_at"`
+	RevokedBy        *int64     `json:"revoked_by,omitempty"`
+	RevokedAt        *time.Time `json:"revoked_at,omitempty"`
+	RevocationReason string     `json:"revocation_reason"`
+}
+
+// IdentityAliasList is a paginated alias registry.
+type IdentityAliasList struct {
+	Aliases []IdentityAlias `json:"aliases"`
+	Total   int             `json:"total"`
+	Limit   int             `json:"limit"`
+	Offset  int             `json:"offset"`
+}
+
+// IdentityTimelineEvent is one causal fact or human governance action.
+type IdentityTimelineEvent struct {
+	ID             string            `json:"id"`
+	Kind           string            `json:"kind"`
+	OccurredAt     time.Time         `json:"occurred_at"`
+	RecordedAt     time.Time         `json:"recorded_at"`
+	DeviceID       *int64            `json:"device_id,omitempty"`
+	SourceDeviceID *int64            `json:"source_device_id,omitempty"`
+	MACAddress     string            `json:"mac_address"`
+	IPAddress      string            `json:"ip_address"`
+	Source         string            `json:"source"`
+	CorrelationKey string            `json:"correlation_key"`
+	Summary        string            `json:"summary"`
+	Details        map[string]string `json:"details"`
+	ActorUserID    *int64            `json:"actor_user_id,omitempty"`
+}
+
+// IdentityTimeline is the center-local causal view for one canonical asset.
+type IdentityTimeline struct {
+	DeviceID        int64                   `json:"device_id"`
+	CenterLocalOnly bool                    `json:"center_local_only"`
+	Events          []IdentityTimelineEvent `json:"events"`
+	Limit           int                     `json:"limit"`
+}

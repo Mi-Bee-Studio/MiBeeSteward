@@ -265,7 +265,7 @@ func (r *DeviceRepository) CountByTypeForNetwork(ctx context.Context, networkID 
 func (r *DeviceRepository) CountByStatusScoped(ctx context.Context, scope domain.Scope) ([]db.CountByStatusRow, error) {
 	pred, args := scopeql.NetworkPredicate(scope, "")
 	rows, err := r.dbConn.QueryContext(ctx,
-		`SELECT status, COUNT(*) as count FROM devices WHERE `+pred+` GROUP BY status`, args...)
+		`SELECT status, COUNT(*) as count FROM devices WHERE `+pred+` AND identity_merged_into IS NULL GROUP BY status`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to count devices by status (scoped): %w", err)
 	}
@@ -288,7 +288,7 @@ func (r *DeviceRepository) CountByTypeScoped(ctx context.Context, scope domain.S
 	pred, args := scopeql.NetworkPredicate(scope, "")
 	rows, err := r.dbConn.QueryContext(ctx,
 		`SELECT COALESCE(NULLIF(type,''),'unknown') as type, COUNT(*) as count FROM devices WHERE `+
-			pred+` GROUP BY type`, args...)
+			pred+` AND identity_merged_into IS NULL GROUP BY type`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to count devices by type (scoped): %w", err)
 	}
@@ -573,6 +573,7 @@ func listFilteredOn(ctx context.Context, q db.DBTX, f domain.DeviceFilter, sortE
 	  AND (? = '' OR d.created_at <= ?)
 	  AND (? = 0 OR d.network_id = ?)
 	  AND (? = '' OR d.lifecycle_state = ?)
+	  AND d.identity_merged_into IS NULL
 	  AND ( (? = 'all')
 	     OR (? = 'only' AND d.archived_at IS NOT NULL)
 	     OR (? = '' AND d.archived_at IS NULL) )
@@ -673,6 +674,7 @@ func countFilteredOn(ctx context.Context, q db.DBTX, f domain.DeviceFilter) (int
 	  AND (? = '' OR created_at <= ?)
 	  AND (? = 0 OR network_id = ?)
 	  AND (? = '' OR lifecycle_state = ?)
+	  AND identity_merged_into IS NULL
 	  AND ( (? = 'all')
 	     OR (? = 'only' AND archived_at IS NOT NULL)
 	     OR (? = '' AND archived_at IS NULL) )

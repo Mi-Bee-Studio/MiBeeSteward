@@ -25,22 +25,25 @@ WHERE id = ? AND archived_at IS NULL;
 -- name: StampArchivedOnlineSince :execrows
 UPDATE devices
 SET online_since = ?, updated_at = ?
-WHERE archived_at IS NOT NULL AND status = 'online' AND online_since IS NULL;
+WHERE archived_at IS NOT NULL AND status = 'online' AND online_since IS NULL AND identity_merged_into IS NULL;
 
 -- name: ListArchivedOnline :many
 SELECT id, archive_pin, online_since, ip_address, network_id
 FROM devices
-WHERE archived_at IS NOT NULL AND status = 'online' AND online_since IS NOT NULL;
+WHERE archived_at IS NOT NULL AND status = 'online' AND online_since IS NOT NULL AND identity_merged_into IS NULL;
 
 -- name: ListArchivedOnlineBroken :many
 SELECT id, online_since
 FROM devices
-WHERE archived_at IS NOT NULL AND status = 'offline' AND online_since IS NOT NULL;
+WHERE archived_at IS NOT NULL AND status = 'offline' AND online_since IS NOT NULL AND identity_merged_into IS NULL;
 
 -- name: RestoreArchivedDevice :execrows
 UPDATE devices
 SET archived_at = NULL, online_since = NULL, updated_at = ?
-WHERE id = ? AND archived_at IS NOT NULL;
+WHERE id = ? AND archived_at IS NOT NULL AND identity_merged_into IS NULL;
+
+-- name: GetDeviceIdentityMergedInto :one
+SELECT identity_merged_into FROM devices WHERE id = ?;
 
 -- name: ClearOnlineSince :execrows
 UPDATE devices SET online_since = NULL, updated_at = ? WHERE id = ?;
@@ -56,7 +59,7 @@ UPDATE devices SET archive_pin = ?, updated_at = ? WHERE id = ?;
 SELECT id, name, mac_address, ip_address, offline_since, periodic,
        COALESCE(archive_offline_days_override, 0) AS offline_days_override
 FROM devices
-WHERE archived_at IS NULL
+WHERE archived_at IS NULL AND identity_merged_into IS NULL
   AND archive_pin != 'force_active'
   AND scan_source = 'scanner_v2'
   AND status = 'offline'
@@ -76,11 +79,11 @@ ORDER BY occurred_at ASC, id ASC;
 -- max_threshold_days cap, evaluated per device.
 -- name: ListArchivedDeviceOverrides :many
 SELECT id, COALESCE(archive_offline_days_override, 0) AS offline_days_override
-FROM devices WHERE archived_at IS NOT NULL;
+FROM devices WHERE archived_at IS NOT NULL AND identity_merged_into IS NULL;
 
 -- Periodic devices are checked for pattern expiry (absent > 2x cycle).
 -- name: ListPeriodicDeviceStates :many
-SELECT id, status, periodic_cycle_days FROM devices WHERE periodic = 1;
+SELECT id, status, periodic_cycle_days FROM devices WHERE periodic = 1 AND identity_merged_into IS NULL;
 
 -- name: SetDevicePeriodic :execrows
 UPDATE devices SET periodic = ?, periodic_cycle_days = ?, updated_at = ?
@@ -101,12 +104,12 @@ SELECT d.id, d.name, d.type, d.brand, d.model, d.ip_address, d.mac_address,
        d.created_at, d.updated_at
 FROM devices d
 LEFT JOIN networks n ON n.id = d.network_id
-WHERE d.archived_at IS NOT NULL
+WHERE d.archived_at IS NOT NULL AND d.identity_merged_into IS NULL
 ORDER BY d.archived_at DESC
 LIMIT ? OFFSET ?;
 
 -- name: CountArchivedDevices :one
-SELECT COUNT(*) FROM devices WHERE archived_at IS NOT NULL;
+SELECT COUNT(*) FROM devices WHERE archived_at IS NOT NULL AND identity_merged_into IS NULL;
 
 -- Dossier material (#666): change_log rows for THIS device (the shared
 -- ListChangeLog has no entity_id filter).
@@ -123,6 +126,6 @@ LIMIT ?;
 -- claimed by an active device would push both into the partial slot index.
 -- COALESCE keeps the NULL-network case comparable; ids are positive.
 SELECT id FROM devices
-WHERE ip_address = ? AND archived_at IS NULL AND id != ?
+WHERE ip_address = ? AND archived_at IS NULL AND identity_merged_into IS NULL AND id != ?
   AND COALESCE(network_id, -1) = COALESCE(?, -1)
 LIMIT 1;

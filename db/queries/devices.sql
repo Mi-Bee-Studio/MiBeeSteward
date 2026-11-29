@@ -16,17 +16,18 @@ INSERT INTO devices (
     purchase_date, warranty_expiry, tags, user_attributes,
     lifecycle_state, owner, asset_no
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at;
+RETURNING id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, identity_merged_into, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at;
 
 -- name: GetDevice :one
-SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
+SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, identity_merged_into, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
 FROM devices
 WHERE id = ?;
 
 -- name: ListDevices :many
-SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
+SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, identity_merged_into, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
 FROM devices
-WHERE (? = '' OR status = ?)
+WHERE identity_merged_into IS NULL
+  AND (? = '' OR status = ?)
   AND (? = '' OR type = ?)
 ORDER BY id
 LIMIT ? OFFSET ?;
@@ -41,7 +42,7 @@ LIMIT ? OFFSET ?;
 SELECT id, name, ip_address, mac_address, type, status, scan_vendor, scan_mac, scan_os, scan_hostname, network_id,
        CAST(COALESCE(json_extract(scan_attributes, '$.stp.is_root'), 0) AS INTEGER) AS stp_root
 FROM devices
-WHERE (? <= 0 OR network_id = ?)
+WHERE (? <= 0 OR network_id = ?) AND identity_merged_into IS NULL
 ORDER BY id;
 
 -- name: UpdateDevice :one
@@ -54,7 +55,7 @@ SET name = ?, type = ?, brand = ?, model = ?, location = ?, purpose = ?, descrip
     purchase_date = ?, warranty_expiry = ?, tags = ?,
     lifecycle_state = ?, owner = ?, asset_no = ?, updated_at = CURRENT_TIMESTAMP
 WHERE id = ?
-RETURNING id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at;
+RETURNING id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, identity_merged_into, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at;
 
 -- name: UpdateUserAttributes :exec
 UPDATE devices SET user_attributes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?;
@@ -69,22 +70,25 @@ UPDATE devices SET scan_attributes = ?, updated_at = CURRENT_TIMESTAMP WHERE id 
 -- (#753): first live router-type row by id. No row = no ingest target.
 SELECT id, name, scan_attributes
 FROM devices
-WHERE network_id = ? AND type = 'router' AND archived_at IS NULL
+WHERE network_id = ? AND type = 'router' AND archived_at IS NULL AND identity_merged_into IS NULL
 ORDER BY id
 LIMIT 1;
 
 -- name: DeleteDevice :execrows
-DELETE FROM devices
-WHERE id = ?;
+DELETE FROM devices AS d
+WHERE d.id = ? AND d.identity_merged_into IS NULL
+  AND NOT EXISTS (SELECT 1 FROM identity_merges WHERE target_device_id = d.id AND status = 'active');
 
 -- name: CountByStatus :many
 SELECT status, COUNT(*) AS count
 FROM devices
+WHERE identity_merged_into IS NULL
 GROUP BY status;
 
 -- name: CountDevicesByType :many
 SELECT type, COUNT(*) AS count
 FROM devices
+WHERE identity_merged_into IS NULL
 GROUP BY type;
 
 -- name: CountByStatusForNetwork :many
@@ -92,13 +96,13 @@ GROUP BY type;
 -- Column1=0 disables the filter (matches all networks incl. NULL-network).
 SELECT status, COUNT(*) AS count
 FROM devices
-WHERE (? = 0 OR network_id = ?)
+WHERE (? = 0 OR network_id = ?) AND identity_merged_into IS NULL
 GROUP BY status;
 
 -- name: CountDevicesByTypeForNetwork :many
 SELECT type, COUNT(*) AS count
 FROM devices
-WHERE (? = 0 OR network_id = ?)
+WHERE (? = 0 OR network_id = ?) AND identity_merged_into IS NULL
 GROUP BY type;
 
 
@@ -106,6 +110,7 @@ GROUP BY type;
 SELECT COUNT(*)
 FROM devices
 WHERE (? = '' OR status = ?)
+  AND identity_merged_into IS NULL
   AND (? = '' OR type = ?);
 
 -- name: UpdateDeviceScanInfo :exec
@@ -114,9 +119,9 @@ SET scan_source = ?, prometheus_labels = ?, last_scanned_at = ?, last_scan_task_
 WHERE id = ?;
 
 -- name: GetDeviceByIP :one
-SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
+SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, identity_merged_into, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
 FROM devices
-WHERE ip_address = ?
+WHERE ip_address = ? AND identity_merged_into IS NULL
 LIMIT 1;
 
 -- name: GetDeviceByMAC :one
@@ -124,9 +129,9 @@ LIMIT 1;
 -- both fresh installs (which have the scan_mac generated column) and upgraded
 -- DBs (which have an expression index on json_extract instead). The expression
 -- index idx_devices_scan_mac_expr covers this WHERE clause on either shape.
-SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
+SELECT id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, identity_merged_into, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
 FROM devices
-WHERE json_extract(scan_attributes, '$.mac') = ?
+WHERE json_extract(scan_attributes, '$.mac') = ? AND identity_merged_into IS NULL
 LIMIT 1;
 
 -- name: UpdateDeviceStatus :exec
@@ -156,7 +161,7 @@ WHERE id = ?;
 -- directly, so no identity join is needed.
 SELECT id, type, ip_address, network_id, detected_services
 FROM devices
-WHERE detected_services != '[]' AND detected_services != ''
+WHERE detected_services != '[]' AND detected_services != '' AND identity_merged_into IS NULL
 ORDER BY id;
 
 -- name: ListNetworkDeviceServiceState :many
@@ -167,5 +172,5 @@ ORDER BY id;
 -- network, so the steady-state cost of the check is one indexed SELECT.
 SELECT ip_address, open_ports, detected_services
 FROM devices
-WHERE network_id = ?
+WHERE network_id = ? AND identity_merged_into IS NULL
 ORDER BY ip_address;

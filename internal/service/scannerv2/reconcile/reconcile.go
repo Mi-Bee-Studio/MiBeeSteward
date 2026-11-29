@@ -232,7 +232,7 @@ func (s *Service) CleanupGhosts(ctx context.Context) (*CleanupStats, error) {
 		// so deleting a ghost leaves those rows behind until the host_services
 		// retention sweep ages them out. Accepted: they carry no FK-visible
 		// identity and a same-IP rescan overwrites them in place.
-		if _, err := s.dbConn.ExecContext(ctx, `DELETE FROM devices WHERE id = ?`, m.DeviceID); err != nil {
+		if _, err := s.dbConn.ExecContext(ctx, `DELETE FROM devices WHERE id = ? AND identity_merged_into IS NULL`, m.DeviceID); err != nil {
 			s.logger.Warn("network reconcile: delete ghost device failed",
 				"device_id", m.DeviceID, "ip", m.IP, "error", err)
 			continue
@@ -313,7 +313,7 @@ func (s *Service) checkNetwork(ctx context.Context, n netCache) ([]Mismatch, err
 	// reconcile counts them as drift every pass (field-found 2026-10-14).
 	rows, err := s.dbConn.QueryContext(ctx,
 		`SELECT id, ip_address FROM devices
-		 WHERE network_id = ? AND ip_address != '' AND ip_address NOT LIKE '#park:%'`, n.id)
+		 WHERE network_id = ? AND ip_address != '' AND ip_address NOT LIKE '#park:%' AND identity_merged_into IS NULL`, n.id)
 	if err != nil {
 		return nil, err
 	}
@@ -411,7 +411,7 @@ func (s *Service) CleanupReservedAddressDevices(ctx context.Context) ([]string, 
 				return removed, fmt.Errorf("delete reserved-address lease %s: %w", ip, err)
 			}
 			res, err := s.dbConn.ExecContext(ctx,
-				`DELETE FROM devices WHERE network_id = ? AND ip_address = ?`, n.id, ip)
+				`DELETE FROM devices WHERE network_id = ? AND ip_address = ? AND identity_merged_into IS NULL`, n.id, ip)
 			if err != nil {
 				return removed, fmt.Errorf("delete reserved-address device %s: %w", ip, err)
 			}

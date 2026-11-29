@@ -48,7 +48,7 @@ func (q *Queries) ClearOnlineSince(ctx context.Context, arg ClearOnlineSincePara
 }
 
 const countArchivedDevices = `-- name: CountArchivedDevices :one
-SELECT COUNT(*) FROM devices WHERE archived_at IS NOT NULL
+SELECT COUNT(*) FROM devices WHERE archived_at IS NOT NULL AND identity_merged_into IS NULL
 `
 
 func (q *Queries) CountArchivedDevices(ctx context.Context) (int64, error) {
@@ -60,7 +60,7 @@ func (q *Queries) CountArchivedDevices(ctx context.Context) (int64, error) {
 
 const findLiveIPOccupant = `-- name: FindLiveIPOccupant :one
 SELECT id FROM devices
-WHERE ip_address = ? AND archived_at IS NULL AND id != ?
+WHERE ip_address = ? AND archived_at IS NULL AND identity_merged_into IS NULL AND id != ?
   AND COALESCE(network_id, -1) = COALESCE(?, -1)
 LIMIT 1
 `
@@ -80,6 +80,17 @@ func (q *Queries) FindLiveIPOccupant(ctx context.Context, arg FindLiveIPOccupant
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const getDeviceIdentityMergedInto = `-- name: GetDeviceIdentityMergedInto :one
+SELECT identity_merged_into FROM devices WHERE id = ?
+`
+
+func (q *Queries) GetDeviceIdentityMergedInto(ctx context.Context, id int64) (*int64, error) {
+	row := q.db.QueryRowContext(ctx, getDeviceIdentityMergedInto, id)
+	var identity_merged_into *int64
+	err := row.Scan(&identity_merged_into)
+	return identity_merged_into, err
 }
 
 const insertArchiveEvent = `-- name: InsertArchiveEvent :exec
@@ -123,7 +134,7 @@ func (q *Queries) InsertArchiveEvent(ctx context.Context, arg InsertArchiveEvent
 
 const listArchivedDeviceOverrides = `-- name: ListArchivedDeviceOverrides :many
 SELECT id, COALESCE(archive_offline_days_override, 0) AS offline_days_override
-FROM devices WHERE archived_at IS NOT NULL
+FROM devices WHERE archived_at IS NOT NULL AND identity_merged_into IS NULL
 `
 
 type ListArchivedDeviceOverridesRow struct {
@@ -166,7 +177,7 @@ SELECT d.id, d.name, d.type, d.brand, d.model, d.ip_address, d.mac_address,
        d.created_at, d.updated_at
 FROM devices d
 LEFT JOIN networks n ON n.id = d.network_id
-WHERE d.archived_at IS NOT NULL
+WHERE d.archived_at IS NOT NULL AND d.identity_merged_into IS NULL
 ORDER BY d.archived_at DESC
 LIMIT ? OFFSET ?
 `
@@ -246,7 +257,7 @@ func (q *Queries) ListArchivedDevices(ctx context.Context, arg ListArchivedDevic
 const listArchivedOnline = `-- name: ListArchivedOnline :many
 SELECT id, archive_pin, online_since, ip_address, network_id
 FROM devices
-WHERE archived_at IS NOT NULL AND status = 'online' AND online_since IS NOT NULL
+WHERE archived_at IS NOT NULL AND status = 'online' AND online_since IS NOT NULL AND identity_merged_into IS NULL
 `
 
 type ListArchivedOnlineRow struct {
@@ -289,7 +300,7 @@ func (q *Queries) ListArchivedOnline(ctx context.Context) ([]ListArchivedOnlineR
 const listArchivedOnlineBroken = `-- name: ListArchivedOnlineBroken :many
 SELECT id, online_since
 FROM devices
-WHERE archived_at IS NOT NULL AND status = 'offline' AND online_since IS NOT NULL
+WHERE archived_at IS NOT NULL AND status = 'offline' AND online_since IS NOT NULL AND identity_merged_into IS NULL
 `
 
 type ListArchivedOnlineBrokenRow struct {
@@ -325,7 +336,7 @@ const listAutoArchiveCandidates = `-- name: ListAutoArchiveCandidates :many
 SELECT id, name, mac_address, ip_address, offline_since, periodic,
        COALESCE(archive_offline_days_override, 0) AS offline_days_override
 FROM devices
-WHERE archived_at IS NULL
+WHERE archived_at IS NULL AND identity_merged_into IS NULL
   AND archive_pin != 'force_active'
   AND scan_source = 'scanner_v2'
   AND status = 'offline'
@@ -473,7 +484,7 @@ func (q *Queries) ListDeviceChangeEvents(ctx context.Context, arg ListDeviceChan
 }
 
 const listPeriodicDeviceStates = `-- name: ListPeriodicDeviceStates :many
-SELECT id, status, periodic_cycle_days FROM devices WHERE periodic = 1
+SELECT id, status, periodic_cycle_days FROM devices WHERE periodic = 1 AND identity_merged_into IS NULL
 `
 
 type ListPeriodicDeviceStatesRow struct {
@@ -509,7 +520,7 @@ func (q *Queries) ListPeriodicDeviceStates(ctx context.Context) ([]ListPeriodicD
 const restoreArchivedDevice = `-- name: RestoreArchivedDevice :execrows
 UPDATE devices
 SET archived_at = NULL, online_since = NULL, updated_at = ?
-WHERE id = ? AND archived_at IS NOT NULL
+WHERE id = ? AND archived_at IS NOT NULL AND identity_merged_into IS NULL
 `
 
 type RestoreArchivedDeviceParams struct {
@@ -571,7 +582,7 @@ func (q *Queries) SetDevicePeriodic(ctx context.Context, arg SetDevicePeriodicPa
 const stampArchivedOnlineSince = `-- name: StampArchivedOnlineSince :execrows
 UPDATE devices
 SET online_since = ?, updated_at = ?
-WHERE archived_at IS NOT NULL AND status = 'online' AND online_since IS NULL
+WHERE archived_at IS NOT NULL AND status = 'online' AND online_since IS NULL AND identity_merged_into IS NULL
 `
 
 type StampArchivedOnlineSinceParams struct {

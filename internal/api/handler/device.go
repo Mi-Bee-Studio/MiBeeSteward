@@ -230,6 +230,10 @@ func (h *DeviceHandler) Update(w http.ResponseWriter, r *http.Request) {
 			Error(w, http.StatusBadRequest, "invalid lifecycle_state (in_use/spare/repair/lent/retired)")
 			return
 		}
+		if errors.Is(err, service.ErrDeviceIdentityMerged) {
+			Error(w, http.StatusConflict, err.Error())
+			return
+		}
 		Error(w, http.StatusInternalServerError, "failed to update device")
 		return
 	}

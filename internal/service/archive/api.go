@@ -81,6 +81,13 @@ func (s *Service) ListArchived(ctx context.Context, limit, offset int64) ([]List
 // SetThresholdOverride sets/clears the per-device archive threshold (days).
 // days <= 0 clears the override (follow the global threshold).
 func (s *Service) SetThresholdOverride(ctx context.Context, id int64, days int64) error {
+	mergedInto, err := s.queries.GetDeviceIdentityMergedInto(ctx, id)
+	if err != nil {
+		return fmt.Errorf("get identity merge state: %w", err)
+	}
+	if mergedInto != nil {
+		return ErrIdentityMerged
+	}
 	var override *int64
 	if days > 0 {
 		override = &days

@@ -723,6 +723,28 @@ paths:
         "403": {$ref: "#/components/responses/Error"}
         "404": {$ref: "#/components/responses/Error"}
         "500": {$ref: "#/components/responses/Error"}
+  /devices/{id}/identity/timeline:
+    get:
+      tags: [Identity]
+      summary: Center-local DHCP/ARP causal timeline and identity governance events
+      description: >-
+        Returns durable merge/alias actions plus center-local DHCP lease and
+        ARP-cache observations for the device and its actively merged sources.
+        An ARP-cache entry is an observation, not proof of an ARP reply. Agent
+        packet-capture uploads are not part of this v1 endpoint.
+      parameters:
+        - {$ref: "#/components/parameters/id"}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        "200":
+          description: Causal timeline, newest first
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/IdentityTimeline"}
+        "400": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
   /devices/{id}/diagnosis/explanations:
     post:
       tags: [Copilot]
@@ -986,6 +1008,128 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/IdentityCandidateList"}
         "400": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
+  /identity/merges:
+    get:
+      tags: [Identity]
+      summary: Durable soft-merge history
+      parameters:
+        - {$ref: "#/components/parameters/limit"}
+        - {$ref: "#/components/parameters/offset"}
+        - name: status
+          in: query
+          schema: {type: string, enum: [active, undone, all], default: active}
+      responses:
+        "200":
+          description: Scoped merge history
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/IdentityMergeList"}
+        "400": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
+    post:
+      tags: [Identity]
+      summary: Explicitly soft-merge two device identities
+      description: >-
+        Operator/admin only. Both device ids are scope- and origin-checked.
+        Source history is retained; the source becomes an identity tombstone
+        and resolves to the target. Candidate scores never trigger this write.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/IdentityMergeInput"}
+      responses:
+        "200":
+          description: Active merge operation
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/IdentityMerge"}
+        "400": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
+  /identity/merges/{id}/undo:
+    post:
+      tags: [Identity]
+      summary: Undo an active identity merge
+      description: Appends an undo transition; refuses to restore a conflicting live IP slot.
+      parameters: [{$ref: "#/components/parameters/id"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/IdentityUndoInput"}
+      responses:
+        "200":
+          description: Undone merge operation
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/IdentityMerge"}
+        "400": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
+  /identity/aliases:
+    get:
+      tags: [Identity]
+      summary: Approved/revoked MAC alias registry
+      parameters:
+        - {$ref: "#/components/parameters/limit"}
+        - {$ref: "#/components/parameters/offset"}
+        - name: status
+          in: query
+          schema: {type: string, enum: [approved, revoked, all], default: approved}
+      responses:
+        "200":
+          description: Scoped alias registry
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/IdentityAliasList"}
+        "400": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
+    post:
+      tags: [Identity]
+      summary: Explicitly approve a MAC alias
+      description: Raw scanner aliases never become approved aliases automatically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/IdentityAliasInput"}
+      responses:
+        "200":
+          description: Approved alias
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/IdentityAlias"}
+        "400": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "500": {$ref: "#/components/responses/Error"}
+  /identity/aliases/{id}/revoke:
+    post:
+      tags: [Identity]
+      summary: Revoke an approved MAC alias
+      parameters: [{$ref: "#/components/parameters/id"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/IdentityAliasRevokeInput"}
+      responses:
+        "200":
+          description: Revoked alias
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/IdentityAlias"}
+        "400": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
         "500": {$ref: "#/components/responses/Error"}
   /networks:
     get:
@@ -2922,6 +3066,119 @@ components:
         candidates:
           type: array
           items: {$ref: "#/components/schemas/IdentityCandidate"}
+
+    IdentityMergeInput:
+      type: object
+      required: [source_device_id, target_device_id, reason]
+      properties:
+        source_device_id: {type: integer, format: int64, minimum: 1}
+        target_device_id: {type: integer, format: int64, minimum: 1}
+        reason: {type: string, minLength: 1, maxLength: 500}
+    IdentityUndoInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 500}
+    IdentityAliasInput:
+      type: object
+      required: [mac_address, device_id]
+      properties:
+        mac_address: {type: string, description: Six-byte unicast MAC; normalized to lowercase colon form}
+        device_id: {type: integer, format: int64, minimum: 1}
+        note: {type: string, maxLength: 500}
+    IdentityAliasRevokeInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 500}
+    IdentityMerge:
+      type: object
+      description: Durable reversible soft-merge operation; source history is never physically deleted
+      required: [id, source_device_id, target_device_id, source_name, target_name, source_ip_address, target_ip_address, source_mac_address, target_mac_address, status, reason, created_by, created_at, undo_reason, source_archive_pin]
+      properties:
+        id: {type: integer, format: int64}
+        source_device_id: {type: integer, format: int64}
+        target_device_id: {type: integer, format: int64}
+        source_name: {type: string}
+        target_name: {type: string}
+        source_ip_address: {type: string}
+        target_ip_address: {type: string}
+        source_mac_address: {type: string}
+        target_mac_address: {type: string}
+        status: {type: string, enum: [active, undone]}
+        reason: {type: string}
+        created_by: {type: integer, format: int64}
+        created_at: {type: string, format: date-time}
+        undone_by: {type: integer, format: int64, nullable: true}
+        undone_at: {type: string, format: date-time, nullable: true}
+        undo_reason: {type: string}
+        source_archived_at: {type: string, format: date-time, nullable: true}
+        source_archive_pin: {type: string, enum: ["", force_archive, force_active]}
+        source_archive_offline_days_override: {type: integer, format: int64, nullable: true}
+    IdentityMergeList:
+      type: object
+      required: [merges, total, limit, offset]
+      properties:
+        merges:
+          type: array
+          items: {$ref: "#/components/schemas/IdentityMerge"}
+        total: {type: integer}
+        limit: {type: integer}
+        offset: {type: integer}
+    IdentityAlias:
+      type: object
+      description: Explicit human-approved MAC-to-device trust decision
+      required: [id, mac_address, device_id, device_name, status, note, created_by, created_at, revocation_reason]
+      properties:
+        id: {type: integer, format: int64}
+        mac_address: {type: string}
+        device_id: {type: integer, format: int64}
+        device_name: {type: string}
+        status: {type: string, enum: [approved, revoked]}
+        note: {type: string}
+        merge_id: {type: integer, format: int64, nullable: true}
+        created_by: {type: integer, format: int64}
+        created_at: {type: string, format: date-time}
+        revoked_by: {type: integer, format: int64, nullable: true}
+        revoked_at: {type: string, format: date-time, nullable: true}
+        revocation_reason: {type: string}
+    IdentityAliasList:
+      type: object
+      required: [aliases, total, limit, offset]
+      properties:
+        aliases:
+          type: array
+          items: {$ref: "#/components/schemas/IdentityAlias"}
+        total: {type: integer}
+        limit: {type: integer}
+        offset: {type: integer}
+    IdentityTimelineEvent:
+      type: object
+      required: [id, kind, occurred_at, recorded_at, mac_address, ip_address, source, correlation_key, summary, details]
+      properties:
+        id: {type: string}
+        kind: {type: string, enum: [arp_cache, dhcp_lease, merge, merge_undo, alias_approved, alias_revoked]}
+        occurred_at: {type: string, format: date-time}
+        recorded_at: {type: string, format: date-time}
+        device_id: {type: integer, format: int64, nullable: true}
+        source_device_id: {type: integer, format: int64, nullable: true}
+        mac_address: {type: string}
+        ip_address: {type: string}
+        source: {type: string}
+        correlation_key: {type: string}
+        summary: {type: string}
+        details: {type: object, additionalProperties: {type: string}}
+        actor_user_id: {type: integer, format: int64, nullable: true}
+    IdentityTimeline:
+      type: object
+      required: [device_id, center_local_only, events, limit]
+      properties:
+        device_id: {type: integer, format: int64}
+        center_local_only: {type: boolean, enum: [true]}
+        events:
+          type: array
+          items: {$ref: "#/components/schemas/IdentityTimelineEvent"}
+        limit: {type: integer}
 
     DeviceDiagnosis:
       type: object

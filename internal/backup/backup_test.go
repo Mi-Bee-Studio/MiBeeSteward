@@ -49,7 +49,7 @@ func createFixture(t *testing.T) (dataDir, configPath, outputDir string) {
 	dataDir = filepath.Join(root, "data")
 	configPath = filepath.Join(root, "config.yaml")
 	outputDir = filepath.Join(dataDir, "backups")
-	makeTestDB(t, filepath.Join(dataDir, "mibee.db"), 12, "devices")
+	makeTestDB(t, filepath.Join(dataDir, "mibee.db"), 13, "devices")
 	makeTestDB(t, filepath.Join(dataDir, "heartbeat.db"), 0, "heartbeat_results")
 	makeTestDB(t, filepath.Join(dataDir, "probe_ext.db"), 0, "path_samples")
 	writeTestFile(t, filepath.Join(dataDir, "uploads", "manual.pdf"), "pdf-bytes")
@@ -68,11 +68,11 @@ func TestCreateVerifyRestoreRoundTrip(t *testing.T) {
 		OutputDir:             outputDir,
 		RetentionDays:         7,
 		AppVersion:            "test",
-		ExpectedSchemaVersion: 12,
+		ExpectedSchemaVersion: 13,
 		Now:                   func() time.Time { return time.Date(2026, 11, 28, 1, 2, 3, 0, time.UTC) },
 	})
 	require.NoError(t, err)
-	require.Equal(t, 12, result.Manifest.SourceSchemaVersion)
+	require.Equal(t, 13, result.Manifest.SourceSchemaVersion)
 	require.True(t, result.Manifest.ContainsSecrets)
 	require.Equal(t, "databases/mibee.db", result.Manifest.MainDB)
 
@@ -104,7 +104,7 @@ func TestCreateVerifyRestoreRoundTrip(t *testing.T) {
 	targetData := filepath.Join(restoreRoot, "restored")
 	targetConfig := filepath.Join(restoreRoot, "restored-config.yaml")
 	dry, err := Restore(ctx, result.Path, RestoreRequest{
-		DataDir: targetData, ConfigPath: targetConfig, ExpectedSchemaVersion: 12, DryRun: true,
+		DataDir: targetData, ConfigPath: targetConfig, ExpectedSchemaVersion: 13, DryRun: true,
 	})
 	require.NoError(t, err)
 	require.True(t, dry.DryRun)
@@ -112,7 +112,7 @@ func TestCreateVerifyRestoreRoundTrip(t *testing.T) {
 	require.True(t, os.IsNotExist(err), "dry-run must not create the data directory")
 
 	restored, err := Restore(ctx, result.Path, RestoreRequest{
-		DataDir: targetData, ConfigPath: targetConfig, ExpectedSchemaVersion: 12,
+		DataDir: targetData, ConfigPath: targetConfig, ExpectedSchemaVersion: 13,
 	})
 	require.NoError(t, err)
 	require.False(t, restored.DryRun)
@@ -136,7 +136,7 @@ func TestVerifyRejectsCorruptionAndPathTraversal(t *testing.T) {
 	dataDir, configPath, outputDir := createFixture(t)
 	result, err := Create(ctx, CreateRequest{
 		MainDBPath: filepath.Join(dataDir, "mibee.db"), ConfigPath: configPath, OutputDir: outputDir,
-		ExpectedSchemaVersion: 12,
+		ExpectedSchemaVersion: 13,
 	})
 	require.NoError(t, err)
 	writeTestFile(t, filepath.Join(result.Path, "uploads", "manual.pdf"), "tampered!")
@@ -161,13 +161,13 @@ func TestRestoreProtectsTargetAndEnforcesSchema(t *testing.T) {
 	dataDir, configPath, outputDir := createFixture(t)
 	result, err := Create(ctx, CreateRequest{
 		MainDBPath: filepath.Join(dataDir, "mibee.db"), ConfigPath: configPath, OutputDir: outputDir,
-		ExpectedSchemaVersion: 12,
+		ExpectedSchemaVersion: 13,
 	})
 	require.NoError(t, err)
 
 	target := filepath.Join(t.TempDir(), "live")
 	writeTestFile(t, filepath.Join(target, "keep.txt"), "live")
-	_, err = Restore(ctx, result.Path, RestoreRequest{DataDir: target, ExpectedSchemaVersion: 12})
+	_, err = Restore(ctx, result.Path, RestoreRequest{DataDir: target, ExpectedSchemaVersion: 13})
 	require.ErrorIs(t, err, ErrTargetExists)
 	require.FileExists(t, filepath.Join(target, "keep.txt"))
 
@@ -190,7 +190,7 @@ func TestCreateSkipsEmbeddedBackupDirectory(t *testing.T) {
 	outputDir := filepath.Join(t.TempDir(), "external-backups")
 	result, err := Create(ctx, CreateRequest{
 		MainDBPath: filepath.Join(dataDir, "mibee.db"), ConfigPath: configPath, OutputDir: outputDir,
-		ExpectedSchemaVersion: 12,
+		ExpectedSchemaVersion: 13,
 	})
 	require.NoError(t, err)
 	for _, entry := range result.Manifest.Files {
@@ -219,7 +219,7 @@ func TestVerifyManifestErrorBranches(t *testing.T) {
 	dataDir, configPath, outputDir := createFixture(t)
 	result, err := Create(ctx, CreateRequest{
 		MainDBPath: filepath.Join(dataDir, "mibee.db"), ConfigPath: configPath, OutputDir: outputDir,
-		ExpectedSchemaVersion: 12,
+		ExpectedSchemaVersion: 13,
 	})
 	require.NoError(t, err)
 	manifestPath := filepath.Join(result.Path, "manifest.json")
@@ -308,7 +308,7 @@ func TestRestoreValidationErrors(t *testing.T) {
 	dataDir, configPath, outputDir := createFixture(t)
 	result, err := Create(ctx, CreateRequest{
 		MainDBPath: filepath.Join(dataDir, "mibee.db"), ConfigPath: configPath, OutputDir: outputDir,
-		ExpectedSchemaVersion: 12,
+		ExpectedSchemaVersion: 13,
 	})
 	require.NoError(t, err)
 	_, err = Restore(ctx, result.Path, RestoreRequest{})
@@ -381,7 +381,7 @@ func TestInspectErrorBranches(t *testing.T) {
 	dataDir, configPath, outputDir := createFixture(t)
 	result, err := Create(ctx, CreateRequest{
 		MainDBPath: filepath.Join(dataDir, "mibee.db"), ConfigPath: configPath, OutputDir: outputDir,
-		ExpectedSchemaVersion: 12,
+		ExpectedSchemaVersion: 13,
 	})
 	require.NoError(t, err)
 	manifestPath := filepath.Join(result.Path, "manifest.json")
@@ -524,7 +524,7 @@ func TestCreateRejectsUnsupportedDatabaseLayouts(t *testing.T) {
 			ExpectedSchemaVersion: 999,
 		})
 		require.NoError(t, err)
-		require.Equal(t, 12, result.Manifest.SourceSchemaVersion)
+		require.Equal(t, 13, result.Manifest.SourceSchemaVersion)
 	})
 }
 
@@ -540,7 +540,7 @@ func TestRestoreForceReplacesExistingDataAndConfig(t *testing.T) {
 	dataDir, configPath, outputDir := createFixture(t)
 	bundle, err := Create(ctx, CreateRequest{
 		MainDBPath: filepath.Join(dataDir, "mibee.db"), ConfigPath: configPath, OutputDir: outputDir,
-		ExpectedSchemaVersion: 12,
+		ExpectedSchemaVersion: 13,
 	})
 	require.NoError(t, err)
 
@@ -594,7 +594,7 @@ func TestVerifyRejectsDamagedBundleEntries(t *testing.T) {
 			dataDir, configPath, outputDir := createFixture(t)
 			bundle, err := Create(ctx, CreateRequest{
 				MainDBPath: filepath.Join(dataDir, "mibee.db"), ConfigPath: configPath, OutputDir: outputDir,
-				ExpectedSchemaVersion: 12,
+				ExpectedSchemaVersion: 13,
 			})
 			require.NoError(t, err)
 			tc.mutate(t, bundle.Path, dataDir)
@@ -609,7 +609,7 @@ func TestCancelledOperationsStopBeforeWork(t *testing.T) {
 	dataDir, configPath, outputDir := createFixture(t)
 	bundle, err := Create(ctx, CreateRequest{
 		MainDBPath: filepath.Join(dataDir, "mibee.db"), ConfigPath: configPath, OutputDir: outputDir,
-		ExpectedSchemaVersion: 12,
+		ExpectedSchemaVersion: 13,
 	})
 	require.NoError(t, err)
 	canceled, cancel := context.WithCancel(ctx)
@@ -653,7 +653,7 @@ func TestCreateAcceptsConfigInsideDataDirWithoutDuplicateEntry(t *testing.T) {
 	writeTestFile(t, configPath, "auth:\n  jwt_secret: test-secret-at-least-32-characters\n")
 	result, err := Create(ctx, CreateRequest{
 		MainDBPath: filepath.Join(dataDir, "mibee.db"), ConfigPath: configPath, OutputDir: outputDir,
-		ExpectedSchemaVersion: 12,
+		ExpectedSchemaVersion: 13,
 	})
 	require.NoError(t, err)
 	count := 0

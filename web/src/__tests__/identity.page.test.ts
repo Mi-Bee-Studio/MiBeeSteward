@@ -98,6 +98,10 @@ function mockDefaults() {
 			return Promise.resolve({ networks: [{ id: 7, name: 'lan-7', cidr: '192.0.2.0/24' }], total: 1 });
 		}
 		if (url.startsWith('/identity/candidates')) return Promise.resolve(candidateList());
+		if (url.startsWith('/identity/merges?')) return Promise.resolve({ merges: [], total: 0, limit: 50, offset: 0 });
+		if (url.startsWith('/identity/aliases?')) return Promise.resolve({ aliases: [], total: 0, limit: 50, offset: 0 });
+		if (url.startsWith('/devices/1/identity/timeline')) return Promise.resolve({ device_id: 1, center_local_only: true, events: [], limit: 100 });
+		if (url.startsWith('/devices/2/identity/timeline')) return Promise.resolve({ device_id: 2, center_local_only: true, events: [], limit: 100 });
 		if (url === '/devices/1/identity') {
 			return Promise.resolve({ device: candidate().device_a, candidates: [candidate()] });
 		}
@@ -196,6 +200,8 @@ describe('Identity Review page', () => {
 		let candidateAttempts = 0;
 		getMock.mockImplementation((url: string) => {
 			if (url === '/networks') return Promise.resolve({ networks: [], total: 0 });
+			if (url.startsWith('/identity/merges?')) return Promise.resolve({ merges: [], total: 0, limit: 50, offset: 0 });
+			if (url.startsWith('/identity/aliases?')) return Promise.resolve({ aliases: [], total: 0, limit: 50, offset: 0 });
 			if (url.startsWith('/identity/candidates')) {
 				candidateAttempts += 1;
 				if (candidateAttempts === 1) return Promise.reject(new Error('identity backend offline'));
@@ -215,6 +221,8 @@ describe('Identity Review page', () => {
 		const unsafeName = '<img src=x onerror="window.identityXss=1">';
 		getMock.mockImplementation((url: string) => {
 			if (url === '/networks') return Promise.resolve({ networks: [], total: 0 });
+			if (url.startsWith('/identity/merges?')) return Promise.resolve({ merges: [], total: 0, limit: 50, offset: 0 });
+			if (url.startsWith('/identity/aliases?')) return Promise.resolve({ aliases: [], total: 0, limit: 50, offset: 0 });
 			if (url.startsWith('/identity/candidates')) {
 				return Promise.resolve(candidateList({
 					candidates: [candidate({

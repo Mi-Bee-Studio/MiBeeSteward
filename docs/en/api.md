@@ -1511,14 +1511,19 @@ Delete a device.
 
 
 
-### Trusted Asset Identity Review (#781)
+### Trusted Asset Identity Review and Governance (#781 / Identity v1)
 
-Identity review is a read-only projection over facts already persisted by discovery. It never mutates device rows and never performs automatic merge/split/rename/config-push actions.
+Candidate review remains read-only: scores never merge, split, rename, or configure a device. Identity v1 adds separate, explicit human governance operations.
 
 - `GET /api/v1/identity/candidates?limit=&offset=&min_confidence=&network_id=&device_ids=` returns `{candidates, summary, total, limit, offset}`. Candidates are sorted by explainable score descending. `summary` always describes the scoped active inventory before candidate filtering/pagination. `device_ids` is a comma-separated anchor list (maximum 200): results include pairs involving those devices while comparison still covers the full authorized active inventory, so a match on another inventory page is not hidden.
 - `GET /api/v1/devices/{id}/identity` returns `{device, candidates}` for one device. Archived devices can be inspected directly but do not enter active candidate generation. Unknown IDs return 404; network-scoped callers receive 403 for an out-of-scope device.
+- `GET /api/v1/identity/merges?status=active|undone|all&limit=&offset=` returns durable soft-merge history. `POST /api/v1/identity/merges` accepts `{source_device_id,target_device_id,reason}`; `POST /api/v1/identity/merges/{id}/undo` accepts `{reason}`. Both participants are capability, network-scope, and origin checked inside the transaction. The source row and all attached history remain intact; the source receives an independent `identity_merged_into` tombstone and is archived so it cannot hold a live IP slot. Undo is a new state transition, not deletion, and refuses to restore a conflicting live IP slot.
+- `GET /api/v1/identity/aliases?status=approved|revoked|all&limit=&offset=` returns the MAC alias registry. `POST /api/v1/identity/aliases` accepts `{mac_address,device_id,note}`; `POST /api/v1/identity/aliases/{id}/revoke` accepts `{reason}`. Raw scanner `mac_aliases` never become approved aliases automatically. Re-approval creates a new history row instead of erasing revocation.
+- `GET /api/v1/devices/{id}/identity/timeline?limit=` returns durable merge/alias actions plus center-local DHCP lease and ARP-cache observations for the device and its actively merged sources. `center_local_only` is always true in v1. An ARP-cache entry records what the center observed; it is not proof of an ARP reply. Agent packet-capture upload is deliberately not part of this endpoint.
 
-Evidence signals are normalized hostname (case/FQDN-aware), current or alias MAC, serial number, and leaf TLS certificate fingerprint. Candidates also carry activity-window overlap and counter-evidence such as conflicting non-empty serials or non-overlapping observation windows. IP address, vendor/model and OUI alone are never identity proof. Confidence is the explainable `high` / `medium` / `low` tier derived from these signals, not a black-box score. Both endpoints require the `device.read` capability and honor the caller's network scope.
+Evidence signals are normalized hostname (case/FQDN-aware), current or alias MAC, serial number, and leaf TLS certificate fingerprint. Candidates also carry activity-window overlap and counter-evidence such as conflicting non-empty serials or non-overlapping observation windows. IP address, vendor/model and OUI alone are never identity proof. Confidence is the explainable `high` / `medium` / `low` tier derived from these signals, not a black-box score. Reads require `device.read`; merge/alias writes require `device.write`. Every endpoint honors the caller's network scope, and agent-managed origins are read-only.
+
+**Schema v13:** Identity v1 adds `identity_merges`, `identity_mac_aliases`, `identity_observations`, and `devices.identity_merged_into`. Upgrading from schema v12 follows the standing fresh-only policy: backup → fresh database → rescan. Merge/alias/observation history does not migrate across the rebuild.
 
 ### Optional AI Copilot (#788)
 

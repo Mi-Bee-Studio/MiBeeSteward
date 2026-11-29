@@ -38,6 +38,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"mibee-steward/internal/service/identity"
 	"mibee-steward/internal/service/scannerv2"
 	"mibee-steward/internal/service/scannerv2/engine"
 	"mibee-steward/internal/service/scannerv2/runner"
@@ -49,10 +50,12 @@ import (
 // clues (e.g. an mDNS _onvif._tcp service → camera hint) the coordinator can
 // attach to the synthesized report.
 type NewHostEvent struct {
-	IP     string
-	MAC    string
-	Source string
-	Hints  map[string]string
+	IP         string
+	MAC        string
+	Source     string
+	Hints      map[string]string
+	Details    map[string]string
+	ObservedAt time.Time
 }
 
 // HostSink is the coordinator's outlet: it hands a synthesized HostReport to
@@ -106,12 +109,13 @@ type Config struct {
 // Service is the passive-discovery coordinator. It owns the sources and the
 // single consumer goroutine that processes NewHostEvents.
 type Service struct {
-	cfg    Config
-	sink   HostSink
-	ident  Identifier
-	nid    sql.NullInt64
-	db     *sql.DB // for the "is this host already known?" pre-check
-	logger *slog.Logger
+	cfg      Config
+	sink     HostSink
+	ident    Identifier
+	nid      sql.NullInt64
+	db       *sql.DB // for the "is this host already known?" pre-check
+	identity *identity.Service
+	logger   *slog.Logger
 
 	events chan NewHostEvent
 	cancel context.CancelFunc
@@ -214,18 +218,23 @@ func New(cfg Config, sink HostSink, ident Identifier, dbConn *sql.DB, networkID 
 	if networkID > 0 {
 		nid = sql.NullInt64{Int64: networkID, Valid: true}
 	}
+	var identitySvc *identity.Service
+	if dbConn != nil {
+		identitySvc = identity.NewService(dbConn)
+	}
 	return &Service{
-		cfg:    cfg,
-		sink:   sink,
-		ident:  ident,
-		nets:   NewNetworkResolver(dbConn),
-		nid:    nid,
-		db:     dbConn,
-		prom:   newMetrics(registerer),
-		logger: logger,
-		events: make(chan NewHostEvent, 256),
-		recent: make(map[string]time.Time),
-		obs:    make(map[string][]scannerv2.Evidence),
+		cfg:      cfg,
+		sink:     sink,
+		ident:    ident,
+		nets:     NewNetworkResolver(dbConn),
+		nid:      nid,
+		db:       dbConn,
+		identity: identitySvc,
+		prom:     newMetrics(registerer),
+		logger:   logger,
+		events:   make(chan NewHostEvent, 256),
+		recent:   make(map[string]time.Time),
+		obs:      make(map[string][]scannerv2.Evidence),
 	}
 }
 
@@ -353,6 +362,25 @@ func (s *Service) loop(ctx context.Context) {
 	}
 }
 
+// recordIdentityObservation persists the center-local DHCP/ARP fact before
+// dedup or known-host suppression. A ledger failure is non-fatal and must never
+// interfere with discovery.
+func (s *Service) recordIdentityObservation(ctx context.Context, ev NewHostEvent) {
+	if s.identity == nil || (ev.Source != "arp_cache" && ev.Source != "dhcp_leases") {
+		return
+	}
+	var networkID int64
+	if s.nid.Valid {
+		networkID = s.nid.Int64
+	}
+	if err := s.identity.RecordCenterObservation(ctx, identity.CenterObservation{
+		Source: ev.Source, IPAddress: ev.IP, MACAddress: ev.MAC, NetworkID: networkID,
+		ObservedAt: ev.ObservedAt, Details: ev.Details,
+	}); err != nil {
+		s.logger.Debug("discovery: identity observation persist failed", "ip", ev.IP, "source", ev.Source, "error", err)
+	}
+}
+
 // handle processes one event: dedup against recent memory + the device DB, then
 // either run a single-IP identify scan or synthesize a minimal report, and feed
 // it to the sink. Each decision point increments an observable counter so the
@@ -366,6 +394,7 @@ func (s *Service) handle(ctx context.Context, ev NewHostEvent) {
 		}
 		return
 	}
+	s.recordIdentityObservation(ctx, ev)
 	s.statsMu.Lock()
 	s.stats.EventsReceived++
 	s.statsMu.Unlock()
@@ -640,7 +669,7 @@ func (s *Service) isKnownHost(ctx context.Context, ip, mac string) (bool, error)
 	if mac != "" {
 		var macID int64
 		err := s.db.QueryRowContext(ctx,
-			`SELECT id FROM devices WHERE mac_address = ? LIMIT 1`, mac).Scan(&macID)
+			`SELECT id FROM devices WHERE mac_address = ? AND identity_merged_into IS NULL LIMIT 1`, mac).Scan(&macID)
 		if err == nil {
 			return true, nil
 		}
@@ -653,11 +682,11 @@ func (s *Service) isKnownHost(ctx context.Context, ip, mac string) (bool, error)
 	var err error
 	if s.nid.Valid {
 		err = s.db.QueryRowContext(ctx,
-			`SELECT id FROM devices WHERE ip_address = ? AND network_id = ? LIMIT 1`,
+			`SELECT id FROM devices WHERE ip_address = ? AND network_id = ? AND identity_merged_into IS NULL LIMIT 1`,
 			ip, s.nid.Int64).Scan(&id)
 	} else {
 		err = s.db.QueryRowContext(ctx,
-			`SELECT id FROM devices WHERE ip_address = ? AND network_id IS NULL LIMIT 1`,
+			`SELECT id FROM devices WHERE ip_address = ? AND network_id IS NULL AND identity_merged_into IS NULL LIMIT 1`,
 			ip).Scan(&id)
 	}
 	if err == sql.ErrNoRows {

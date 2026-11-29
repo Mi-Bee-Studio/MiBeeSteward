@@ -453,6 +453,7 @@ func (s *Service) pruneRoamedOrphans(ctx context.Context) {
 			       network_id, offline_since
 			FROM devices
 			WHERE scan_source = 'scanner_v2'
+			  AND identity_merged_into IS NULL
 			  AND status = 'offline'
 			  AND offline_since IS NOT NULL
 			  AND mac_address != ''
@@ -461,6 +462,7 @@ func (s *Service) pruneRoamedOrphans(ctx context.Context) {
 			    SELECT 1 FROM devices d2
 			    WHERE d2.mac_address = devices.mac_address
 			      AND d2.id != devices.id
+			      AND d2.identity_merged_into IS NULL
 			      AND d2.status = 'online'
 			  )
 			LIMIT ?`,
@@ -496,7 +498,7 @@ func (s *Service) pruneRoamedOrphans(ctx context.Context) {
 		for _, c := range batch {
 			s.logDeviceRemoved(ctx, c.id, c.uuid, c.name, c.devType, c.brand, c.model,
 				c.mac, c.ip, c.networkID, "roamed_orphan")
-			if err := s.execWithBusyRetry(ctx, `DELETE FROM devices WHERE id = ?`, c.id); err != nil {
+			if err := s.execWithBusyRetry(ctx, `DELETE FROM devices WHERE id = ? AND identity_merged_into IS NULL`, c.id); err != nil {
 				s.logger.Warn("cleanup: roamed-orphan delete failed",
 					"device_id", c.id, "ip", c.ip, "mac", c.mac, "error", err)
 				continue

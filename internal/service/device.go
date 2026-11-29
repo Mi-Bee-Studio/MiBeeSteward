@@ -28,6 +28,9 @@ var (
 	// ErrInvalidLifecycleState: the asset-ledger lifecycle must be one of
 	// in_use/spare/repair/lent/retired (#669).
 	ErrInvalidLifecycleState = errors.New("invalid lifecycle_state")
+	// ErrDeviceIdentityMerged: merged source rows are retained history and may
+	// only be changed through the Identity v1 undo operation.
+	ErrDeviceIdentityMerged = errors.New("device is an identity tombstone; undo the merge before editing")
 )
 
 // DeviceService handles device management business logic.
@@ -147,6 +150,9 @@ func (s *DeviceService) Update(ctx context.Context, id int64, req domain.UpdateD
 			return nil, ErrDeviceNotFound
 		}
 		return nil, fmt.Errorf("failed to get device: %w", err)
+	}
+	if existing.IdentityMergedInto != nil {
+		return nil, ErrDeviceIdentityMerged
 	}
 
 	params := db.UpdateDeviceParams{

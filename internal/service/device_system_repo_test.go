@@ -63,6 +63,7 @@ func setupDeviceSystemTestDB(t *testing.T) (*DeviceSystemRepository, *sql.DB, in
 			archived_at TIMESTAMP,
 			archive_pin TEXT NOT NULL DEFAULT '',
 			archive_offline_days_override INTEGER,
+			identity_merged_into INTEGER,
 			online_since TIMESTAMP,
 			periodic INTEGER NOT NULL DEFAULT 0,
 			periodic_cycle_days REAL NOT NULL DEFAULT 0,

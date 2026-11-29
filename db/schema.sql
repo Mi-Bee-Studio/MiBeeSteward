@@ -138,6 +138,11 @@ CREATE TABLE IF NOT EXISTS devices (
     -- archive_offline_days_override: per-device auto-archive threshold in
     -- days. NULL = follow the global archive.offline_days.
     archive_offline_days_override INTEGER,
+    -- Identity v1 soft-merge tombstone. NULL = independent active identity;
+    -- non-NULL = this row is retained as history but resolves to the canonical
+    -- target device. archived_at is also set by a merge so the source cannot
+    -- hold a live IP slot, but this column is the authoritative identity state.
+    identity_merged_into INTEGER REFERENCES devices(id) ON DELETE SET NULL,
     -- online_since: stamped when status flips offline->online and cleared
     -- on the reverse flip. Shared by the auto-restore timer (an archived
     -- device must stay CONTINUOUSLY online >= archive.restore_online_minutes
@@ -1060,6 +1065,7 @@ CREATE INDEX IF NOT EXISTS idx_asset_archive_events_occurred ON asset_archive_ev
 
 -- Archive listing filter (WHERE archived_at IS NOT NULL ORDER BY archived_at).
 CREATE INDEX IF NOT EXISTS idx_devices_archived ON devices(archived_at);
+CREATE INDEX IF NOT EXISTS idx_devices_identity_merged ON devices(identity_merged_into) WHERE identity_merged_into IS NOT NULL;
 
 -- === Tag dictionary (#662 schema groundwork; service + seeds land in #665) ===
 -- Distinguishes e.g. internal assets from visitors' devices that were
@@ -1136,3 +1142,79 @@ CREATE TABLE IF NOT EXISTS copilot_daily_usage (
     tokens_reserved INTEGER NOT NULL DEFAULT 0,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- === Trusted asset identity v1 ===
+-- A merge is a durable operation journal, never a physical delete. The source
+-- row and every attached history row remain intact. Undo writes a linked state
+-- transition on the same operation instead of erasing it.
+CREATE TABLE IF NOT EXISTS identity_merges (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE RESTRICT,
+    target_device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE RESTRICT,
+    status TEXT NOT NULL CHECK(status IN ('active', 'undone')),
+    reason TEXT NOT NULL,
+    source_archived_at TIMESTAMP,
+    source_archive_pin TEXT NOT NULL,
+    source_archive_offline_days_override INTEGER,
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    undone_by INTEGER REFERENCES users(id),
+    undone_at TIMESTAMP,
+    undo_reason TEXT NOT NULL DEFAULT '',
+    CHECK(source_device_id != target_device_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_identity_merges_active_source
+    ON identity_merges(source_device_id) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS idx_identity_merges_target
+    ON identity_merges(target_device_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_identity_merges_created
+    ON identity_merges(created_at DESC);
+
+-- Approved MAC aliases are an explicit human trust decision. Raw scanner
+-- mac_aliases remain observations and never become approved aliases by score.
+CREATE TABLE IF NOT EXISTS identity_mac_aliases (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mac_address TEXT NOT NULL,
+    device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE RESTRICT,
+    status TEXT NOT NULL CHECK(status IN ('approved', 'revoked')),
+    note TEXT NOT NULL DEFAULT '',
+    merge_id INTEGER REFERENCES identity_merges(id) ON DELETE SET NULL,
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    revoked_by INTEGER REFERENCES users(id),
+    revoked_at TIMESTAMP,
+    revocation_reason TEXT NOT NULL DEFAULT ''
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_identity_mac_aliases_active_mac
+    ON identity_mac_aliases(mac_address) WHERE status = 'approved';
+CREATE INDEX IF NOT EXISTS idx_identity_mac_aliases_device
+    ON identity_mac_aliases(device_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_identity_mac_aliases_merge
+    ON identity_mac_aliases(merge_id) WHERE merge_id IS NOT NULL;
+
+-- Center-local DHCP lease and ARP-cache observations. These are facts about
+-- what the center observed, not automatic identity decisions. event_key makes
+-- source retries idempotent; correlation_key groups causal evidence without
+-- storing packet captures, credentials, or arbitrary free text.
+CREATE TABLE IF NOT EXISTS identity_observations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_key TEXT NOT NULL UNIQUE,
+    device_id INTEGER REFERENCES devices(id) ON DELETE SET NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('dhcp_lease', 'arp_cache')),
+    source TEXT NOT NULL,
+    network_id INTEGER REFERENCES networks(id) ON DELETE SET NULL,
+    mac_address TEXT NOT NULL,
+    ip_address TEXT NOT NULL,
+    correlation_key TEXT NOT NULL,
+    details_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(details_json)),
+    observed_at TIMESTAMP NOT NULL,
+    received_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_identity_observations_device_time
+    ON identity_observations(device_id, observed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_identity_observations_mac_time
+    ON identity_observations(mac_address, observed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_identity_observations_ip_time
+    ON identity_observations(ip_address, observed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_identity_observations_correlation
+    ON identity_observations(correlation_key, observed_at);

@@ -7,10 +7,9 @@
 // commercial license is available for use cases the AGPL does not accommodate;
 // see LICENSE-COMMERCIAL.md.
 
-// Package identity builds a read-only, explainable identity review model from
-// facts the scan/report pipelines already persist. It never mutates devices and
-// never auto-merges rows: IP/OUI alone are insufficient, and every suggestion
-// carries its evidence and counter-evidence.
+// Package identity builds an explainable identity review model from facts the
+// scan/report pipelines already persist. Candidate scores are advisory only;
+// durable merges, aliases, and undo operations require an explicit human actor.
 package identity
 
 import (
@@ -188,7 +187,7 @@ func (s *Service) loadDevices(ctx context.Context, scope domain.Scope, filter Ca
 	q := deviceSelect
 	args := []any{}
 	if !filter.IncludeArchived {
-		q += ` AND archived_at IS NULL`
+		q += ` AND archived_at IS NULL AND identity_merged_into IS NULL`
 	}
 	if filter.NetworkID != nil {
 		q += ` AND network_id = ?`

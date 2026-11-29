@@ -108,11 +108,13 @@ func (s *ARPCacheSource) sweep() {
 // set, so tests can feed fixtures without /proc/net/arp.
 func (s *ARPCacheSource) sweepWith(entries []probe.ARPEntry) {
 	current := make(map[string]string, len(entries))
+	interfaces := make(map[string]string, len(entries))
 	for _, e := range entries {
 		if s.localNet != nil && !s.localNet.Contains(net.ParseIP(e.IP)) {
 			continue
 		}
 		current[e.IP] = e.MAC
+		interfaces[e.IP] = e.Device
 	}
 
 	s.mu.Lock()
@@ -121,9 +123,9 @@ func (s *ARPCacheSource) sweepWith(entries []probe.ARPEntry) {
 	s.mu.Unlock()
 
 	for ip, mac := range current {
-		if _, wasPresent := prev[ip]; wasPresent {
+		if previousMAC, wasPresent := prev[ip]; wasPresent && previousMAC == mac {
 			continue
 		}
-		s.svc.Emit(NewHostEvent{IP: ip, MAC: mac, Source: "arp_cache"})
+		s.svc.Emit(NewHostEvent{IP: ip, MAC: mac, Source: "arp_cache", Details: map[string]string{"interface": interfaces[ip]}, ObservedAt: time.Now().UTC()})
 	}
 }

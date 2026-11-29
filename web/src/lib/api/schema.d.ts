@@ -1903,6 +1903,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/devices/{id}/identity/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Center-local DHCP/ARP causal timeline and identity governance events
+         * @description Returns durable merge/alias actions plus center-local DHCP lease and ARP-cache observations for the device and its actively merged sources. An ARP-cache entry is an observation, not proof of an ARP reply. Agent packet-capture uploads are not part of this v1 endpoint.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Causal timeline, newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdentityTimeline"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                500: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/{id}/diagnosis/explanations": {
         parameters: {
             query?: never;
@@ -2609,6 +2656,255 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/merges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Durable soft-merge history */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page size (absent/0 → endpoint default; malformed or negative → 400; over-max clamps) */
+                    limit?: components["parameters"]["limit"];
+                    /** @description Pagination offset (negative → 400) */
+                    offset?: components["parameters"]["offset"];
+                    status?: "active" | "undone" | "all";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Scoped merge history */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdentityMergeList"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                500: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Explicitly soft-merge two device identities
+         * @description Operator/admin only. Both device ids are scope- and origin-checked. Source history is retained; the source becomes an identity tombstone and resolves to the target. Candidate scores never trigger this write.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IdentityMergeInput"];
+                };
+            };
+            responses: {
+                /** @description Active merge operation */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdentityMerge"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                500: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/merges/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo an active identity merge
+         * @description Appends an undo transition; refuses to restore a conflicting live IP slot.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IdentityUndoInput"];
+                };
+            };
+            responses: {
+                /** @description Undone merge operation */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdentityMerge"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                500: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Approved/revoked MAC alias registry */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page size (absent/0 → endpoint default; malformed or negative → 400; over-max clamps) */
+                    limit?: components["parameters"]["limit"];
+                    /** @description Pagination offset (negative → 400) */
+                    offset?: components["parameters"]["offset"];
+                    status?: "approved" | "revoked" | "all";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Scoped alias registry */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdentityAliasList"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                500: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Explicitly approve a MAC alias
+         * @description Raw scanner aliases never become approved aliases automatically.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IdentityAliasInput"];
+                };
+            };
+            responses: {
+                /** @description Approved alias */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdentityAlias"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                500: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/aliases/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke an approved MAC alias */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IdentityAliasRevokeInput"];
+                };
+            };
+            responses: {
+                /** @description Revoked alias */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdentityAlias"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                500: components["responses"]["Error"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -7500,6 +7796,125 @@ export interface components {
         DeviceIdentity: {
             device: components["schemas"]["IdentityDevice"];
             candidates: components["schemas"]["IdentityCandidate"][];
+        };
+        IdentityMergeInput: {
+            /** Format: int64 */
+            source_device_id: number;
+            /** Format: int64 */
+            target_device_id: number;
+            reason: string;
+        };
+        IdentityUndoInput: {
+            reason: string;
+        };
+        IdentityAliasInput: {
+            /** @description Six-byte unicast MAC; normalized to lowercase colon form */
+            mac_address: string;
+            /** Format: int64 */
+            device_id: number;
+            note?: string;
+        };
+        IdentityAliasRevokeInput: {
+            reason: string;
+        };
+        /** @description Durable reversible soft-merge operation; source history is never physically deleted */
+        IdentityMerge: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            source_device_id: number;
+            /** Format: int64 */
+            target_device_id: number;
+            source_name: string;
+            target_name: string;
+            source_ip_address: string;
+            target_ip_address: string;
+            source_mac_address: string;
+            target_mac_address: string;
+            /** @enum {string} */
+            status: "active" | "undone";
+            reason: string;
+            /** Format: int64 */
+            created_by: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            undone_by?: number | null;
+            /** Format: date-time */
+            undone_at?: string | null;
+            undo_reason: string;
+            /** Format: date-time */
+            source_archived_at?: string | null;
+            /** @enum {string} */
+            source_archive_pin: "" | "force_archive" | "force_active";
+            /** Format: int64 */
+            source_archive_offline_days_override?: number | null;
+        };
+        IdentityMergeList: {
+            merges: components["schemas"]["IdentityMerge"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        /** @description Explicit human-approved MAC-to-device trust decision */
+        IdentityAlias: {
+            /** Format: int64 */
+            id: number;
+            mac_address: string;
+            /** Format: int64 */
+            device_id: number;
+            device_name: string;
+            /** @enum {string} */
+            status: "approved" | "revoked";
+            note: string;
+            /** Format: int64 */
+            merge_id?: number | null;
+            /** Format: int64 */
+            created_by: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            revoked_by?: number | null;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            revocation_reason: string;
+        };
+        IdentityAliasList: {
+            aliases: components["schemas"]["IdentityAlias"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        IdentityTimelineEvent: {
+            id: string;
+            /** @enum {string} */
+            kind: "arp_cache" | "dhcp_lease" | "merge" | "merge_undo" | "alias_approved" | "alias_revoked";
+            /** Format: date-time */
+            occurred_at: string;
+            /** Format: date-time */
+            recorded_at: string;
+            /** Format: int64 */
+            device_id?: number | null;
+            /** Format: int64 */
+            source_device_id?: number | null;
+            mac_address: string;
+            ip_address: string;
+            source: string;
+            correlation_key: string;
+            summary: string;
+            details: {
+                [key: string]: string;
+            };
+            /** Format: int64 */
+            actor_user_id?: number | null;
+        };
+        IdentityTimeline: {
+            /** Format: int64 */
+            device_id: number;
+            /** @enum {boolean} */
+            center_local_only: true;
+            events: components["schemas"]["IdentityTimelineEvent"][];
+            limit: number;
         };
         /** @description Per-device network-anomaly verdict (#761), computed on demand */
         DeviceDiagnosis: {
