@@ -66,6 +66,7 @@ flowchart LR
 - **Event Notifications**: Rule-driven routing of change events (lost/recovered/added/changed, config changed) to webhook/email channels with anti-flap cooldowns, for device-lost emails without an Alertmanager stack.
 - **Topology Discovery**: Bridge-MIB SNMP probe walks switch forwarding databases to learn L2 adjacency (which MAC is behind which port). [Architecture](docs/en/architecture.md#distributed-model)
 - **Heartbeat Monitoring**: Configurable intervals with automatic failure detection; liveness kept as a time series (online/offline history, offline-since, availability ratio)
+- **Wake-on-LAN**: Manual wake from the device page plus cron-scheduled wake. The center sends directly when the target is on-link, otherwise the network agent's fast-lane command channel sends it. Results close the loop (verified / no online transition observed). Remote P2P + mobile app is a reserved paid capability; this release is LAN-only.
 - **Prometheus Integration**: Metrics endpoint at `/metrics` for monitoring, HTTP SD at `/sd` for auto-discovery
 - **Embedded Web Interface**: SvelteKit SPA with real-time dashboards, multi-LAN device filtering, change history, and agent management UI
 - **JWT Authentication**: TOTP 2FA, capability-based RBAC (admin / operator / viewer) with object-level network scoping, and machine-to-machine agent token auth

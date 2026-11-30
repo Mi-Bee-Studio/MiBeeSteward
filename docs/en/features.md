@@ -52,6 +52,7 @@ This page is the complete capability inventory of MiBee Steward, covering the ca
 - **Tag dictionary**: tags are a managed dictionary (built-ins internal/external/temporary/pending, delete-protected) with per-device multi-tag binding, batch tagging, server-side `?tag_id=` filtering, and per-tag colors; the device editor tags via chips, not free text.
 - **Device systems**: multiple installed systems per device with entry URLs, card-grid UI with category badges.
 - **Attachments**: manuals/photos/receipts uploaded to `data/uploads` and attached to devices.
+- **Wake-on-LAN action**: manual wake from the device page + cron-scheduled wake (5-field cron, IANA timezone). The center sends directly when the target is on-link; otherwise the network agent's fast-lane command channel sends it (independent of the 60s main poller, 90s TTL). Results close the loop: `verified` only after an observed online transition; `failed` is not proof the NIC lacks WoL. Per-device MAC/broadcast/port overrides; global `wake.enabled` defaults off. Remote P2P + mobile app is a reserved paid capability; this release is LAN-only.
 
 ## Topology
 

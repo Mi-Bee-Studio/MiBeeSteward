@@ -11,14 +11,14 @@
 <script lang="ts">
 	import { api } from '$lib/api/client';
 	import { m } from '$lib/i18n-paraglide';
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import { addToast } from '$lib/stores/toast';
 	import { auth } from '$lib/stores/auth';
 	import { getErrorMessage } from '$lib/utils/error';
 	import { formatDateTime as formatTimestamp } from '$lib/utils/index';
-	import type { Device, Network, System, DeviceNeighbor, TLSPortCerts, HeartbeatResult, HeartbeatResultList, HeartbeatStats, DeviceSpeaks, DeviceSighting, DeviceInterfaceRow, ProbeTarget, ProbeTargetListResponse } from '$lib/types';
+	import type { Device, Network, System, DeviceNeighbor, TLSPortCerts, HeartbeatResult, HeartbeatResultList, HeartbeatStats, DeviceSpeaks, DeviceSighting, DeviceInterfaceRow, ProbeTarget, ProbeTargetListResponse, WakeStatus, WakeAttempt, WakeAttemptListResponse } from '$lib/types';
 
 	// Network-anomaly diagnosis types (#761) - mirror of the API contract.
 	interface DiagnosisEvidence {
@@ -133,10 +133,11 @@
 	import type { EChartsOption } from '$lib/charts/echarts';
 	import { certStatus } from '$lib/utils/certs';
 	import { defaultRange, presetWindowMs } from '$lib/utils/dateRange';
-	import { Monitor, BarChart3, FileText, Activity } from '@lucide/svelte';
+	import { Monitor, BarChart3, FileText, Activity, Power, Clock, Settings2 } from '@lucide/svelte';
 
 	import Modal from '$lib/components/Modal.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import LoadingButton from '$lib/components/LoadingButton.svelte';
 	import DeviceEditModal from '$lib/components/DeviceEditModal.svelte';
 	import SystemCard from '$lib/components/SystemCard.svelte';
 	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
@@ -158,6 +159,22 @@
 
 	// --- Core state ---
 	let device = $state<Device | null>(null);
+	// --- Wake-on-LAN (manual + scheduled) ---
+	let wake = $state<WakeStatus | null>(null);
+	let wakeAttempts = $state<WakeAttempt[]>([]);
+	let wakeLoading = $state(false);
+	let wakeModalOpen = $state(false);
+	let wakeSubmitting = $state(false);
+	let wakeHistoryOpen = $state(false);
+	let wakeSettingsOpen = $state(false);
+	let wakeSettingsSaving = $state(false);
+	let wakeEnabled = $state(true);
+	let wakeMacOverride = $state('');
+	let wakeBroadcastOverride = $state('');
+	let wakePort = $state(9);
+	let wakePollTimer: ReturnType<typeof setInterval> | null = null;
+	let canWakeRole = $derived($auth.user?.role === 'admin' || $auth.user?.role === 'operator');
+	let wakeCandidate = $derived(!!wake?.enabled && !!wake?.config?.enabled && device?.status !== 'online');
 	let systems = $state<System[]>([]);
 	let total = $state(0);
 	let neighbors = $state<DeviceNeighbor[]>([]);
@@ -411,10 +428,12 @@
 		try {
 			const parsed: unknown = JSON.parse(raw);
 			if (Array.isArray(parsed)) {
-				return parsed.filter((t): t is string => typeof t === 'string' && t.trim() !== '').map((t) => t.trim());
+				// Dedupe: the tag chips are keyed by tag text, and a duplicated
+				// tag would throw each_key_duplicate just like service ports.
+				return [...new Set(parsed.filter((t): t is string => typeof t === 'string' && t.trim() !== '').map((t) => t.trim()))];
 			}
 		} catch { /* CSV fallback below */ }
-		return raw.split(',').map((t) => t.trim()).filter((t) => t !== '');
+		return [...new Set(raw.split(',').map((t) => t.trim()).filter((t) => t !== ''))];
 	}
 
 	function parseJsonArray(raw: string | undefined | null): unknown[] {
@@ -425,6 +444,28 @@
 		} catch {
 			return [];
 		}
+	}
+
+	// Svelte keyed {#each} blocks throw `each_key_duplicate` when two rows share
+	// a key, and that error aborts the whole page update — the detail page then
+	// kept its loading skeleton on screen forever (observed live on a device
+	// reporting http AND wsdiscovery on port 8080). Key services by their full
+	// identity tuple and drop exact duplicates before rendering.
+	function serviceKey(s: { port?: number; name?: string; protocol?: string; version?: string }): string {
+		return `${s.port ?? ''}/${s.protocol ?? ''}/${s.name ?? ''}/${s.version ?? ''}`;
+	}
+
+	function dedupeBy<T>(list: readonly T[], key: (v: T) => string): T[] {
+		const seen = new Set<string>();
+		const out: T[] = [];
+		for (const v of list) {
+			const k = key(v);
+			if (!seen.has(k)) {
+				seen.add(k);
+				out.push(v);
+			}
+		}
+		return out;
 	}
 
 	async function handleSaveLabels(labels: Record<string, string>) {
@@ -619,6 +660,10 @@
 		trendFrom = seed.from;
 		trendTo = seed.to;
 		fetchDevice();
+		// Wake status is independent of the device fetch: a disabled feature
+		// 403s and simply hides the card.
+		fetchWake();
+		fetchWakeAttempts();
 		// Only the Overview + Systems panes are needed up front; Discovery uses
 		// the same `device` fetch, Network/Heartbeat/Config fetch on first open
 		// via setTab. This cuts the initial load from 6 parallel requests to 2.
@@ -633,6 +678,8 @@
 		// the panel isn't empty until the user clicks away and back.
 		loadTabData(activeTab);
 	});
+
+	onDestroy(stopWakePolling);
 
 	// --- Data fetching ---
 	async function fetchDevice() {
@@ -652,6 +699,151 @@
 			addToast('error', deviceError);
 		} finally {
 			deviceLoading = false;
+		}
+	}
+
+	// --- Wake-on-LAN ---
+	async function fetchWake() {
+		if (invalidId) return;
+		wakeLoading = true;
+		try {
+			wake = await api.get<WakeStatus>(`/devices/${deviceId}/wake`);
+			wakeEnabled = wake.config.enabled;
+			wakeMacOverride = wake.config.mac_override ?? '';
+			wakeBroadcastOverride = wake.config.broadcast_override ?? '';
+			wakePort = wake.config.port ?? 9;
+		} catch {
+			// 403 = feature disabled / no capability; the card is simply hidden.
+			wake = null;
+		} finally {
+			wakeLoading = false;
+		}
+	}
+
+	async function fetchWakeAttempts() {
+		if (invalidId) return;
+		try {
+			const res = await api.get<WakeAttemptListResponse>(`/devices/${deviceId}/wake/attempts?limit=20`);
+			wakeAttempts = res.attempts ?? [];
+		} catch {
+			wakeAttempts = [];
+		}
+	}
+
+	function wakeSenderLabel(w: WakeStatus | WakeAttempt): string {
+		if (w.sender_kind === 'agent') return m['wake.Sender Agent']({ id: w.sender_id || '?' });
+		if (w.sender_kind === 'remote') return m['wake.Sender Remote']();
+		return m['wake.Sender Center']();
+	}
+
+	function wakeStatusLabel(status: string | undefined): string {
+		switch (status) {
+			case 'queued': return m['wake.Status queued']();
+			case 'sent': return m['wake.Status sent']();
+			case 'online': return m['wake.Status online']();
+			case 'timeout': return m['wake.Status timeout']();
+			case 'failed': return m['wake.Status failed']();
+			case 'expired': return m['wake.Status expired']();
+			default: return status || '';
+		}
+	}
+
+	function wakeStatusClass(status: string | undefined): string {
+		if (status === 'online') return 'badge-success';
+		if (status === 'sent' || status === 'queued') return 'badge-warning';
+		if (status === 'failed' || status === 'timeout' || status === 'expired') return 'badge-error';
+		return 'badge';
+	}
+
+	function wakeCapabilityLabel(capability: string | undefined): string {
+		if (capability === 'verified') return m['wake.Verified']();
+		if (capability === 'failed') return m['wake.Failed']();
+		return m['wake.Unverified']();
+	}
+
+	function wakeCapabilityClass(capability: string | undefined): string {
+		if (capability === 'verified') return 'badge-success';
+		if (capability === 'failed') return 'badge-warning';
+		return 'badge';
+	}
+
+	function wakeReasonLabel(reason: string | undefined): string {
+		switch (reason) {
+			case 'wake_disabled': return m['wake.Feature Off']();
+			case 'device_wake_disabled': return m['wake.Device Disabled']();
+			case 'no_mac': return m['wake.No MAC']();
+			case 'no_ip': return m['wake.No IP']();
+			case 'device_online': return m['wake.Device Online']();
+			default: return reason || m['wake.Unavailable']();
+		}
+	}
+
+	function wakeTimeToOnline(a: WakeAttempt): string | null {
+		if (!a.sent_at || !a.online_at) return null;
+		const seconds = Math.max(0, Math.round((new Date(a.online_at).getTime() - new Date(a.sent_at).getTime()) / 1000));
+		return m['wake.Time To Online']({ seconds });
+	}
+
+	function openWakeModal() {
+		if (!wake) return;
+		if (!wake.available) {
+			addToast('error', wakeReasonLabel(wake.reason));
+			return;
+		}
+		wakeModalOpen = true;
+	}
+
+	async function confirmWake() {
+		wakeSubmitting = true;
+		try {
+			const attempt = await api.post<WakeAttempt>(`/devices/${deviceId}/wake`, { force: false });
+			wakeModalOpen = false;
+			addToast('success', attempt.status === 'queued' ? m['wake.Queued']() : m['wake.Sent']());
+			await Promise.all([fetchWake(), fetchWakeAttempts()]);
+			startWakePolling();
+		} catch (err: unknown) {
+			addToast('error', getErrorMessage(err));
+		} finally {
+			wakeSubmitting = false;
+		}
+	}
+
+	function startWakePolling() {
+		stopWakePolling();
+		let ticks = 0;
+		wakePollTimer = setInterval(async () => {
+			ticks++;
+			await Promise.all([fetchWake(), fetchWakeAttempts()]);
+			const latest = wake?.latest_attempt;
+			if (!latest || ['online', 'timeout', 'failed', 'expired'].includes(latest.status) || ticks > 60) {
+				stopWakePolling();
+			}
+		}, 3000);
+	}
+
+	function stopWakePolling() {
+		if (wakePollTimer) {
+			clearInterval(wakePollTimer);
+			wakePollTimer = null;
+		}
+	}
+
+	async function saveWakeSettings() {
+		wakeSettingsSaving = true;
+		try {
+			await api.put(`/devices/${deviceId}/wake/config`, {
+				enabled: wakeEnabled,
+				mac_override: wakeMacOverride.trim(),
+				broadcast_override: wakeBroadcastOverride.trim(),
+				port: Number(wakePort)
+			});
+			addToast('success', m['wake.Saved']());
+			wakeSettingsOpen = false;
+			await fetchWake();
+		} catch (err: unknown) {
+			addToast('error', getErrorMessage(err));
+		} finally {
+			wakeSettingsSaving = false;
 		}
 	}
 
@@ -1301,22 +1493,34 @@
 						</span>
 					{/if}
 				</div>
-				{#if isAdmin && !remoteManaged}
-					<div class="flex items-center gap-2">
+				<div class="flex items-center gap-2">
+					{#if canWakeRole && wakeCandidate}
+						<button
+							onclick={openWakeModal}
+							class="btn btn-secondary text-sm inline-flex items-center gap-1.5"
+							disabled={!wake?.available}
+							title={wake?.available ? m['wake.Wake Now']() : wakeReasonLabel(wake?.reason)}
+						>
+							<Power class="w-4 h-4" aria-hidden="true" />
+							{m['wake.Button']()}
+						</button>
+					{/if}
+					{#if isAdmin && !remoteManaged}
 						<button onclick={() => editOpen = true} class="btn btn-secondary text-sm">
 							{m['common.Edit']()}
 						</button>
 						<button onclick={() => deviceDeleteOpen = true} class="btn text-sm text-error hover:bg-error/10 border border-error/30">
 							{m['common.Delete']()}
 						</button>
-					</div>
-				{:else if remoteManaged}
-					<!-- #379 read-only fence: mirrored device, edits belong on its own center. -->
-					<span class="text-xs px-2 py-1 rounded-full bg-surface-2 text-muted font-medium"
-						title={m['devicedetail.Remote Network Desc']()}>
-						{m['devicedetail.Remote Network']()}
-					</span>
-				{/if}
+					{/if}
+					{#if remoteManaged}
+						<!-- #379 read-only fence: mirrored device, edits belong on its own center. -->
+						<span class="text-xs px-2 py-1 rounded-full bg-surface-2 text-muted font-medium"
+							title={m['devicedetail.Remote Network Desc']()}>
+							{m['devicedetail.Remote Network']()}
+						</span>
+					{/if}
+				</div>
 			</div>
 				<div class="device-meta">
 					{#if device.ip_address}
@@ -1386,6 +1590,72 @@
 						<span class="text-success font-mono">{m['certificates.DaysShort']({ days: soonestCertDays })}</span>
 					{/if}
 				</span>
+			</div>
+		</div>
+	{/if}
+
+	<!-- Wake-on-LAN card: manual wake + capability evidence + entry points to
+	     history/settings/schedules. Hidden entirely when the feature is off. -->
+	{#if wake && wake.enabled && device}
+		<div class="bg-surface border border-border rounded-xl p-4 mt-4">
+			<div class="flex items-center justify-between gap-3 flex-wrap">
+				<div class="flex items-center gap-2">
+					<Power class="w-4 h-4 text-primary" aria-hidden="true" />
+					<span class="font-semibold text-sm">{m['wake.Title']()}</span>
+					<span class="badge {wakeCapabilityClass(wake.config.capability)}">
+						{wakeCapabilityLabel(wake.config.capability)}
+					</span>
+					{#if wake.latest_attempt}
+						<span class="badge {wakeStatusClass(wake.latest_attempt.status)}">
+							{wakeStatusLabel(wake.latest_attempt.status)}
+						</span>
+					{/if}
+				</div>
+				<div class="flex items-center gap-2 flex-wrap">
+					{#if canWakeRole}
+						<button
+							onclick={openWakeModal}
+							class="btn btn-primary text-sm inline-flex items-center gap-1.5"
+							disabled={!wake.available}
+							title={wake.available ? m['wake.Wake Now']() : wakeReasonLabel(wake.reason)}
+						>
+							<Power class="w-4 h-4" aria-hidden="true" />
+							{m['wake.Wake Now']()}
+						</button>
+					{/if}
+					<button onclick={() => { wakeHistoryOpen = true; fetchWakeAttempts(); }} class="btn btn-secondary text-sm">
+						{m['wake.History']()}
+					</button>
+					{#if isAdmin || $auth.user?.role === 'operator'}
+						<button onclick={() => { wakeSettingsOpen = true; }} class="btn btn-secondary text-sm inline-flex items-center gap-1.5">
+							<Settings2 class="w-4 h-4" aria-hidden="true" />
+							{m['wake.Settings']()}
+						</button>
+					{/if}
+					{#if canWakeRole}
+						<a href="/wake" class="btn btn-secondary text-sm inline-flex items-center gap-1.5">
+							<Clock class="w-4 h-4" aria-hidden="true" />
+							{m['wake.Schedule Tab']()}
+						</a>
+					{/if}
+				</div>
+			</div>
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted mt-2">
+				{#if wake.available}
+					<span>{m['wake.Sender']()}: <strong>{wakeSenderLabel(wake)}</strong></span>
+				{:else}
+					<span class="text-warning">{wakeReasonLabel(wake.reason)}</span>
+				{/if}
+				{#if wake.latest_attempt?.sent_at}
+					<span>{m['wake.Last Run']()}: {formatTimestamp(wake.latest_attempt.sent_at)}</span>
+				{/if}
+				{#if wake.latest_attempt}
+					{@const toOnline = wakeTimeToOnline(wake.latest_attempt)}
+					{#if toOnline}<span>{toOnline}</span>{/if}
+				{/if}
+				{#if wake.remote_enabled}
+					<span class="text-muted">{m['wake.Remote Reserved']()}</span>
+				{/if}
 			</div>
 		</div>
 	{/if}
@@ -1522,13 +1792,13 @@
 							</div>
 						{/if}
 					{#if device.scan_source && device.scan_source !== 'manual'}
-						{@const parsedServices = parseJsonArray(device.detected_services) as Array<{port?: number; name?: string; protocol?: string}>}
+						{@const parsedServices = dedupeBy(parseJsonArray(device.detected_services) as Array<{port?: number; name?: string; protocol?: string; version?: string}>, serviceKey)}
 						{@const parsedPorts = parseJsonArray(device.open_ports) as Array<{port?: number; service?: string}>}
 						<div class="scan-info-field">
 							<span class="scan-info-label">{m['scaninfo.Detected Services']()}</span>
 							<div class="flex flex-wrap gap-1 mt-1">
 								{#if parsedServices.length > 0}
-									{#each parsedServices as svc (svc.port)}
+									{#each parsedServices as svc (serviceKey(svc))}
 										<span class="service-badge inline-flex items-center gap-1">
 											{svc.port}/{svc.name ?? svc.protocol ?? ''}
 											{#if probeLinkForService(svc.name, svc.port)}
@@ -1802,7 +2072,7 @@
 					<div class="mt-3 pt-3 border-t border-border">
 						<h4 class="scan-info-label mb-2">{m['scaninfo.Detected Services']()}</h4>
 						<div class="flex flex-wrap gap-1">
-							{#each sa.detected_services ?? [] as svc (svc.port)}
+							{#each dedupeBy(sa.detected_services ?? [], serviceKey) as svc (serviceKey(svc))}
 								<span class="service-badge inline-flex items-center gap-1">
 									{svc.port}/{svc.name}{svc.protocol ? ' · ' + svc.protocol : ''}{svc.version ? ' ' + svc.version : ''}
 									{#if probeLinkForService(svc.name, svc.port)}
@@ -1818,7 +2088,7 @@
 									{/if}
 								</span>
 							{/each}
-							{#each sa.open_ports ?? [] as p (p.port)}
+							{#each dedupeBy(sa.open_ports ?? [], (p) => String(p.port)) as p (p.port)}
 								{#if !(sa.detected_services ?? []).some((s) => s.port === p.port)}
 									<span class="service-badge opacity-70">{p.port}{p.service ? '/' + p.service : ''}</span>
 								{/if}
@@ -2930,6 +3200,81 @@
 </Modal>
 
 <!-- Device edit (shared form with the list page) + delete. Header buttons (#57). -->
+<Modal bind:open={wakeModalOpen} title={m['wake.Confirm Title']()} maxWidth="30rem">
+	{#if wake}
+		<p class="text-sm text-muted mb-4">
+			{m['wake.Confirm Body']({ mac: wake.config.mac_override || device?.mac_address || '—', sender: wakeSenderLabel(wake) })}
+		</p>
+		<div class="flex justify-end gap-2">
+			<button class="btn btn-secondary text-sm" onclick={() => (wakeModalOpen = false)}>{m['common.Cancel']()}</button>
+			<LoadingButton loading={wakeSubmitting} label={m['wake.Wake Now']()} onclick={confirmWake} />
+		</div>
+	{/if}
+</Modal>
+
+<Modal bind:open={wakeHistoryOpen} title={m['wake.History']()} maxWidth="52rem">
+	{#if wakeAttempts.length === 0}
+		<p class="text-sm text-muted">{m['wake.No History']()}</p>
+	{:else}
+		<div class="overflow-auto max-h-[60vh]">
+			<table class="w-full text-sm">
+				<thead>
+					<tr class="text-left text-muted">
+						<th class="py-2 pr-3">{m['wake.Sent At']()}</th>
+						<th class="py-2 pr-3">{m['wake.Last Status']()}</th>
+						<th class="py-2 pr-3">{m['wake.Sender']()}</th>
+						<th class="py-2 pr-3">MAC</th>
+						<th class="py-2 pr-3">IP</th>
+						<th class="py-2">{m['wake.Time To Online Col']()}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each wakeAttempts as a (a.id)}
+						<tr class="border-t border-border">
+							<td class="py-2 pr-3 whitespace-nowrap">{formatTimestamp(a.created_at)}</td>
+							<td class="py-2 pr-3"><span class="badge {wakeStatusClass(a.status)}">{wakeStatusLabel(a.status)}</span></td>
+							<td class="py-2 pr-3">{wakeSenderLabel(a)}</td>
+							<td class="py-2 pr-3 font-mono text-xs">{a.mac || '—'}</td>
+							<td class="py-2 pr-3 font-mono text-xs">{a.ip || '—'}</td>
+							<td class="py-2 text-muted">{wakeTimeToOnline(a) ?? '—'}</td>
+						</tr>
+						{#if a.error}
+							<tr><td colspan="6" class="pb-2 text-xs text-error">{a.error}</td></tr>
+						{/if}
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	{/if}
+</Modal>
+
+<Modal bind:open={wakeSettingsOpen} title={m['wake.Settings']()} maxWidth="30rem">
+	<div class="space-y-4">
+		<label class="flex items-center gap-2 text-sm">
+			<input type="checkbox" bind:checked={wakeEnabled} />
+			<span>{m['wake.Device Enabled']()}</span>
+		</label>
+		<div>
+			<label class="block text-sm font-medium mb-1" for="wake-mac">{m['wake.MAC Override']()}</label>
+			<input id="wake-mac" class="input w-full font-mono text-sm" bind:value={wakeMacOverride} placeholder={device?.mac_address || 'aa:bb:cc:dd:ee:ff'} />
+			<p class="text-xs text-muted mt-1">{m['wake.MAC Hint']()}</p>
+		</div>
+		<div>
+			<label class="block text-sm font-medium mb-1" for="wake-broadcast">{m['wake.Broadcast Override']()}</label>
+			<input id="wake-broadcast" class="input w-full font-mono text-sm" bind:value={wakeBroadcastOverride} placeholder="192.168.1.255" />
+			<p class="text-xs text-muted mt-1">{m['wake.Broadcast Hint']()}</p>
+		</div>
+		<div>
+			<label class="block text-sm font-medium mb-1" for="wake-port">{m['wake.Port']()}</label>
+			<input id="wake-port" type="number" min="1" max="65535" class="input w-32" bind:value={wakePort} />
+		</div>
+		<div class="flex justify-end gap-2 pt-2">
+			<button class="btn btn-secondary text-sm" onclick={() => (wakeSettingsOpen = false)}>{m['common.Cancel']()}</button>
+			<LoadingButton loading={wakeSettingsSaving} label={m['wake.Save']()} onclick={saveWakeSettings} />
+		</div>
+	</div>
+</Modal>
+
 <DeviceEditModal bind:open={editOpen} device={device} onSaved={fetchDevice} />
 <ConfirmDialog
 	bind:open={deviceDeleteOpen}

@@ -235,7 +235,11 @@ async function request<T>(path: string, options?: RequestInit, reqOpts?: Request
 }
 
 export const api = {
-	get: <T>(path: string) => request<T>(path),
+	// GET accepts RequestOptions too (timeoutMs / caller signal): the probe
+	// egress/path panels read a side database that can legitimately stall, and
+	// they want to fail fast and say so instead of burning the 30s default.
+	get: <T>(path: string, opts?: RequestOptions) =>
+		request<T>(path, opts?.signal ? { signal: opts.signal } : undefined, opts),
 	post: <T>(path: string, body: unknown, opts?: RequestOptions) =>
 		request<T>(path, { method: 'POST', body: JSON.stringify(body), signal: opts?.signal }, opts),
 	put: <T>(path: string, body: unknown) =>

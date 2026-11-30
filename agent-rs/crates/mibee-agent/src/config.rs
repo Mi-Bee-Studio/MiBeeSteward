@@ -34,6 +34,11 @@ pub struct CenterConfig {
     pub report_interval: String,
     #[serde(default)]
     pub remote_ops_enabled: bool,
+    /// Fast-lane wake command poll cadence ("10s"; clamp 5-60). The main
+    /// command poller runs at 60s and can be blocked by a long scan; a wake
+    /// request is time-sensitive, so it gets its own loop. 0/empty = 10s.
+    #[serde(default)]
+    pub wake_poll_interval: String,
     #[serde(default)]
     pub fingerprint_sync: FingerprintSyncConfig,
 }
@@ -315,6 +320,18 @@ impl Config {
     pub fn fingerprint_sync_secs(&self) -> u64 {
         duration_secs(&self.center.fingerprint_sync.interval).max(60)
     }
+
+    /// Wake fast-lane cadence: empty/0 → 10s, clamped to 5..=60s. A too-slow
+    /// lane defeats the point (a wake command's TTL is 90s); a too-fast one
+    /// is needless request churn on a low-power router.
+    pub fn wake_poll_interval_secs(&self) -> u64 {
+        let v = duration_secs(&self.center.wake_poll_interval);
+        if v == 0 {
+            10
+        } else {
+            v.clamp(5, 60)
+        }
+    }
 }
 
 /// `MIBEE_X_Y` → `x.y` with underscore→dot splitting (Go koanf blind path),
@@ -342,6 +359,7 @@ fn apply_path(cfg: &mut Config, path: &[&str], value: &str) -> Result<(), String
         ["center", "url"] => cfg.center.url = value.to_string(),
         ["center", "auth", "token"] => cfg.center.auth_token = value.to_string(),
         ["center", "report", "interval"] => cfg.center.report_interval = value.to_string(),
+        ["center", "wake", "poll", "interval"] => cfg.center.wake_poll_interval = value.to_string(),
         ["center", "remote", "ops", "enabled"] => cfg.center.remote_ops_enabled = bool_val(value)?,
         ["center", "fingerprint", "sync", "enabled"] => {
             cfg.center.fingerprint_sync.enabled = bool_val(value)?

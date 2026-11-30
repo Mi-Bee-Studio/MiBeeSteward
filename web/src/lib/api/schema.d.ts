@@ -1506,6 +1506,334 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/devices/{id}/wake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wake-on-LAN status + effective per-device config */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Wake status (sender availability + latest attempt) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WakeStatus"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Send a Wake-on-LAN magic packet (manual wake) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["WakeRequest"];
+                };
+            };
+            responses: {
+                /** @description Attempt accepted (center sent, or queued on the network agent) */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WakeAttempt"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                429: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/devices/{id}/wake/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wake attempt history for a device */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page size (absent/0 → endpoint default; malformed or negative → 400; over-max clamps) */
+                    limit?: components["parameters"]["limit"];
+                    /** @description Pagination offset (negative → 400) */
+                    offset?: components["parameters"]["offset"];
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Attempt envelope */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WakeAttemptList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/devices/{id}/wake/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update per-device wake overrides (MAC/port/enabled) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WakeConfigInput"];
+                };
+            };
+            responses: {
+                /** @description Effective wake config */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WakeConfig"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wake-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cron wake schedules in the caller's network scope */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Schedule envelope */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WakeScheduleList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create a cron wake schedule */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WakeScheduleInput"];
+                };
+            };
+            responses: {
+                /** @description Created schedule */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WakeSchedule"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wake-schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update a cron wake schedule */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WakeScheduleInput"];
+                };
+            };
+            responses: {
+                /** @description Updated schedule */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WakeSchedule"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        /** Delete a cron wake schedule */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wake-schedules/{id}/trigger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a cron wake schedule now */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Attempt accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WakeAttempt"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                429: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/batch-delete": {
         parameters: {
             query?: never;
@@ -7429,6 +7757,132 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** @description Effective per-device wake configuration + capability evidence. */
+        WakeConfig: {
+            /** Format: int64 */
+            device_id: number;
+            enabled: boolean;
+            /** @description Empty = devices.mac_address (fallback scan_mac) */
+            mac_override: string;
+            /** @description Advanced override; empty = agent/center computes the on-link broadcast */
+            broadcast_override: string;
+            port: number;
+            /**
+             * @description EVIDENCE: verified only after an observed wake; failed is not proof of missing support
+             * @enum {string}
+             */
+            capability: "unknown" | "verified" | "failed";
+            /** Format: date-time */
+            verified_at?: string | null;
+            /** @description queued | sent | online | timeout | failed | expired */
+            last_wake_result: string;
+            /** Format: date-time */
+            last_wake_at?: string | null;
+        };
+        WakeAttempt: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            device_id: number;
+            device_name?: string;
+            /** Format: int64 */
+            requested_by?: number | null;
+            /** @enum {string} */
+            source: "manual" | "schedule";
+            /** Format: int64 */
+            schedule_id?: number | null;
+            /** @enum {string} */
+            sender_kind: "center" | "agent" | "remote";
+            /** @description Agent id for sender_kind=agent; empty for center */
+            sender_id: string;
+            mac: string;
+            ip: string;
+            broadcast: string;
+            port: number;
+            /** @enum {string} */
+            status: "queued" | "sent" | "online" | "timeout" | "failed" | "expired";
+            error: string;
+            /** Format: int64 */
+            agent_command_id?: number | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            sent_at?: string | null;
+            /** Format: date-time */
+            online_at?: string | null;
+            /** Format: date-time */
+            completed_at?: string | null;
+        };
+        WakeAttemptList: components["schemas"]["PageMeta"] & {
+            attempts?: components["schemas"]["WakeAttempt"][];
+        };
+        WakeStatus: {
+            enabled: boolean;
+            config: components["schemas"]["WakeConfig"];
+            latest_attempt?: components["schemas"]["WakeAttempt"];
+            /** @enum {string} */
+            sender_kind: "center" | "agent" | "remote" | "";
+            sender_id: string;
+            available: boolean;
+            /** @description Why wake is unavailable (wake_disabled, device_online, no_mac, ...) */
+            reason: string;
+            /** @description Reserved paid remote-wake switch */
+            remote_enabled: boolean;
+        };
+        WakeConfigInput: {
+            enabled?: boolean;
+            mac_override?: string;
+            broadcast_override?: string;
+            port?: number;
+        };
+        WakeRequest: {
+            /** @description Wake even when the ledger says online (stale status escape hatch) */
+            force?: boolean;
+            /** @description auto (default) | center | agent | remote (reserved) */
+            sender?: string;
+        };
+        WakeSchedule: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            device_id: number;
+            device_name: string;
+            device_ip: string;
+            /** Format: int64 */
+            network_id?: number | null;
+            device_status: string;
+            name: string;
+            /** @description 5-field cron (minute hour dom month dow) or @daily */
+            cron_expr: string;
+            /** @description IANA name; empty = server local */
+            timezone: string;
+            enabled: boolean;
+            /** Format: date-time */
+            next_run_at?: string | null;
+            /** Format: date-time */
+            last_run_at?: string | null;
+            /** Format: int64 */
+            last_attempt_id?: number | null;
+            last_status: string;
+            /** Format: int64 */
+            created_by?: number | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WakeScheduleList: {
+            schedules: components["schemas"]["WakeSchedule"][];
+            total: number;
+        };
+        WakeScheduleInput: {
+            /** Format: int64 */
+            device_id: number;
+            name?: string;
+            cron_expr: string;
+            timezone?: string;
+            enabled?: boolean;
+        };
         Tag: {
             /** Format: int64 */
             id: number;
@@ -8925,7 +9379,7 @@ export interface components {
             id: number;
             agent_id: string;
             /** @enum {string} */
-            command: "scan" | "probe" | "restart" | "config-reload" | "logs-tail";
+            command: "scan" | "probe" | "egress" | "gateway_probe" | "wake" | "restart" | "config-reload" | "logs-tail";
             /** @description JSON string (e.g. {targets,timeout,credential_name}) */
             payload: string;
             /** @enum {string} */

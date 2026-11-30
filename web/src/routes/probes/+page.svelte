@@ -18,6 +18,7 @@
 	import {
 		html,
 		escapeAttr,
+		escapeHtml,
 		formatClockTime,
 		formatDateTime as formatTime,
 		formatShortDate
@@ -915,9 +916,18 @@
 	const centerEgress = $derived(egress?.find((v: ProbeEgressVantage) => v.vantage === 'center') ?? null);
 	const hasAgentTargets = $derived(targets.some((t) => t.vantage !== 'center'));
 
+	// probe_ext.db reads (egress / paths / episodes) share one side database
+	// with the path tracer and the retention sweep. A stalled read is bounded
+	// at 10s so the panel reports "request timeout" within one refresh cycle
+	// instead of burning the 30s default (timeouts are never retried) while the
+	// rest of the page is perfectly healthy.
+	const SIDE_DB_TIMEOUT_MS = 10_000;
+
 	async function fetchEgress() {
 		try {
-			const j = await api.get<{ vantages: ProbeEgressVantage[] }>('/probe-egress');
+			const j = await api.get<{ vantages: ProbeEgressVantage[] }>('/probe-egress', {
+				timeoutMs: SIDE_DB_TIMEOUT_MS
+			});
 			egress = j.vantages ?? [];
 			egressError = '';
 		} catch (e) {
@@ -926,7 +936,9 @@
 	}
 	async function fetchPaths() {
 		try {
-			const j = await api.get<{ paths: ProbePathSample[] }>('/probe-paths');
+			const j = await api.get<{ paths: ProbePathSample[] }>('/probe-paths', {
+				timeoutMs: SIDE_DB_TIMEOUT_MS
+			});
 			paths = j.paths ?? [];
 			pathsError = '';
 		} catch (e) {
@@ -937,7 +949,9 @@
 	// the banner distinguishes notified (red) from recorded-only (yellow).
 	async function fetchEpisodes() {
 		try {
-			const j = await api.get<{ episodes: ProbeQualityEpisode[] }>('/probe-quality/episodes?days=1');
+			const j = await api.get<{ episodes: ProbeQualityEpisode[] }>('/probe-quality/episodes?days=1', {
+				timeoutMs: SIDE_DB_TIMEOUT_MS
+			});
 			episodes = j.episodes ?? [];
 		} catch {
 			// Non-fatal: the banner simply stays hidden.
@@ -1549,9 +1563,15 @@
 	// renders as compactly as the old single badge. The troubleshoot fast
 	// path: a non-success track prints its error_message right in the cell
 	// (truncated, full text on hover) — "why is it red" no longer requires
-	// opening the history modal. Lines are built as separate html fragments
-	// and joined: interpolating an HtmlString into another html` template
-	// would double-escape its markup.
+	// opening the history modal.
+	//
+	// Fragments (head / line / errLine) are built with html`` and are therefore
+	// ALREADY escaped. Wrapping them into a cell means composing them in a
+	// PLAIN template literal — markup concatenates as-is. Passing them through
+	// html`` again escapes them a second time (html() escapes every
+	// interpolation; its output is an ordinary string), and the cell printed the
+	// literal `<div class="flex items-center gap-1.5">…` tags as visible text.
+	// Only literal, trusted class strings go in raw alongside them.
 	const vantageStatusCell = (row: Record<string, unknown>) => {
 		const tracks = row.vantage_latest as ProbeVantageLatest[] | undefined;
 		const plan = String(row.vantage || 'center');
@@ -1574,10 +1594,7 @@
 					? html`<div class="flex items-center gap-2"><span class="badge ${t.status === 'success' ? 'badge-success' : t.status === 'timeout' ? 'badge-warning' : 'badge-error'}">${t.status}</span><span class="text-xs font-mono">${fmtLatency(t.latency_ms)}</span></div>`
 					: statusBadge(t.status);
 			if (t.status === 'success' || !t.error_message) return head;
-			// One html`` call per cell: concatenating a fragment into a bare
-			// template string produces valid markup today but leaves a raw string
-			// path where a future interpolation would not be escaped.
-			return html`<div class="space-y-0.5">${head}${errLine(t.error_message)}</div>`;
+			return `<div class="space-y-0.5">${head}${errLine(t.error_message)}</div>`;
 		}
 		const disagree = new Set(tracks.map((t) => t.status === 'success')).size > 1;
 		const lines = tracks.map((t) => {
@@ -1585,7 +1602,7 @@
 			const title = t.error_message ? `${t.vantage}: ${t.error_message}` : t.vantage;
 			const line = html`<div class="flex items-center gap-1.5"><span class="inline-block h-2 w-2 shrink-0 rounded-full ${dot}"></span><span class="max-w-[9rem] truncate font-mono text-xs text-text-muted" title="${title}">${t.vantage}</span><span class="text-xs font-mono text-text-muted">${t.latency_ms > 0 ? fmtLatency(t.latency_ms) : ''}</span></div>`;
 			if (t.status === 'success' || !t.error_message) return line;
-			return html`<div>${line}${errLine(t.error_message)}</div>`;
+			return `<div>${line}${errLine(t.error_message)}</div>`;
 		});
 		if (agentExpected && !tracks.some((t) => t.vantage !== 'center')) {
 			lines.push(html`<div class="text-warning text-xs">${m['probes.Agent No Results']()}</div>`);
@@ -1593,7 +1610,9 @@
 		const wrap = disagree
 			? 'space-y-0.5 rounded-md border border-warning/40 bg-warning/5 px-2 py-1'
 			: 'space-y-0.5';
-		return html`<div class="${wrap}">${lines.join('')}</div>`;
+		// `wrap` is a literal class string and `lines` are escaped fragments:
+		// a plain template joins them without a second escape pass.
+		return `<div class="${wrap}">${lines.join('')}</div>`;
 	};
 
 	// Vantage values are protocol tokens (center / all / agent:{id}): shown
@@ -1896,17 +1915,22 @@
 						seriesName?: string;
 					}>;
 					if (list.length === 0) return '';
-					const lines: string[] = [String(list[0].value?.[0] ?? '')];
+					// ECharts renders this formatter's output as HTML, so every
+					// data-derived piece (target names, resolved IPs, series
+					// labels) must be escaped — a target named `<b>x` would
+					// otherwise inject markup into the tooltip. `p.marker` is
+					// ECharts' own HTML token and stays raw.
+					const lines: string[] = [escapeHtml(String(list[0].value?.[0] ?? ''))];
 					for (const p of list) {
 						if (!p.value || p.value[1] == null) continue;
-						lines.push(`${p.marker ?? ''}${p.seriesName ?? ''}: ${Math.round(p.value[1] * 10) / 10}`);
+						lines.push(`${p.marker ?? ''}${escapeHtml(`${p.seriesName ?? ''}: ${Math.round(p.value[1] * 10) / 10}`)}`);
 					}
 					const row = list.find((p) => p.row)?.row;
 					if (row) {
 						const extras: string[] = [];
-						if (row.resolved_ip) extras.push(`${m['probes.Paths Resolved']()}: ${row.resolved_ip}`);
-						if ((row.reply_ttl ?? 0) > 0) extras.push(`${m['probes.Paths Reply Ttl']()}: ${row.reply_ttl}`);
-						extras.push(`${m['probes.Total']()}: ${fmtLatency(row.latency_ms ?? 0)}`);
+						if (row.resolved_ip) extras.push(escapeHtml(`${m['probes.Paths Resolved']()}: ${row.resolved_ip}`));
+						if ((row.reply_ttl ?? 0) > 0) extras.push(escapeHtml(`${m['probes.Paths Reply Ttl']()}: ${row.reply_ttl}`));
+						extras.push(escapeHtml(`${m['probes.Total']()}: ${fmtLatency(row.latency_ms ?? 0)}`));
 						lines.push(...extras.map((e) => `<div style="color:#94a3b8">${e}</div>`));
 					}
 					return lines.join('<br/>');

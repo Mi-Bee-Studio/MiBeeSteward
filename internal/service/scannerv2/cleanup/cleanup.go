@@ -132,6 +132,7 @@ func (s *Service) runOnce(ctx context.Context) {
 	s.pruneProbeResults(ctx)
 	s.pruneVantageHostnet(ctx)
 	s.pruneProbeExt(ctx)
+	s.pruneAgentCommands(ctx)
 	s.pruneRoamedOrphans(ctx)
 	// After the roamed-orphan sweep (and any other device-row delete — the
 	// asset-archive engine keeps its rows, reconcile's ghost cleanup runs on its
@@ -370,11 +371,11 @@ func (s *Service) pruneProbeResults(ctx context.Context) {
 }
 
 // pruneVantageHostnet prunes the per-vantage local-network facts series
-// (#746) with the probe_results window — attribution reads the newest few
-// samples per vantage, everything older than the probe history horizon is
-// noise. Same RFC3339 TEXT column convention as pruneProbeResults.
+// (#746) with its own (tighter) window: attribution reads the newest few
+// samples per vantage, and every row carries per-interface JSON, so the series
+// is wide. Same RFC3339 TEXT column convention as pruneProbeResults.
 func (s *Service) pruneVantageHostnet(ctx context.Context) {
-	days := s.cfg.ProbeResultsDays
+	days := s.cfg.VantageHostnetDays
 	s.sweepBatched(ctx, "vantage_hostnet", days, func(cut time.Time, limit int64) (int64, error) {
 		return s.queries.DeleteVantageHostnetStaleBatched(ctx, db.DeleteVantageHostnetStaleBatchedParams{
 			CheckedAt: cut.UTC().Format(time.RFC3339),
@@ -383,26 +384,99 @@ func (s *Service) pruneVantageHostnet(ctx context.Context) {
 	})
 }
 
-// pruneProbeExt prunes the probe_ext.db side database (#716/#718/#719:
-// egress echo rounds + path samples). Both timestamp columns are RFC3339
-// TEXT, same lexical-sort convention as probe_results. extDB nil ⇒ skipped
-// (tests / instances without the extension store).
+// pruneProbeExt prunes the probe_ext.db side database:
+//   - egress_rounds + path_samples share ProbeExtDays (30d default, small
+//     volume: one echo round per source per interval, one sample per traced
+//     target per interval);
+//   - probe_phases follows ProbePhasesDays (7d default): the per-stage timing
+//     series appends one row per target per vantage per interval (~28k/day),
+//     so it dwarfs the other two and is chart detail only.
+//
+// Timestamp columns are RFC3339 TEXT, same lexical-sort convention as
+// probe_results. extDB nil ⇒ skipped (tests / instances without the store).
 func (s *Service) pruneProbeExt(ctx context.Context) {
 	if s.extDB == nil {
 		return
 	}
-	days := s.cfg.ProbeExtDays
+	// Bounded batches, committed per batch: probe_ext.db is opened with a
+	// small connection pool, so one unbatched DELETE over the whole backlog
+	// held the writer for as long as it took (seconds to minutes on a
+	// first-boot catch-up) and starved the egress/path/episode reads behind
+	// it. Deleting `batch` rows at a time releases the lock between batches
+	// and mirrors sweepBatched's semantics on the main DB.
+	const batch = 5000
+	for _, t := range []struct {
+		table, col string
+		days       int
+	}{
+		{"egress_rounds", "round_at", s.cfg.ProbeExtDays},
+		{"path_samples", "traced_at", s.cfg.ProbeExtDays},
+		{"probe_phases", "checked_at", s.cfg.ProbePhasesDays},
+	} {
+		if t.days <= 0 {
+			continue // "not configured", never delete-all
+		}
+		cut := time.Now().UTC().AddDate(0, 0, -t.days).Format(time.RFC3339)
+		q := `DELETE FROM ` + t.table + ` WHERE rowid IN (
+		      SELECT rowid FROM ` + t.table + ` WHERE ` + t.col + ` < ? LIMIT ?)`
+		for {
+			if ctx.Err() != nil {
+				s.logger.Info("cleanup: probe_ext prune cancelled", "error", ctx.Err())
+				return
+			}
+			res, err := s.extDB.ExecContext(ctx, q, cut, batch)
+			if err != nil {
+				s.logger.Warn("probe_ext prune failed", "table", t.table, "error", err)
+				break
+			}
+			n, err := res.RowsAffected()
+			if err != nil || n < batch {
+				if err != nil {
+					s.logger.Warn("probe_ext prune failed", "table", t.table, "error", err)
+				}
+				break
+			}
+		}
+	}
+}
+
+// pruneAgentCommands deletes TERMINAL agent commands (done/failed) older than
+// AgentCommandsDays. This table had NO sweep at all: a busy center enqueues
+// ~1.5k probe/egress plans a day, each row carrying a multi-KB plan payload,
+// so it grew without bound (observed 40MB for 8 days). Pending and
+// acknowledged rows are still queued work and are never touched here (the
+// enqueue path coalesces duplicates, so they stay bounded). created_at is
+// SQLite CURRENT_TIMESTAMP text ("YYYY-MM-DD HH:MM:SS", UTC), NOT RFC3339, so
+// the cutoff is formatted to match (a "T" separator would mis-sort against
+// the space-separated stored values).
+func (s *Service) pruneAgentCommands(ctx context.Context) {
+	if s.mainDB == nil {
+		return
+	}
+	days := s.cfg.AgentCommandsDays
 	if days <= 0 {
 		return
 	}
-	cut := time.Now().UTC().AddDate(0, 0, -days).Format(time.RFC3339)
-	for _, q := range []string{
-		`DELETE FROM egress_rounds WHERE round_at < ?`,
-		`DELETE FROM path_samples WHERE traced_at < ?`,
-		`DELETE FROM probe_phases WHERE checked_at < ?`,
-	} {
-		if _, err := s.extDB.ExecContext(ctx, q, cut); err != nil {
-			s.logger.Warn("probe_ext prune failed", "error", err)
+	cut := time.Now().UTC().AddDate(0, 0, -days).Format("2006-01-02 15:04:05")
+	const batch = 5000
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		res, err := s.mainDB.ExecContext(ctx,
+			`DELETE FROM agent_commands WHERE rowid IN (
+			   SELECT rowid FROM agent_commands
+			   WHERE status IN ('done', 'failed') AND created_at < ? LIMIT ?)`, cut, batch)
+		if err != nil {
+			s.logger.Warn("agent_commands prune failed", "error", err)
+			return
+		}
+		n, err := res.RowsAffected()
+		if err != nil || n < batch {
+			if err != nil {
+				s.logger.Warn("agent_commands prune failed", "error", err)
+			}
+			return
 		}
 	}
 }

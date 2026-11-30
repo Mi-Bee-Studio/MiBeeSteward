@@ -1172,6 +1172,48 @@ describe('Probes page', () => {
 		}
 	});
 
+	it('renders the vantage status cell as markup, not escaped text', async () => {
+		localStorage.removeItem('mibee.probes.qualityOpen');
+		localStorage.removeItem('mibee.probes.certOpen');
+		const seeded = mockState.targets;
+		mockState.targets = seeded.map((t) =>
+			t.id === 1
+				? {
+						...t,
+						vantage_latest: [
+							{ vantage: 'center', status: 'success', latency_ms: 42.5, checked_at: '2026-09-17T00:00:01Z' },
+							{ vantage: 'agent:edge-1', status: 'fail', latency_ms: 0, error_message: 'connection refused', checked_at: '2026-09-17T00:00:02Z' }
+						]
+					}
+				: t
+		);
+		try {
+			const { container } = render(Probes);
+			await waitFor(() => {
+				expect(container.textContent).toContain('1 of 6 failing');
+			});
+			const external = container.querySelector('section[data-category="external"]');
+			const row = Array.from(external?.querySelectorAll('tr') ?? []).find((r) =>
+				r.textContent?.includes('github-tls')
+			);
+			const html = row?.innerHTML ?? '';
+			// Regression: html`` results were fed back through html``, escaping
+			// the cell's markup twice — the browser then painted the literal
+			// `<div class="space-y-0.5">…` tags as visible text in this cell.
+			const escapedDiv = '&' + 'lt;div'; // the double-escaped form
+			expect(html).not.toContain(escapedDiv);
+			// The multi-track wrapper is emitted as real markup (this row
+			// disagrees across tracks, so it carries the warning wrapper).
+			expect(html).toContain('<div class="space-y-0.5 rounded-md border border-warning/40');
+			// The per-track error line is real markup with an intact title attr.
+			expect(html).toContain('title="agent:edge-1: connection refused"');
+		} finally {
+			mockState.targets = seeded;
+			localStorage.removeItem('mibee.probes.qualityOpen');
+			localStorage.removeItem('mibee.probes.certOpen');
+		}
+	});
+
 	it('the problems-only filter reduces the page to the failing rows', async () => {
 		localStorage.removeItem('mibee.probes.qualityOpen');
 		localStorage.removeItem('mibee.probes.certOpen');

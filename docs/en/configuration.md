@@ -659,7 +659,10 @@ The synchronous scan endpoint (`POST /api/v1/scanner/scan`) imposes a hard targe
 | `retention.host_services_days` | int | 30 | Host service records retention (days) |
 | `retention.host_tls_certs_days` | int | 30 | TLS certificate records retention (days) |
 | `retention.probe_results_days` | int | 30 | Synthetic-probe result history retention (days). `probe_tls_certs` is not swept, it holds only each target's current chain |
-| `retention.probe_ext_days` | int | 30 | Egress echo rounds + path samples + per-stage timing rows retention (days), the `data/probe_ext.db` side database (#716/#717/#718/#719). |
+| `retention.vantage_hostnet_days` | int | 7 | Per-vantage local-network facts (default route + interface counters) retention (days) (#746). Wide rows read only for the newest samples, so it defaults tighter than probe history |
+| `retention.probe_ext_days` | int | 30 | Egress echo rounds + path samples retention (days), the `data/probe_ext.db` side database (#716/#718/#719) |
+| `retention.probe_phases_days` | int | 7 | Per-stage timing series (`probe_phases`) retention (days) in the same side database (#717). High row rate, chart detail only |
+| `retention.agent_commands_days` | int | 7 | Terminal agent commands (`done`/`failed`) retention (days). Pending/acknowledged rows are queued work and are never pruned; completed rows blank their plan payload |
 | `retention.sweep_interval_hours` | int | 6 | Cleanup sweep interval (hours) |
 | `retention.batch_size` | int | 5000 | Max rows per cleanup batch |
 
@@ -730,6 +733,23 @@ Default ON: the app shows nothing it cannot find, so announcing IS the visibilit
 | `announce.tls` | bool | `false` | Announced scheme hint — `true` only when a TLS-terminating reverse proxy fronts the same port clients discover |
 
 Named `announce` (not `discovery`) to stay unambiguous next to `scanner.discovery`: THAT block is this instance discovering others; this block is being discoverable.
+
+## Wake-on-LAN Configuration
+
+The wake action sends a standard magic packet and observes whether the device returns. It is OFF by default. The center sends directly when the target IP is on-link for one of its real LAN interfaces; otherwise it dispatches a `wake` command to the network's agent. The sender computes the directed broadcast from its own interface table, so the center never supplies an arbitrary broadcast address.
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `wake.enabled` | bool | `false` | Master switch for manual + scheduled wake |
+| `wake.default_port` | int | `9` | UDP destination port (7 is the historical alternative) |
+| `wake.repeat` | int | `3` | Identical magic packets per attempt (1–10) |
+| `wake.cooldown_seconds` | int | `30` | Per-device minimum gap; the API returns 429 while active |
+| `wake.verify_timeout_seconds` | int | `300` | `sent` → `timeout` when no online transition is observed |
+| `wake.agent_stale_seconds` | int | `300` | Refuse queueing to an agent quieter than this |
+| `wake.remote.enabled` | bool | `false` | RESERVED paid remote-wake gate (P2P + mobile app) |
+| `wake.remote.provider` | string | `""` | Opaque future P2P provider id |
+
+The wake verifier marks a device `verified` only after a sent packet is followed by an observed `online` transition. `failed` means the last attempt was sent but no online transition was observed — it is **not** proof that the device lacks WoL support (BIOS/NIC settings, Fast Startup, Wi-Fi WoWLAN, VLANs and timing all produce the same observation). SecureOn is not implemented; the magic packet is unauthenticated by design. Scheduled wake requires a 5-field cron expression (or `@daily`/`@weekly`) and an IANA timezone; it uses the same sender resolution as manual wake.
 
 ## Docker Configuration Template
 
@@ -873,6 +893,10 @@ retention:
   host_services_days: 30
   host_tls_certs_days: 30
   probe_results_days: 30
+  vantage_hostnet_days: 7
+  probe_ext_days: 30
+  probe_phases_days: 7
+  agent_commands_days: 7
   sweep_interval_hours: 6
   batch_size: 5000
 

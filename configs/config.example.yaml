@@ -108,6 +108,28 @@ announce:
 notify:
   retry_window_minutes: 30
 
+# wake is the Wake-on-LAN action block: manual "wake now" and cron-scheduled
+# wake. The feature is OFF by default. The center sends directly when the
+# target is on-link; otherwise it dispatches a `wake` command to the network's
+# agent (fast-lane poll, independent of the 60s main poller). The sender
+# computes the directed broadcast from its own interface table; the center
+# never supplies an arbitrary broadcast address.
+#
+# Remote wake (P2P relay + mobile app) is a RESERVED paid capability. With
+# wake.remote.enabled=false the API rejects sender="remote" with 403; this
+# build has no remote provider yet, so enabling it still returns 501. The LAN
+# center/agent senders are unaffected.
+wake:
+  enabled: false
+  default_port: 9              # 9 = standard discard; 7 is the historical alternative
+  repeat: 3                    # identical magic packets per attempt
+  cooldown_seconds: 30         # per-device minimum gap; 429 while active
+  verify_timeout_seconds: 300  # sent -> timeout when no online transition is observed
+  agent_stale_seconds: 300     # refuse queueing to an agent quieter than this
+  remote:
+    enabled: false             # RESERVED paid remote-wake gate
+    provider: ""               # opaque future P2P provider id
+
 # agent_fleet is the CENTER-side fleet-management block (#278).
 agent_fleet:
   remote_ops_enabled: false # allow ENQUEUEING ops commands (restart /
@@ -556,7 +578,8 @@ scanner:
 # indefinitely.
 #
 # Defaults: heartbeat 7d, scan_results/runs 30d, audit 90d, notifications 30d,
-# service_evidence 14d, host_tls_certs 30d, sweep every 6h, batches of 5000.
+# service_evidence 14d, host_tls_certs 30d, probe_phases/vantage_hostnet 7d,
+# terminal agent_commands 7d, sweep every 6h, batches of 5000.
 #
 # (silent_device_* RETIRED, #663: offline devices are no longer physically
 # deleted — the asset-archive engine below archives them, history preserved.
@@ -587,9 +610,23 @@ retention:
   # interval). probe_tls_certs is not swept: it holds only each target's
   # current certificate chain, replaced on every successful collection.
   probe_results_days: 30
+  # vantage_hostnet: per-vantage local-network facts (default-route + interface
+  # counters) used for egress attribution. Wide rows (~1KB/sample on a busy
+  # agent), and only the newest few samples per vantage are read, so this
+  # defaults tighter than the probe history.
+  vantage_hostnet_days: 7
   # probe_ext: the egress/path side database data/probe_ext.db (#716/#718/
   # #719 - egress echo rounds + path samples). Small volume.
   probe_ext_days: 30
+  # probe_phases: per-target/per-vantage stage timings (#717) in the same side
+  # database. High row rate (~28k/day on 117 targets) and chart detail only, so
+  # it follows its own, tighter window.
+  probe_phases_days: 7
+  # agent_commands: the agent dispatch queue. Terminal rows (done/failed) are
+  # the admin command history; completed commands blank their plan payload on
+  # completion, so the remaining rows are small. Pending/acknowledged rows are
+  # queued work and are never pruned.
+  agent_commands_days: 7
   sweep_interval_hours: 6
   batch_size: 5000
 

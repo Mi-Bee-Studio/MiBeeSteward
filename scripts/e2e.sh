@@ -19,6 +19,8 @@
 #      async task triggered twice → one upserted row with a newer scanned_at)
 #   4. probe-target results persist (probe engine → probe_results, the path
 #      that lost ~12% of writes to SQLITE_BUSY, #252 class)
+#   5. Wake-on-LAN: status, manual magic-packet send, attempt history, and
+#      cron-schedule create/list/trigger/delete (center on-link sender).
 # plus /health and /metrics availability.
 #
 # The scan target is the center itself (loopback: its HTTP port is a real
@@ -69,6 +71,10 @@ scanner:
   # The smoke scans the ephemeral center's own loopback; the #317
   # reserved-range guard rejects 127.0.0.1 unless this escape hatch is on.
   allow_reserved_targets: true
+wake:
+  enabled: true
+  repeat: 1
+  cooldown_seconds: 1
 log:
   level: "warn"
 EOF
@@ -256,6 +262,62 @@ fi
 # Unconfigured upstream must answer 501 with a hint, not activate anything.
 FPUP=$(curl -s -m 5 -o /dev/null -w "%{http_code}" "${BASE}/api/v1/fingerprints/upstream"     -H "Authorization: Bearer ${TOKEN}")
 need "${FPUP}" "501" "upstream check answers 501 when unconfigured"
+
+echo "== 7. wake-on-LAN: status, manual send, history, schedules =="
+# The center must find an on-link LAN interface for the target. Use the
+# host's own primary global IP: resolveOnLink excludes loopback, and the
+# directed broadcast is computed by the sender from that interface's mask.
+HOST_IP="$(ip -4 -o addr show scope global 2>/dev/null | awk '$2 !~ /^lo$/ { split($4,a,"/"); if (a[2] < 31) { print a[1]; exit } }')"
+if [ -z "${HOST_IP}" ]; then
+    HOST_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+fi
+if [ -z "${HOST_IP}" ]; then
+    bad "no non-loopback IPv4 address to use as a wake target"
+else
+    WAKE_DEV="$(curl -sf -m 5 -X POST "${BASE}/api/v1/devices" \
+        -H "Authorization: Bearer ${TOKEN}" -H 'Content-Type: application/json' \
+        -d "{\"name\":\"e2e-wake\",\"type\":\"pc\",\"ip_address\":\"${HOST_IP}\",\"mac_address\":\"02:00:00:00:00:09\"}" || echo '')"
+    WAKE_ID="$(jsonget "${WAKE_DEV}" id)"
+    [ -n "${WAKE_ID}" ] && ok "wake target device created (id=${WAKE_ID}, ip=${HOST_IP})" || bad "wake target device creation failed (${WAKE_DEV})"
+
+    # Remote is a reserved paid sender: must be rejected while cooldown is empty.
+    REMOTE_CODE="$(curl -s -m 5 -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/v1/devices/${WAKE_ID}/wake" \
+        -H "Authorization: Bearer ${TOKEN}" -H 'Content-Type: application/json' \
+        -d '{"sender":"remote"}')"
+    need "${REMOTE_CODE}" "403" "reserved remote sender rejected with 403"
+
+    WSTATUS="$(curl -sf -m 5 "${BASE}/api/v1/devices/${WAKE_ID}/wake" -H "Authorization: Bearer ${TOKEN}" || echo '')"
+    need "$(jsonget "${WSTATUS}" sender_kind)" "center" "wake status resolves center sender"
+    need "$(jsonget "${WSTATUS}" enabled)" "true" "wake is enabled"
+
+    WAKE_RES="$(curl -sf -m 10 -X POST "${BASE}/api/v1/devices/${WAKE_ID}/wake" \
+        -H "Authorization: Bearer ${TOKEN}" -H 'Content-Type: application/json' \
+        -d '{"sender":"auto","force":true}' || echo '')"
+    need "$(jsonget "${WAKE_RES}" status)" "sent" "manual wake sent a magic packet"
+    need "$(jsonget "${WAKE_RES}" sender_kind)" "center" "manual wake used the center sender"
+    WAKE_BCAST="$(jsonget "${WAKE_RES}" broadcast)"
+    [ -n "${WAKE_BCAST}" ] && ok "attempt records directed broadcast ${WAKE_BCAST}" || bad "attempt missing broadcast"
+
+    WHIST="$(curl -sf -m 5 "${BASE}/api/v1/devices/${WAKE_ID}/wake/attempts" -H "Authorization: Bearer ${TOKEN}" || echo '')"
+    printf '%s' "${WHIST}" | grep -q '"status":"sent"' \
+        && ok "wake attempt persisted in history" || bad "wake attempt missing from history"
+
+    # Cooldown is 1s in this smoke config; wait before the schedule trigger.
+    sleep 2
+    WSCHED="$(curl -sf -m 5 -X POST "${BASE}/api/v1/wake-schedules" \
+        -H "Authorization: Bearer ${TOKEN}" -H 'Content-Type: application/json' \
+        -d "{\"device_id\":${WAKE_ID},\"name\":\"e2e\",\"cron_expr\":\"0 3 * * *\",\"timezone\":\"UTC\"}" || echo '')"
+    WSID="$(jsonget "${WSCHED}" id)"
+    [ -n "${WSID}" ] && ok "cron wake schedule created (id=${WSID})" || bad "schedule creation failed (${WSCHED})"
+    WLIST="$(curl -sf -m 5 "${BASE}/api/v1/wake-schedules" -H "Authorization: Bearer ${TOKEN}" || echo '')"
+    printf '%s' "${WLIST}" | grep -q "\"id\":${WSID}" \
+        && ok "schedule appears in list" || bad "schedule missing from list"
+    WTRIG="$(curl -sf -m 10 -X POST "${BASE}/api/v1/wake-schedules/${WSID}/trigger" \
+        -H "Authorization: Bearer ${TOKEN}" || echo '')"
+    need "$(jsonget "${WTRIG}" status)" "sent" "schedule trigger dispatched a wake"
+    DEL_CODE="$(curl -s -m 5 -o /dev/null -w "%{http_code}" -X DELETE "${BASE}/api/v1/wake-schedules/${WSID}" -H "Authorization: Bearer ${TOKEN}")"
+    need "${DEL_CODE}" "204" "schedule delete returns 204"
+fi
 
 echo
 echo "== e2e result: ${PASS} passed, ${FAIL} failed: log: ${TMP}/server.log =="

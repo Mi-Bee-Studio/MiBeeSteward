@@ -22,6 +22,7 @@ import (
 	"mibee-steward/internal/cidrutil"
 	"mibee-steward/internal/db"
 	"mibee-steward/internal/domain"
+	"mibee-steward/internal/wake"
 )
 
 // AgentCommandService is the write half of the center→agent command channel
@@ -72,6 +73,7 @@ func ValidCommands() map[string]bool {
 		"probe":         true,
 		"egress":        true,
 		"gateway_probe": true,
+		"wake":          true,
 		"restart":       true,
 		"config-reload": true,
 		"logs-tail":     true,
@@ -113,6 +115,15 @@ func (s *AgentCommandService) Enqueue(ctx context.Context, agentID, command stri
 	if command == "scan" {
 		if reason := s.validateScanTargets(ctx, agentID, payload); reason != "" {
 			return db.AgentCommand{}, &BoundaryError{Reason: reason}
+		}
+	}
+	// Wake commands carry only a MAC + on-link IP + port (+ optional broadcast
+	// override). Reject anything else here so an agent can never be turned into
+	// a generic UDP sender, and a malformed payload fails at the API boundary
+	// instead of on the agent.
+	if command == "wake" {
+		if err := wake.ValidateCommandPayload(payload); err != nil {
+			return db.AgentCommand{}, &BoundaryError{Reason: err.Error()}
 		}
 	}
 
@@ -244,13 +255,14 @@ func (s *AgentCommandService) validateScanTargets(ctx context.Context, agentID s
 // remote address (#747, the mesh matrix's peer address); empty keeps the
 // previous value (a proxy chain may hide it, don't clobber).
 func (s *AgentCommandService) UpsertAgentStatus(ctx context.Context, agentID string, meta *domain.AgentMeta, clockOffset float64, sourceIP string) error {
-	var version, goVersion, hostname, fpRev, modules string
+	var version, goVersion, hostname, fpRev, modules, commands string
 	var uptime, scans int64
 	var sntpOffset float64
 	if meta != nil {
 		version, goVersion, hostname, fpRev = meta.Version, meta.GoVersion, meta.Hostname, meta.FingerprintRev
 		uptime, scans = meta.UptimeSec, meta.ScansTotal
 		modules = strings.Join(meta.SupportedModules, ",")
+		commands = strings.Join(meta.SupportedCommands, ",")
 		sntpOffset = meta.ClockOffsetMs
 	}
 	return s.queries.UpsertAgentStatus(ctx, db.UpsertAgentStatusParams{
@@ -263,6 +275,7 @@ func (s *AgentCommandService) UpsertAgentStatus(ctx context.Context, agentID str
 		ScansTotal:         scans,
 		FingerprintRev:     fpRev,
 		SupportedModules:   modules,
+		SupportedCommands:  commands,
 		LastSourceIp:       sourceIP,
 		SntpOffsetMs:       sntpOffset,
 		LastReportAt:       time.Now().UTC(),

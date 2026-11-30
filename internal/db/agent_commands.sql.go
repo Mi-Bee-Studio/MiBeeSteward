@@ -12,16 +12,19 @@ import (
 const ackAgentCommand = `-- name: AckAgentCommand :exec
 UPDATE agent_commands SET status = 'acknowledged', acknowledged_at = CURRENT_TIMESTAMP
 WHERE id = ? AND status = 'pending'
+  AND (command != 'wake' OR created_at > datetime('now', '-90 seconds'))
 `
 
-// Agent marks a command acknowledged (picking it up for execution).
+// Agent marks a command acknowledged (picking it up for execution). Wake
+// commands additionally honor the TTL so a poll/ack race cannot resurrect an
+// expired packet.
 func (q *Queries) AckAgentCommand(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, ackAgentCommand, id)
 	return err
 }
 
 const completeAgentCommand = `-- name: CompleteAgentCommand :exec
-UPDATE agent_commands SET status = ?, result = ?
+UPDATE agent_commands SET status = ?, result = ?, payload = '{}'
 WHERE id = ?
 `
 
@@ -31,7 +34,9 @@ type CompleteAgentCommandParams struct {
 	ID     int64   `json:"id"`
 }
 
-// Agent reports the result of a completed command.
+// Agent reports the result of a completed command. The dispatched plan payload
+// is blanked here: it is only meaningful while the command is queued, and
+// leaving it on terminal rows was the main agent_commands bloat source.
 func (q *Queries) CompleteAgentCommand(ctx context.Context, arg CompleteAgentCommandParams) error {
 	_, err := q.db.ExecContext(ctx, completeAgentCommand, arg.Status, arg.Result, arg.ID)
 	return err
@@ -113,6 +118,23 @@ type DeletePendingAgentCommandsByCommandParams struct {
 // one instead of piling up behind it while the agent is offline.
 func (q *Queries) DeletePendingAgentCommandsByCommand(ctx context.Context, arg DeletePendingAgentCommandsByCommandParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, deletePendingAgentCommandsByCommand, arg.AgentID, arg.Command)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteStalePendingWakeCommands = `-- name: DeleteStalePendingWakeCommands :execrows
+DELETE FROM agent_commands
+WHERE command = 'wake' AND status IN ('pending', 'acknowledged')
+  AND created_at <= datetime('now', '-90 seconds')
+`
+
+// Housekeeping: drop wake commands whose TTL elapsed before completion. This
+// covers both never-polled pending rows and acknowledged rows whose agent
+// crashed before sending; the verifier marks the attempt expired.
+func (q *Queries) DeleteStalePendingWakeCommands(ctx context.Context) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteStalePendingWakeCommands)
 	if err != nil {
 		return 0, err
 	}
@@ -220,7 +242,7 @@ func (q *Queries) ListAllAgentCommands(ctx context.Context, arg ListAllAgentComm
 
 const listPendingAgentCommands = `-- name: ListPendingAgentCommands :many
 SELECT id, agent_id, command, payload, status, created_at, acknowledged_at, result FROM agent_commands
-WHERE agent_id = ? AND status = 'pending'
+WHERE agent_id = ? AND status = 'pending' AND command != 'wake'
 ORDER BY id
 LIMIT ?
 `
@@ -230,9 +252,60 @@ type ListPendingAgentCommandsParams struct {
 	Limit   int64  `json:"limit"`
 }
 
-// Agent polls its pending commands (status=pending), oldest first.
+// Agent polls its pending commands (status=pending), oldest first. Wake
+// commands are excluded here: they ride a separate fast-lane poll (below) so
+// a long scan command cannot starve a time-sensitive wake request.
 func (q *Queries) ListPendingAgentCommands(ctx context.Context, arg ListPendingAgentCommandsParams) ([]AgentCommand, error) {
 	rows, err := q.db.QueryContext(ctx, listPendingAgentCommands, arg.AgentID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AgentCommand{}
+	for rows.Next() {
+		var i AgentCommand
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.Command,
+			&i.Payload,
+			&i.Status,
+			&i.CreatedAt,
+			&i.AcknowledgedAt,
+			&i.Result,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPendingWakeCommands = `-- name: ListPendingWakeCommands :many
+SELECT id, agent_id, command, payload, status, created_at, acknowledged_at, result FROM agent_commands
+WHERE agent_id = ? AND command = 'wake' AND status = 'pending'
+  AND created_at > datetime('now', '-90 seconds')
+ORDER BY id
+LIMIT ?
+`
+
+type ListPendingWakeCommandsParams struct {
+	AgentID string `json:"agent_id"`
+	Limit   int64  `json:"limit"`
+}
+
+// Wake fast lane: only wake commands younger than the TTL. The TTL is
+// enforced here (center DB clock) instead of in the agent, so a reconnect
+// after an outage never fires a stale magic packet. 90 seconds is the
+// documented wake.command_ttl default; keep the literal in sync.
+func (q *Queries) ListPendingWakeCommands(ctx context.Context, arg ListPendingWakeCommandsParams) ([]AgentCommand, error) {
+	rows, err := q.db.QueryContext(ctx, listPendingWakeCommands, arg.AgentID, arg.Limit)
 	if err != nil {
 		return nil, err
 	}

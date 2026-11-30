@@ -21,16 +21,23 @@ import (
 // Defines values for AgentCommandCommand.
 const (
 	ConfigReload AgentCommandCommand = "config-reload"
+	Egress       AgentCommandCommand = "egress"
+	GatewayProbe AgentCommandCommand = "gateway_probe"
 	LogsTail     AgentCommandCommand = "logs-tail"
 	Probe        AgentCommandCommand = "probe"
 	Restart      AgentCommandCommand = "restart"
 	Scan         AgentCommandCommand = "scan"
+	Wake         AgentCommandCommand = "wake"
 )
 
 // Valid indicates whether the value is a known member of the AgentCommandCommand enum.
 func (e AgentCommandCommand) Valid() bool {
 	switch e {
 	case ConfigReload:
+		return true
+	case Egress:
+		return true
+	case GatewayProbe:
 		return true
 	case LogsTail:
 		return true
@@ -39,6 +46,8 @@ func (e AgentCommandCommand) Valid() bool {
 	case Restart:
 		return true
 	case Scan:
+		return true
+	case Wake:
 		return true
 	default:
 		return false
@@ -1896,6 +1905,120 @@ func (e UserRole) Valid() bool {
 	case UserRoleUser:
 		return true
 	case UserRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WakeAttemptSenderKind.
+const (
+	WakeAttemptSenderKindAgent  WakeAttemptSenderKind = "agent"
+	WakeAttemptSenderKindCenter WakeAttemptSenderKind = "center"
+	WakeAttemptSenderKindRemote WakeAttemptSenderKind = "remote"
+)
+
+// Valid indicates whether the value is a known member of the WakeAttemptSenderKind enum.
+func (e WakeAttemptSenderKind) Valid() bool {
+	switch e {
+	case WakeAttemptSenderKindAgent:
+		return true
+	case WakeAttemptSenderKindCenter:
+		return true
+	case WakeAttemptSenderKindRemote:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WakeAttemptSource.
+const (
+	WakeAttemptSourceManual   WakeAttemptSource = "manual"
+	WakeAttemptSourceSchedule WakeAttemptSource = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the WakeAttemptSource enum.
+func (e WakeAttemptSource) Valid() bool {
+	switch e {
+	case WakeAttemptSourceManual:
+		return true
+	case WakeAttemptSourceSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WakeAttemptStatus.
+const (
+	WakeAttemptStatusExpired WakeAttemptStatus = "expired"
+	WakeAttemptStatusFailed  WakeAttemptStatus = "failed"
+	WakeAttemptStatusOnline  WakeAttemptStatus = "online"
+	WakeAttemptStatusQueued  WakeAttemptStatus = "queued"
+	WakeAttemptStatusSent    WakeAttemptStatus = "sent"
+	WakeAttemptStatusTimeout WakeAttemptStatus = "timeout"
+)
+
+// Valid indicates whether the value is a known member of the WakeAttemptStatus enum.
+func (e WakeAttemptStatus) Valid() bool {
+	switch e {
+	case WakeAttemptStatusExpired:
+		return true
+	case WakeAttemptStatusFailed:
+		return true
+	case WakeAttemptStatusOnline:
+		return true
+	case WakeAttemptStatusQueued:
+		return true
+	case WakeAttemptStatusSent:
+		return true
+	case WakeAttemptStatusTimeout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WakeConfigCapability.
+const (
+	WakeConfigCapabilityFailed   WakeConfigCapability = "failed"
+	WakeConfigCapabilityUnknown  WakeConfigCapability = "unknown"
+	WakeConfigCapabilityVerified WakeConfigCapability = "verified"
+)
+
+// Valid indicates whether the value is a known member of the WakeConfigCapability enum.
+func (e WakeConfigCapability) Valid() bool {
+	switch e {
+	case WakeConfigCapabilityFailed:
+		return true
+	case WakeConfigCapabilityUnknown:
+		return true
+	case WakeConfigCapabilityVerified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WakeStatusSenderKind.
+const (
+	WakeStatusSenderKindAgent  WakeStatusSenderKind = "agent"
+	WakeStatusSenderKindCenter WakeStatusSenderKind = "center"
+	WakeStatusSenderKindEmpty  WakeStatusSenderKind = ""
+	WakeStatusSenderKindRemote WakeStatusSenderKind = "remote"
+)
+
+// Valid indicates whether the value is a known member of the WakeStatusSenderKind enum.
+func (e WakeStatusSenderKind) Valid() bool {
+	switch e {
+	case WakeStatusSenderKindAgent:
+		return true
+	case WakeStatusSenderKindCenter:
+		return true
+	case WakeStatusSenderKindEmpty:
+		return true
+	case WakeStatusSenderKindRemote:
 		return true
 	default:
 		return false
@@ -4501,6 +4624,151 @@ type VLANList struct {
 	Vlans *[]VLAN `json:"vlans,omitempty"`
 }
 
+// WakeAttempt defines model for WakeAttempt.
+type WakeAttempt struct {
+	AgentCommandId *int64     `json:"agent_command_id,omitempty"`
+	Broadcast      string     `json:"broadcast"`
+	CompletedAt    *time.Time `json:"completed_at,omitempty"`
+	CreatedAt      time.Time  `json:"created_at"`
+	DeviceId       int64      `json:"device_id"`
+	DeviceName     *string    `json:"device_name,omitempty"`
+	Error          string     `json:"error"`
+	Id             int64      `json:"id"`
+	Ip             string     `json:"ip"`
+	Mac            string     `json:"mac"`
+	OnlineAt       *time.Time `json:"online_at,omitempty"`
+	Port           int        `json:"port"`
+	RequestedBy    *int64     `json:"requested_by,omitempty"`
+	ScheduleId     *int64     `json:"schedule_id,omitempty"`
+
+	// SenderId Agent id for sender_kind=agent; empty for center
+	SenderId   string                `json:"sender_id"`
+	SenderKind WakeAttemptSenderKind `json:"sender_kind"`
+	SentAt     *time.Time            `json:"sent_at,omitempty"`
+	Source     WakeAttemptSource     `json:"source"`
+	Status     WakeAttemptStatus     `json:"status"`
+}
+
+// WakeAttemptSenderKind defines model for WakeAttempt.SenderKind.
+type WakeAttemptSenderKind string
+
+// WakeAttemptSource defines model for WakeAttempt.Source.
+type WakeAttemptSource string
+
+// WakeAttemptStatus defines model for WakeAttempt.Status.
+type WakeAttemptStatus string
+
+// WakeAttemptList defines model for WakeAttemptList.
+type WakeAttemptList struct {
+	Attempts *[]WakeAttempt `json:"attempts,omitempty"`
+	Limit    *int64         `json:"limit,omitempty"`
+	Offset   *int64         `json:"offset,omitempty"`
+
+	// Total Filtered count
+	Total *int64 `json:"total,omitempty"`
+}
+
+// WakeConfig Effective per-device wake configuration + capability evidence.
+type WakeConfig struct {
+	// BroadcastOverride Advanced override; empty = agent/center computes the on-link broadcast
+	BroadcastOverride string `json:"broadcast_override"`
+
+	// Capability EVIDENCE: verified only after an observed wake; failed is not proof of missing support
+	Capability WakeConfigCapability `json:"capability"`
+	DeviceId   int64                `json:"device_id"`
+	Enabled    bool                 `json:"enabled"`
+	LastWakeAt *time.Time           `json:"last_wake_at,omitempty"`
+
+	// LastWakeResult queued | sent | online | timeout | failed | expired
+	LastWakeResult string `json:"last_wake_result"`
+
+	// MacOverride Empty = devices.mac_address (fallback scan_mac)
+	MacOverride string     `json:"mac_override"`
+	Port        int        `json:"port"`
+	VerifiedAt  *time.Time `json:"verified_at,omitempty"`
+}
+
+// WakeConfigCapability EVIDENCE: verified only after an observed wake; failed is not proof of missing support
+type WakeConfigCapability string
+
+// WakeConfigInput defines model for WakeConfigInput.
+type WakeConfigInput struct {
+	BroadcastOverride *string `json:"broadcast_override,omitempty"`
+	Enabled           *bool   `json:"enabled,omitempty"`
+	MacOverride       *string `json:"mac_override,omitempty"`
+	Port              *int    `json:"port,omitempty"`
+}
+
+// WakeRequest defines model for WakeRequest.
+type WakeRequest struct {
+	// Force Wake even when the ledger says online (stale status escape hatch)
+	Force *bool `json:"force,omitempty"`
+
+	// Sender auto (default) | center | agent | remote (reserved)
+	Sender *string `json:"sender,omitempty"`
+}
+
+// WakeSchedule defines model for WakeSchedule.
+type WakeSchedule struct {
+	CreatedAt time.Time `json:"created_at"`
+	CreatedBy *int64    `json:"created_by,omitempty"`
+
+	// CronExpr 5-field cron (minute hour dom month dow) or @daily
+	CronExpr      string     `json:"cron_expr"`
+	DeviceId      int64      `json:"device_id"`
+	DeviceIp      string     `json:"device_ip"`
+	DeviceName    string     `json:"device_name"`
+	DeviceStatus  string     `json:"device_status"`
+	Enabled       bool       `json:"enabled"`
+	Id            int64      `json:"id"`
+	LastAttemptId *int64     `json:"last_attempt_id,omitempty"`
+	LastRunAt     *time.Time `json:"last_run_at,omitempty"`
+	LastStatus    string     `json:"last_status"`
+	Name          string     `json:"name"`
+	NetworkId     *int64     `json:"network_id,omitempty"`
+	NextRunAt     *time.Time `json:"next_run_at,omitempty"`
+
+	// Timezone IANA name; empty = server local
+	Timezone  string    `json:"timezone"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// WakeScheduleInput defines model for WakeScheduleInput.
+type WakeScheduleInput struct {
+	CronExpr string  `json:"cron_expr"`
+	DeviceId int64   `json:"device_id"`
+	Enabled  *bool   `json:"enabled,omitempty"`
+	Name     *string `json:"name,omitempty"`
+	Timezone *string `json:"timezone,omitempty"`
+}
+
+// WakeScheduleList defines model for WakeScheduleList.
+type WakeScheduleList struct {
+	Schedules []WakeSchedule `json:"schedules"`
+	Total     int            `json:"total"`
+}
+
+// WakeStatus defines model for WakeStatus.
+type WakeStatus struct {
+	Available bool `json:"available"`
+
+	// Config Effective per-device wake configuration + capability evidence.
+	Config        WakeConfig   `json:"config"`
+	Enabled       bool         `json:"enabled"`
+	LatestAttempt *WakeAttempt `json:"latest_attempt,omitempty"`
+
+	// Reason Why wake is unavailable (wake_disabled, device_online, no_mac, ...)
+	Reason string `json:"reason"`
+
+	// RemoteEnabled Reserved paid remote-wake switch
+	RemoteEnabled bool                 `json:"remote_enabled"`
+	SenderId      string               `json:"sender_id"`
+	SenderKind    WakeStatusSenderKind `json:"sender_kind"`
+}
+
+// WakeStatusSenderKind defines model for WakeStatus.SenderKind.
+type WakeStatusSenderKind string
+
 // Id defines model for id.
 type Id = int64
 
@@ -4741,6 +5009,15 @@ type GetDevicesIdSystemsParams struct {
 // PutDevicesIdTagsJSONBody defines parameters for PutDevicesIdTags.
 type PutDevicesIdTagsJSONBody struct {
 	TagIds *[]int64 `json:"tag_ids,omitempty"`
+}
+
+// GetDevicesIdWakeAttemptsParams defines parameters for GetDevicesIdWakeAttempts.
+type GetDevicesIdWakeAttemptsParams struct {
+	// Limit Page size (absent/0 → endpoint default; malformed or negative → 400; over-max clamps)
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Pagination offset (negative → 400)
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
 // GetDocumentsParams defines parameters for GetDocuments.
@@ -5053,6 +5330,12 @@ type PostDevicesIdRestoreJSONRequestBody PostDevicesIdRestoreJSONBody
 // PutDevicesIdTagsJSONRequestBody defines body for PutDevicesIdTags for application/json ContentType.
 type PutDevicesIdTagsJSONRequestBody PutDevicesIdTagsJSONBody
 
+// PostDevicesIdWakeJSONRequestBody defines body for PostDevicesIdWake for application/json ContentType.
+type PostDevicesIdWakeJSONRequestBody = WakeRequest
+
+// PutDevicesIdWakeConfigJSONRequestBody defines body for PutDevicesIdWakeConfig for application/json ContentType.
+type PutDevicesIdWakeConfigJSONRequestBody = WakeConfigInput
+
 // PostDocumentsUploadMultipartRequestBody defines body for PostDocumentsUpload for multipart/form-data ContentType.
 type PostDocumentsUploadMultipartRequestBody PostDocumentsUploadMultipartBody
 
@@ -5094,6 +5377,12 @@ type PutTagsIdJSONRequestBody = TagInput
 
 // PostTagsIdDevicesJSONRequestBody defines body for PostTagsIdDevices for application/json ContentType.
 type PostTagsIdDevicesJSONRequestBody PostTagsIdDevicesJSONBody
+
+// PostWakeSchedulesJSONRequestBody defines body for PostWakeSchedules for application/json ContentType.
+type PostWakeSchedulesJSONRequestBody = WakeScheduleInput
+
+// PutWakeSchedulesIdJSONRequestBody defines body for PutWakeSchedulesId for application/json ContentType.
+type PutWakeSchedulesIdJSONRequestBody = WakeScheduleInput
 
 // Getter for additional properties for ScanAttributes. Returns the specified
 // element and whether it was found
@@ -6157,6 +6446,44 @@ type ClientInterface interface {
 	// Corresponds with PUT /devices/{id}/tags (the `PutDevicesIdTags` operationId).
 	PutDevicesIdTags(ctx context.Context, id Id, body PutDevicesIdTagsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDevicesIdWake Wake-on-LAN status + effective per-device config
+	//
+	// Corresponds with GET /devices/{id}/wake (the `GetDevicesIdWake` operationId).
+	GetDevicesIdWake(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostDevicesIdWakeWithBody Send a Wake-on-LAN magic packet (manual wake)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /devices/{id}/wake (the `PostDevicesIdWake` operationId).
+	PostDevicesIdWakeWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostDevicesIdWake Send a Wake-on-LAN magic packet (manual wake)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /devices/{id}/wake (the `PostDevicesIdWake` operationId).
+	PostDevicesIdWake(ctx context.Context, id Id, body PostDevicesIdWakeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDevicesIdWakeAttempts Wake attempt history for a device
+	//
+	// Corresponds with GET /devices/{id}/wake/attempts (the `GetDevicesIdWakeAttempts` operationId).
+	GetDevicesIdWakeAttempts(ctx context.Context, id Id, params *GetDevicesIdWakeAttemptsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutDevicesIdWakeConfigWithBody Update per-device wake overrides (MAC/port/enabled)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /devices/{id}/wake/config (the `PutDevicesIdWakeConfig` operationId).
+	PutDevicesIdWakeConfigWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutDevicesIdWakeConfig Update per-device wake overrides (MAC/port/enabled)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /devices/{id}/wake/config (the `PutDevicesIdWakeConfig` operationId).
+	PutDevicesIdWakeConfig(ctx context.Context, id Id, body PutDevicesIdWakeConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostDevicesUuidFingerprintDraft Draft a fingerprint rule from a device's accumulated evidence
 	//
 	// Corresponds with POST /devices/{uuid}/fingerprint-draft (the `PostDevicesUuidFingerprintDraft` operationId).
@@ -6909,6 +7236,49 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /users/{id}/reset-password (the `PostUsersIdResetPassword` operationId).
 	PostUsersIdResetPassword(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWakeSchedules Cron wake schedules in the caller's network scope
+	//
+	// Corresponds with GET /wake-schedules (the `GetWakeSchedules` operationId).
+	GetWakeSchedules(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostWakeSchedulesWithBody Create a cron wake schedule
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /wake-schedules (the `PostWakeSchedules` operationId).
+	PostWakeSchedulesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostWakeSchedules Create a cron wake schedule
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /wake-schedules (the `PostWakeSchedules` operationId).
+	PostWakeSchedules(ctx context.Context, body PostWakeSchedulesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteWakeSchedulesId Delete a cron wake schedule
+	//
+	// Corresponds with DELETE /wake-schedules/{id} (the `DeleteWakeSchedulesId` operationId).
+	DeleteWakeSchedulesId(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutWakeSchedulesIdWithBody Update a cron wake schedule
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /wake-schedules/{id} (the `PutWakeSchedulesId` operationId).
+	PutWakeSchedulesIdWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutWakeSchedulesId Update a cron wake schedule
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /wake-schedules/{id} (the `PutWakeSchedulesId` operationId).
+	PutWakeSchedulesId(ctx context.Context, id Id, body PutWakeSchedulesIdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostWakeSchedulesIdTrigger Run a cron wake schedule now
+	//
+	// Corresponds with POST /wake-schedules/{id}/trigger (the `PostWakeSchedulesIdTrigger` operationId).
+	PostWakeSchedulesIdTrigger(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetAgentsCommands [agent] Poll pending commands, BARE ARRAY (fleet-internal contract; see api.md)
@@ -8371,6 +8741,104 @@ func (c *Client) PutDevicesIdTagsWithBody(ctx context.Context, id Id, contentTyp
 // Corresponds with PUT /devices/{id}/tags (the `PutDevicesIdTags` operationId).
 func (c *Client) PutDevicesIdTags(ctx context.Context, id Id, body PutDevicesIdTagsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutDevicesIdTagsRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDevicesIdWake Wake-on-LAN status + effective per-device config
+//
+// Corresponds with GET /devices/{id}/wake (the `GetDevicesIdWake` operationId).
+func (c *Client) GetDevicesIdWake(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDevicesIdWakeRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostDevicesIdWakeWithBody Send a Wake-on-LAN magic packet (manual wake)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /devices/{id}/wake (the `PostDevicesIdWake` operationId).
+func (c *Client) PostDevicesIdWakeWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostDevicesIdWakeRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostDevicesIdWake Send a Wake-on-LAN magic packet (manual wake)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /devices/{id}/wake (the `PostDevicesIdWake` operationId).
+func (c *Client) PostDevicesIdWake(ctx context.Context, id Id, body PostDevicesIdWakeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostDevicesIdWakeRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDevicesIdWakeAttempts Wake attempt history for a device
+//
+// Corresponds with GET /devices/{id}/wake/attempts (the `GetDevicesIdWakeAttempts` operationId).
+func (c *Client) GetDevicesIdWakeAttempts(ctx context.Context, id Id, params *GetDevicesIdWakeAttemptsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDevicesIdWakeAttemptsRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutDevicesIdWakeConfigWithBody Update per-device wake overrides (MAC/port/enabled)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /devices/{id}/wake/config (the `PutDevicesIdWakeConfig` operationId).
+func (c *Client) PutDevicesIdWakeConfigWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutDevicesIdWakeConfigRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutDevicesIdWakeConfig Update per-device wake overrides (MAC/port/enabled)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /devices/{id}/wake/config (the `PutDevicesIdWakeConfig` operationId).
+func (c *Client) PutDevicesIdWakeConfig(ctx context.Context, id Id, body PutDevicesIdWakeConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutDevicesIdWakeConfigRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10474,6 +10942,119 @@ func (c *Client) GetUsersIdNetworkGrants(ctx context.Context, id Id, reqEditors 
 // Corresponds with POST /users/{id}/reset-password (the `PostUsersIdResetPassword` operationId).
 func (c *Client) PostUsersIdResetPassword(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostUsersIdResetPasswordRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetWakeSchedules Cron wake schedules in the caller's network scope
+//
+// Corresponds with GET /wake-schedules (the `GetWakeSchedules` operationId).
+func (c *Client) GetWakeSchedules(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWakeSchedulesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostWakeSchedulesWithBody Create a cron wake schedule
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /wake-schedules (the `PostWakeSchedules` operationId).
+func (c *Client) PostWakeSchedulesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostWakeSchedulesRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostWakeSchedules Create a cron wake schedule
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /wake-schedules (the `PostWakeSchedules` operationId).
+func (c *Client) PostWakeSchedules(ctx context.Context, body PostWakeSchedulesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostWakeSchedulesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteWakeSchedulesId Delete a cron wake schedule
+//
+// Corresponds with DELETE /wake-schedules/{id} (the `DeleteWakeSchedulesId` operationId).
+func (c *Client) DeleteWakeSchedulesId(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteWakeSchedulesIdRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutWakeSchedulesIdWithBody Update a cron wake schedule
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /wake-schedules/{id} (the `PutWakeSchedulesId` operationId).
+func (c *Client) PutWakeSchedulesIdWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutWakeSchedulesIdRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutWakeSchedulesId Update a cron wake schedule
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /wake-schedules/{id} (the `PutWakeSchedulesId` operationId).
+func (c *Client) PutWakeSchedulesId(ctx context.Context, id Id, body PutWakeSchedulesIdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutWakeSchedulesIdRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostWakeSchedulesIdTrigger Run a cron wake schedule now
+//
+// Corresponds with POST /wake-schedules/{id}/trigger (the `PostWakeSchedulesIdTrigger` operationId).
+func (c *Client) PostWakeSchedulesIdTrigger(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostWakeSchedulesIdTriggerRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -14089,6 +14670,207 @@ func NewPutDevicesIdTagsRequestWithBody(server string, id Id, contentType string
 	}
 
 	operationPath := fmt.Sprintf("/devices/%s/tags", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetDevicesIdWakeRequest constructs an http.Request for the GetDevicesIdWake method
+func NewGetDevicesIdWakeRequest(server string, id Id) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/devices/%s/wake", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostDevicesIdWakeRequest calls the generic PostDevicesIdWake builder with application/json body
+func NewPostDevicesIdWakeRequest(server string, id Id, body PostDevicesIdWakeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostDevicesIdWakeRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPostDevicesIdWakeRequestWithBody constructs an http.Request for the PostDevicesIdWake method, with any body, and a specified content type
+func NewPostDevicesIdWakeRequestWithBody(server string, id Id, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/devices/%s/wake", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetDevicesIdWakeAttemptsRequest constructs an http.Request for the GetDevicesIdWakeAttempts method
+func NewGetDevicesIdWakeAttemptsRequest(server string, id Id, params *GetDevicesIdWakeAttemptsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/devices/%s/wake/attempts", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutDevicesIdWakeConfigRequest calls the generic PutDevicesIdWakeConfig builder with application/json body
+func NewPutDevicesIdWakeConfigRequest(server string, id Id, body PutDevicesIdWakeConfigJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutDevicesIdWakeConfigRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPutDevicesIdWakeConfigRequestWithBody constructs an http.Request for the PutDevicesIdWakeConfig method, with any body, and a specified content type
+func NewPutDevicesIdWakeConfigRequestWithBody(server string, id Id, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/devices/%s/wake/config", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -19107,6 +19889,188 @@ func NewPostUsersIdResetPasswordRequest(server string, id Id) (*http.Request, er
 	return req, nil
 }
 
+// NewGetWakeSchedulesRequest constructs an http.Request for the GetWakeSchedules method
+func NewGetWakeSchedulesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/wake-schedules")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostWakeSchedulesRequest calls the generic PostWakeSchedules builder with application/json body
+func NewPostWakeSchedulesRequest(server string, body PostWakeSchedulesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostWakeSchedulesRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostWakeSchedulesRequestWithBody constructs an http.Request for the PostWakeSchedules method, with any body, and a specified content type
+func NewPostWakeSchedulesRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/wake-schedules")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteWakeSchedulesIdRequest constructs an http.Request for the DeleteWakeSchedulesId method
+func NewDeleteWakeSchedulesIdRequest(server string, id Id) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/wake-schedules/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutWakeSchedulesIdRequest calls the generic PutWakeSchedulesId builder with application/json body
+func NewPutWakeSchedulesIdRequest(server string, id Id, body PutWakeSchedulesIdJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutWakeSchedulesIdRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPutWakeSchedulesIdRequestWithBody constructs an http.Request for the PutWakeSchedulesId method, with any body, and a specified content type
+func NewPutWakeSchedulesIdRequestWithBody(server string, id Id, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/wake-schedules/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPostWakeSchedulesIdTriggerRequest constructs an http.Request for the PostWakeSchedulesIdTrigger method
+func NewPostWakeSchedulesIdTriggerRequest(server string, id Id) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/wake-schedules/%s/trigger", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -19832,6 +20796,48 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /devices/{id}/tags (the `PutDevicesIdTags` operationId).
 	PutDevicesIdTagsWithResponse(ctx context.Context, id Id, body PutDevicesIdTagsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutDevicesIdTagsResponse, error)
+
+	// GetDevicesIdWakeWithResponse Wake-on-LAN status + effective per-device config
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /devices/{id}/wake (the `GetDevicesIdWake` operationId).
+	GetDevicesIdWakeWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*GetDevicesIdWakeResponse, error)
+
+	// PostDevicesIdWakeWithBodyWithResponse Send a Wake-on-LAN magic packet (manual wake)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /devices/{id}/wake (the `PostDevicesIdWake` operationId).
+	PostDevicesIdWakeWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostDevicesIdWakeResponse, error)
+
+	// PostDevicesIdWakeWithResponse Send a Wake-on-LAN magic packet (manual wake)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /devices/{id}/wake (the `PostDevicesIdWake` operationId).
+	PostDevicesIdWakeWithResponse(ctx context.Context, id Id, body PostDevicesIdWakeJSONRequestBody, reqEditors ...RequestEditorFn) (*PostDevicesIdWakeResponse, error)
+
+	// GetDevicesIdWakeAttemptsWithResponse Wake attempt history for a device
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /devices/{id}/wake/attempts (the `GetDevicesIdWakeAttempts` operationId).
+	GetDevicesIdWakeAttemptsWithResponse(ctx context.Context, id Id, params *GetDevicesIdWakeAttemptsParams, reqEditors ...RequestEditorFn) (*GetDevicesIdWakeAttemptsResponse, error)
+
+	// PutDevicesIdWakeConfigWithBodyWithResponse Update per-device wake overrides (MAC/port/enabled)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /devices/{id}/wake/config (the `PutDevicesIdWakeConfig` operationId).
+	PutDevicesIdWakeConfigWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutDevicesIdWakeConfigResponse, error)
+
+	// PutDevicesIdWakeConfigWithResponse Update per-device wake overrides (MAC/port/enabled)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /devices/{id}/wake/config (the `PutDevicesIdWakeConfig` operationId).
+	PutDevicesIdWakeConfigWithResponse(ctx context.Context, id Id, body PutDevicesIdWakeConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*PutDevicesIdWakeConfigResponse, error)
 
 	// PostDevicesUuidFingerprintDraftWithResponse Draft a fingerprint rule from a device's accumulated evidence
 	//
@@ -20805,6 +21811,55 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /users/{id}/reset-password (the `PostUsersIdResetPassword` operationId).
 	PostUsersIdResetPasswordWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*PostUsersIdResetPasswordResponse, error)
+
+	// GetWakeSchedulesWithResponse Cron wake schedules in the caller's network scope
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /wake-schedules (the `GetWakeSchedules` operationId).
+	GetWakeSchedulesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWakeSchedulesResponse, error)
+
+	// PostWakeSchedulesWithBodyWithResponse Create a cron wake schedule
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /wake-schedules (the `PostWakeSchedules` operationId).
+	PostWakeSchedulesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostWakeSchedulesResponse, error)
+
+	// PostWakeSchedulesWithResponse Create a cron wake schedule
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /wake-schedules (the `PostWakeSchedules` operationId).
+	PostWakeSchedulesWithResponse(ctx context.Context, body PostWakeSchedulesJSONRequestBody, reqEditors ...RequestEditorFn) (*PostWakeSchedulesResponse, error)
+
+	// DeleteWakeSchedulesIdWithResponse Delete a cron wake schedule
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /wake-schedules/{id} (the `DeleteWakeSchedulesId` operationId).
+	DeleteWakeSchedulesIdWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*DeleteWakeSchedulesIdResponse, error)
+
+	// PutWakeSchedulesIdWithBodyWithResponse Update a cron wake schedule
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /wake-schedules/{id} (the `PutWakeSchedulesId` operationId).
+	PutWakeSchedulesIdWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutWakeSchedulesIdResponse, error)
+
+	// PutWakeSchedulesIdWithResponse Update a cron wake schedule
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /wake-schedules/{id} (the `PutWakeSchedulesId` operationId).
+	PutWakeSchedulesIdWithResponse(ctx context.Context, id Id, body PutWakeSchedulesIdJSONRequestBody, reqEditors ...RequestEditorFn) (*PutWakeSchedulesIdResponse, error)
+
+	// PostWakeSchedulesIdTriggerWithResponse Run a cron wake schedule now
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /wake-schedules/{id}/trigger (the `PostWakeSchedulesIdTrigger` operationId).
+	PostWakeSchedulesIdTriggerWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*PostWakeSchedulesIdTriggerResponse, error)
 }
 
 type GetAgentsCommandsResponse struct {
@@ -24340,6 +25395,226 @@ func (r PutDevicesIdTagsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PutDevicesIdTagsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDevicesIdWakeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WakeStatus
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDevicesIdWakeResponse) GetJSON200() *WakeStatus {
+	return r.JSON200
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetDevicesIdWakeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetDevicesIdWakeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDevicesIdWakeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDevicesIdWakeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDevicesIdWakeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDevicesIdWakeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostDevicesIdWakeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *WakeAttempt
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r PostDevicesIdWakeResponse) GetJSON202() *WakeAttempt {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostDevicesIdWakeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostDevicesIdWakeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostDevicesIdWakeResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PostDevicesIdWakeResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r PostDevicesIdWakeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostDevicesIdWakeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostDevicesIdWakeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostDevicesIdWakeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDevicesIdWakeAttemptsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WakeAttemptList
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDevicesIdWakeAttemptsResponse) GetJSON200() *WakeAttemptList {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDevicesIdWakeAttemptsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDevicesIdWakeAttemptsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDevicesIdWakeAttemptsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDevicesIdWakeAttemptsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutDevicesIdWakeConfigResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WakeConfig
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutDevicesIdWakeConfigResponse) GetJSON200() *WakeConfig {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutDevicesIdWakeConfigResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PutDevicesIdWakeConfigResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r PutDevicesIdWakeConfigResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutDevicesIdWakeConfigResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutDevicesIdWakeConfigResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutDevicesIdWakeConfigResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -29454,6 +30729,281 @@ func (r PostUsersIdResetPasswordResponse) ContentType() string {
 	return ""
 }
 
+type GetWakeSchedulesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WakeScheduleList
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWakeSchedulesResponse) GetJSON200() *WakeScheduleList {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWakeSchedulesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWakeSchedulesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWakeSchedulesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWakeSchedulesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostWakeSchedulesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *WakeSchedule
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PostWakeSchedulesResponse) GetJSON201() *WakeSchedule {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostWakeSchedulesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostWakeSchedulesResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostWakeSchedulesResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r PostWakeSchedulesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostWakeSchedulesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostWakeSchedulesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostWakeSchedulesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteWakeSchedulesIdResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteWakeSchedulesIdResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteWakeSchedulesIdResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteWakeSchedulesIdResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteWakeSchedulesIdResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteWakeSchedulesIdResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutWakeSchedulesIdResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WakeSchedule
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutWakeSchedulesIdResponse) GetJSON200() *WakeSchedule {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutWakeSchedulesIdResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PutWakeSchedulesIdResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutWakeSchedulesIdResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r PutWakeSchedulesIdResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutWakeSchedulesIdResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutWakeSchedulesIdResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutWakeSchedulesIdResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostWakeSchedulesIdTriggerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *WakeAttempt
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r PostWakeSchedulesIdTriggerResponse) GetJSON202() *WakeAttempt {
+	return r.JSON202
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostWakeSchedulesIdTriggerResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostWakeSchedulesIdTriggerResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostWakeSchedulesIdTriggerResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PostWakeSchedulesIdTriggerResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r PostWakeSchedulesIdTriggerResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostWakeSchedulesIdTriggerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostWakeSchedulesIdTriggerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostWakeSchedulesIdTriggerResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetAgentsCommandsWithResponse [agent] Poll pending commands, BARE ARRAY (fleet-internal contract; see api.md)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -30698,6 +32248,84 @@ func (c *ClientWithResponses) PutDevicesIdTagsWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParsePutDevicesIdTagsResponse(rsp)
+}
+
+// GetDevicesIdWakeWithResponse Wake-on-LAN status + effective per-device config
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /devices/{id}/wake (the `GetDevicesIdWake` operationId).
+func (c *ClientWithResponses) GetDevicesIdWakeWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*GetDevicesIdWakeResponse, error) {
+	rsp, err := c.GetDevicesIdWake(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDevicesIdWakeResponse(rsp)
+}
+
+// PostDevicesIdWakeWithBodyWithResponse Send a Wake-on-LAN magic packet (manual wake)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /devices/{id}/wake (the `PostDevicesIdWake` operationId).
+func (c *ClientWithResponses) PostDevicesIdWakeWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostDevicesIdWakeResponse, error) {
+	rsp, err := c.PostDevicesIdWakeWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostDevicesIdWakeResponse(rsp)
+}
+
+// PostDevicesIdWakeWithResponse Send a Wake-on-LAN magic packet (manual wake)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /devices/{id}/wake (the `PostDevicesIdWake` operationId).
+func (c *ClientWithResponses) PostDevicesIdWakeWithResponse(ctx context.Context, id Id, body PostDevicesIdWakeJSONRequestBody, reqEditors ...RequestEditorFn) (*PostDevicesIdWakeResponse, error) {
+	rsp, err := c.PostDevicesIdWake(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostDevicesIdWakeResponse(rsp)
+}
+
+// GetDevicesIdWakeAttemptsWithResponse Wake attempt history for a device
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /devices/{id}/wake/attempts (the `GetDevicesIdWakeAttempts` operationId).
+func (c *ClientWithResponses) GetDevicesIdWakeAttemptsWithResponse(ctx context.Context, id Id, params *GetDevicesIdWakeAttemptsParams, reqEditors ...RequestEditorFn) (*GetDevicesIdWakeAttemptsResponse, error) {
+	rsp, err := c.GetDevicesIdWakeAttempts(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDevicesIdWakeAttemptsResponse(rsp)
+}
+
+// PutDevicesIdWakeConfigWithBodyWithResponse Update per-device wake overrides (MAC/port/enabled)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /devices/{id}/wake/config (the `PutDevicesIdWakeConfig` operationId).
+func (c *ClientWithResponses) PutDevicesIdWakeConfigWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutDevicesIdWakeConfigResponse, error) {
+	rsp, err := c.PutDevicesIdWakeConfigWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutDevicesIdWakeConfigResponse(rsp)
+}
+
+// PutDevicesIdWakeConfigWithResponse Update per-device wake overrides (MAC/port/enabled)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /devices/{id}/wake/config (the `PutDevicesIdWakeConfig` operationId).
+func (c *ClientWithResponses) PutDevicesIdWakeConfigWithResponse(ctx context.Context, id Id, body PutDevicesIdWakeConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*PutDevicesIdWakeConfigResponse, error) {
+	rsp, err := c.PutDevicesIdWakeConfig(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutDevicesIdWakeConfigResponse(rsp)
 }
 
 // PostDevicesUuidFingerprintDraftWithResponse Draft a fingerprint rule from a device's accumulated evidence
@@ -32481,6 +34109,97 @@ func (c *ClientWithResponses) PostUsersIdResetPasswordWithResponse(ctx context.C
 		return nil, err
 	}
 	return ParsePostUsersIdResetPasswordResponse(rsp)
+}
+
+// GetWakeSchedulesWithResponse Cron wake schedules in the caller's network scope
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /wake-schedules (the `GetWakeSchedules` operationId).
+func (c *ClientWithResponses) GetWakeSchedulesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWakeSchedulesResponse, error) {
+	rsp, err := c.GetWakeSchedules(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWakeSchedulesResponse(rsp)
+}
+
+// PostWakeSchedulesWithBodyWithResponse Create a cron wake schedule
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /wake-schedules (the `PostWakeSchedules` operationId).
+func (c *ClientWithResponses) PostWakeSchedulesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostWakeSchedulesResponse, error) {
+	rsp, err := c.PostWakeSchedulesWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostWakeSchedulesResponse(rsp)
+}
+
+// PostWakeSchedulesWithResponse Create a cron wake schedule
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /wake-schedules (the `PostWakeSchedules` operationId).
+func (c *ClientWithResponses) PostWakeSchedulesWithResponse(ctx context.Context, body PostWakeSchedulesJSONRequestBody, reqEditors ...RequestEditorFn) (*PostWakeSchedulesResponse, error) {
+	rsp, err := c.PostWakeSchedules(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostWakeSchedulesResponse(rsp)
+}
+
+// DeleteWakeSchedulesIdWithResponse Delete a cron wake schedule
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /wake-schedules/{id} (the `DeleteWakeSchedulesId` operationId).
+func (c *ClientWithResponses) DeleteWakeSchedulesIdWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*DeleteWakeSchedulesIdResponse, error) {
+	rsp, err := c.DeleteWakeSchedulesId(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteWakeSchedulesIdResponse(rsp)
+}
+
+// PutWakeSchedulesIdWithBodyWithResponse Update a cron wake schedule
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /wake-schedules/{id} (the `PutWakeSchedulesId` operationId).
+func (c *ClientWithResponses) PutWakeSchedulesIdWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutWakeSchedulesIdResponse, error) {
+	rsp, err := c.PutWakeSchedulesIdWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutWakeSchedulesIdResponse(rsp)
+}
+
+// PutWakeSchedulesIdWithResponse Update a cron wake schedule
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /wake-schedules/{id} (the `PutWakeSchedulesId` operationId).
+func (c *ClientWithResponses) PutWakeSchedulesIdWithResponse(ctx context.Context, id Id, body PutWakeSchedulesIdJSONRequestBody, reqEditors ...RequestEditorFn) (*PutWakeSchedulesIdResponse, error) {
+	rsp, err := c.PutWakeSchedulesId(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutWakeSchedulesIdResponse(rsp)
+}
+
+// PostWakeSchedulesIdTriggerWithResponse Run a cron wake schedule now
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /wake-schedules/{id}/trigger (the `PostWakeSchedulesIdTrigger` operationId).
+func (c *ClientWithResponses) PostWakeSchedulesIdTriggerWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*PostWakeSchedulesIdTriggerResponse, error) {
+	rsp, err := c.PostWakeSchedulesIdTrigger(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostWakeSchedulesIdTriggerResponse(rsp)
 }
 
 // ParseGetAgentsCommandsResponse parses an HTTP response from a GetAgentsCommandsWithResponse call
@@ -34675,6 +36394,166 @@ func ParsePutDevicesIdTagsResponse(rsp *http.Response) (*PutDevicesIdTagsRespons
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDevicesIdWakeResponse parses an HTTP response from a GetDevicesIdWakeWithResponse call
+func ParseGetDevicesIdWakeResponse(rsp *http.Response) (*GetDevicesIdWakeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDevicesIdWakeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WakeStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostDevicesIdWakeResponse parses an HTTP response from a PostDevicesIdWakeWithResponse call
+func ParsePostDevicesIdWakeResponse(rsp *http.Response) (*PostDevicesIdWakeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostDevicesIdWakeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest WakeAttempt
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDevicesIdWakeAttemptsResponse parses an HTTP response from a GetDevicesIdWakeAttemptsWithResponse call
+func ParseGetDevicesIdWakeAttemptsResponse(rsp *http.Response) (*GetDevicesIdWakeAttemptsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDevicesIdWakeAttemptsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WakeAttemptList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutDevicesIdWakeConfigResponse parses an HTTP response from a PutDevicesIdWakeConfigWithResponse call
+func ParsePutDevicesIdWakeConfigResponse(rsp *http.Response) (*PutDevicesIdWakeConfigResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutDevicesIdWakeConfigResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WakeConfig
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	}
 
@@ -37821,6 +39700,209 @@ func ParsePostUsersIdResetPasswordResponse(rsp *http.Response) (*PostUsersIdRese
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWakeSchedulesResponse parses an HTTP response from a GetWakeSchedulesWithResponse call
+func ParseGetWakeSchedulesResponse(rsp *http.Response) (*GetWakeSchedulesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWakeSchedulesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WakeScheduleList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostWakeSchedulesResponse parses an HTTP response from a PostWakeSchedulesWithResponse call
+func ParsePostWakeSchedulesResponse(rsp *http.Response) (*PostWakeSchedulesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostWakeSchedulesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest WakeSchedule
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteWakeSchedulesIdResponse parses an HTTP response from a DeleteWakeSchedulesIdWithResponse call
+func ParseDeleteWakeSchedulesIdResponse(rsp *http.Response) (*DeleteWakeSchedulesIdResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteWakeSchedulesIdResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutWakeSchedulesIdResponse parses an HTTP response from a PutWakeSchedulesIdWithResponse call
+func ParsePutWakeSchedulesIdResponse(rsp *http.Response) (*PutWakeSchedulesIdResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutWakeSchedulesIdResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WakeSchedule
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostWakeSchedulesIdTriggerResponse parses an HTTP response from a PostWakeSchedulesIdTriggerWithResponse call
+func ParsePostWakeSchedulesIdTriggerResponse(rsp *http.Response) (*PostWakeSchedulesIdTriggerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostWakeSchedulesIdTriggerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest WakeAttempt
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	}
 

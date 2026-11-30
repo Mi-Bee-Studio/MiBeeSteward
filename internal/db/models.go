@@ -29,6 +29,7 @@ type AgentStatus struct {
 	ScansTotal         int64     `json:"scans_total"`
 	FingerprintRev     string    `json:"fingerprint_rev"`
 	SupportedModules   string    `json:"supported_modules"`
+	SupportedCommands  string    `json:"supported_commands"`
 	LastSourceIp       string    `json:"last_source_ip"`
 	SntpOffsetMs       float64   `json:"sntp_offset_ms"`
 	LastReportAt       time.Time `json:"last_report_at"`
@@ -252,6 +253,20 @@ type DeviceTag struct {
 	DeviceID  int64     `json:"device_id"`
 	TagID     int64     `json:"tag_id"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type DeviceWakeConfig struct {
+	DeviceID          int64      `json:"device_id"`
+	Enabled           int64      `json:"enabled"`
+	MacOverride       string     `json:"mac_override"`
+	BroadcastOverride string     `json:"broadcast_override"`
+	Port              int64      `json:"port"`
+	WakeCapability    string     `json:"wake_capability"`
+	VerifiedAt        *time.Time `json:"verified_at"`
+	LastWakeResult    string     `json:"last_wake_result"`
+	LastWakeAt        *time.Time `json:"last_wake_at"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
 }
 
 type Document struct {
@@ -700,4 +715,41 @@ type Vlan struct {
 	NetworkID   *int64     `json:"network_id"`
 	FirstSeen   *time.Time `json:"first_seen"`
 	LastSeen    *time.Time `json:"last_seen"`
+}
+
+type WakeAttempt struct {
+	ID             int64      `json:"id"`
+	DeviceID       int64      `json:"device_id"`
+	RequestedBy    *int64     `json:"requested_by"`
+	Source         string     `json:"source"`
+	ScheduleID     *int64     `json:"schedule_id"`
+	SenderKind     string     `json:"sender_kind"`
+	SenderID       string     `json:"sender_id"`
+	Mac            string     `json:"mac"`
+	Ip             string     `json:"ip"`
+	Broadcast      string     `json:"broadcast"`
+	Port           int64      `json:"port"`
+	Status         string     `json:"status"`
+	Error          string     `json:"error"`
+	AgentCommandID *int64     `json:"agent_command_id"`
+	CreatedAt      time.Time  `json:"created_at"`
+	SentAt         *time.Time `json:"sent_at"`
+	OnlineAt       *time.Time `json:"online_at"`
+	CompletedAt    *time.Time `json:"completed_at"`
+}
+
+type WakeSchedule struct {
+	ID            int64      `json:"id"`
+	DeviceID      int64      `json:"device_id"`
+	Name          string     `json:"name"`
+	CronExpr      string     `json:"cron_expr"`
+	Timezone      string     `json:"timezone"`
+	Enabled       int64      `json:"enabled"`
+	NextRunAt     *time.Time `json:"next_run_at"`
+	LastRunAt     *time.Time `json:"last_run_at"`
+	LastAttemptID *int64     `json:"last_attempt_id"`
+	LastStatus    string     `json:"last_status"`
+	CreatedBy     *int64     `json:"created_by"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
 }

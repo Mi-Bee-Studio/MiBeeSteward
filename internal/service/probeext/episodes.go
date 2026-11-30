@@ -746,7 +746,7 @@ func parseRFC3339(s string) time.Time {
 // direct delegation, kept for one seam.
 func TargetCategoryOf(t db.ProbeTarget) string { return probetarget.TargetCategory(t) }
 
-// --- Store row plumbing (raw SQL, same single-conn regime) ----------------
+// --- Store row plumbing (raw SQL, same WAL pool regime) --------------------
 
 // sqlQuerier is the read slice EpisodeService needs from the main DB
 // (satisfied by *sql.DB and dbopen.BusyRetry alike).

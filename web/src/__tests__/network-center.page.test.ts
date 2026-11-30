@@ -6,6 +6,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
+import { api } from '$lib/api/client';
 
 // Mutable fixture, readable inside the hoisted vi.mock factory. Shapes follow
 // the real API responses (networks / devices / probe-quality / probe-egress /
@@ -100,5 +101,26 @@ describe('Network Center page', () => {
     await fireEvent.click(assetBtn);
     await waitFor(() => expect(container.textContent).toContain('pc-a'));
     expect(container.textContent).toContain('lan-62');
+  });
+
+  // Regression: loadAll() used to await every secondary source before
+  // clearing `loading`, so one slow request (the egress/path reads share
+  // probe_ext.db with the retention sweep) held the WHOLE page on the
+  // loading placeholder while /networks had answered in milliseconds.
+  it('renders the network list even while a slow secondary source hangs', async () => {
+    const apiGet = vi.mocked(api.get);
+    const original = apiGet.getMockImplementation();
+    apiGet.mockImplementation((url: string) => {
+      if (url.startsWith('/networks')) return Promise.resolve({ networks: h.networks });
+      if (url.startsWith('/probe-egress')) return new Promise<never>(() => {}); // never settles
+      return Promise.resolve({});
+    });
+    try {
+      const { container } = render(NetworkCenter);
+      await waitFor(() => expect(container.textContent).toContain('lan-62'));
+      expect(container.querySelector('.nc-loading')).toBeNull();
+    } finally {
+      if (original) apiGet.mockImplementation(original);
+    }
   });
 });

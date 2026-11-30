@@ -106,11 +106,30 @@ CREATE TABLE IF NOT EXISTS probe_phases (
 );
 CREATE INDEX IF NOT EXISTS idx_probe_phases_target ON probe_phases(target_id, vantage, checked_at DESC);
 CREATE INDEX IF NOT EXISTS idx_probe_phases_time ON probe_phases(checked_at);
+
+-- quality_hourly: pre-aggregated hourly quality buckets (#probe-quality/history).
+-- probe_results is the highest-volume probe series (now in probe_history.db,
+-- via the transparent split); aggregating a 7/30-day trend over hundreds of
+-- thousands of raw rows cost seconds per request on ARM boards. The quality
+-- service rolls raw rows into this side table (idempotent upsert per range)
+-- and the history endpoint reads it once it covers the requested window. PK
+-- order (hour, target, vantage) makes the window scan an ordered range.
+-- WITHOUT ROWID keeps it compact.
+CREATE TABLE IF NOT EXISTS quality_hourly (
+    hour TEXT NOT NULL,                -- RFC3339 UTC hour prefix, '2026-11-27T07'
+    target_id INTEGER NOT NULL,        -- probe_targets.id (system matrix members)
+    vantage TEXT NOT NULL,
+    samples INTEGER NOT NULL,          -- all results in the hour
+    ok_count INTEGER NOT NULL,         -- successes
+    lat_count INTEGER NOT NULL,        -- successes with latency_ms > 0 (avg denominator)
+    sum_ms REAL NOT NULL,              -- sum of those latencies
+    PRIMARY KEY (hour, target_id, vantage)
+) WITHOUT ROWID;
 `
 
-// Store is the probe_ext.db handle. Single connection + WAL: writes are
-// low-rate (one batch per egress round / per traced target), the only other
-// readers are the API handlers and the retention sweep.
+// Store is the probe_ext.db handle. A small WAL pool: writes are low-rate
+// (one batch per egress round / per traced target), the other readers are the
+// API handlers and the retention sweep.
 type Store struct {
 	conn *sql.DB
 }
@@ -123,21 +142,32 @@ func OpenStore(dbPath string) (*Store, error) {
 			return nil, fmt.Errorf("create probe_ext db dir: %w", err)
 		}
 	}
-	conn, err := sql.Open("sqlite", dbPath)
+	// PRAGMAs ride the DSN, not a one-off conn.Exec: with a pool, a plain
+	// Exec configures whichever connection served it, leaving the others on
+	// busy_timeout=0 (instant SQLITE_BUSY instead of waiting) and synchronous
+	// defaults. The driver applies `_pragma` to EVERY connection it opens.
+	dsn := dbPath +
+		"?_pragma=journal_mode(WAL)" +
+		"&_pragma=busy_timeout(5000)" +
+		"&_pragma=synchronous(NORMAL)"
+	conn, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open probe_ext db: %w", err)
 	}
-	conn.SetMaxOpenConns(1)
-	conn.SetMaxIdleConns(1)
-	for _, p := range []string{
-		"PRAGMA journal_mode=WAL",
-		"PRAGMA busy_timeout=5000",
-		"PRAGMA synchronous=NORMAL",
-	} {
-		if _, err := conn.Exec(p); err != nil {
-			conn.Close()
-			return nil, fmt.Errorf("probe_ext db pragma %q: %w", p, err)
-		}
+	// A small pool, not one: WAL lets readers run beside the writer, so a slow
+	// statement (the retention sweep's DELETEs, a big history read) no longer
+	// queues EVERY probe_ext API call behind it. With MaxOpenConns(1) a single
+	// multi-second query starved /probe-egress, /probe-paths and
+	// /probe-quality/episodes together — the client's 30s budget expired while
+	// they waited for the one connection, and the 60s UI refresh re-queued them
+	// faster than they drained. Four keeps SQLite's own locking in charge
+	// (busy_timeout above covers writer contention) without opening a herd of
+	// handles on a side database whose writers are all low-rate.
+	conn.SetMaxOpenConns(4)
+	conn.SetMaxIdleConns(4)
+	if err := conn.Ping(); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("probe_ext db ping: %w", err)
 	}
 	if _, err := conn.Exec(extSchema); err != nil {
 		conn.Close()
@@ -396,18 +426,27 @@ func (s *Store) InsertPathSample(ctx context.Context, p PathSample) (int64, erro
 
 // LatestPaths returns the newest sample per (target_id, vantage). Optionally
 // restricted to one vantage ("" = all).
+//
+// The MAX(id) lookup is a set subquery, not a correlated one: the old
+// `WHERE id = (SELECT max(id) ... WHERE p2.target_id = p.target_id ...)` form
+// re-ran the inner lookup once per OUTER ROW, so the cost grew with
+// rows × history-depth-per-group — 75k rows of history already cost ~5.5s, and
+// a month of baseline traces (hundreds of thousands of rows) pushed it past the
+// API client's 30s budget, which is what made /probe-paths time out and, back
+// when probe_ext.db was a single-conn pool, dragged every other probe_ext read
+// down with it. The set form scans the group index once: O(rows) instead of
+// O(rows × depth).
 func (s *Store) LatestPaths(ctx context.Context, vantage string) ([]PathSample, error) {
 	q := `SELECT id, target_id, vantage, target_name, resolved_ip, method, end_state,
 	             reached_ttl, reply_ttl, visible_hops, hops, trigger, err, traced_at
-	      FROM path_samples p
-	      WHERE id = (SELECT max(id) FROM path_samples p2
-	                  WHERE p2.target_id = p.target_id AND p2.vantage = p.vantage`
+	      FROM path_samples
+	      WHERE id IN (SELECT max(id) FROM path_samples`
 	args := []any{}
 	if vantage != "" {
-		q += ` AND p2.vantage = ?`
+		q += ` WHERE vantage = ?`
 		args = append(args, vantage)
 	}
-	q += `) ORDER BY target_name, vantage`
+	q += ` GROUP BY target_id, vantage) ORDER BY target_name, vantage`
 	return s.queryPaths(ctx, q, args...)
 }
 
@@ -443,16 +482,37 @@ func (s *Store) queryPaths(ctx context.Context, q string, args ...any) ([]PathSa
 	return out, rows.Err()
 }
 
-// Prune deletes rows older than the given RFC3339 cutoff (retention sweep).
+// pruneBatch is one retention-sweep DELETE's row budget. Each batch commits
+// before the next starts, so the side database's write lock is released
+// between them instead of being held for one statement the size of the
+// backlog (which could run for minutes on first boot after an upgrade).
+const pruneBatch = 5000
+
+// Prune deletes rows older than the given RFC3339 cutoff (retention sweep),
+// in bounded batches (see pruneBatch).
 func (s *Store) Prune(ctx context.Context, cutoff string) error {
 	for _, t := range []struct{ table, col string }{
 		{"egress_rounds", "round_at"},
 		{"path_samples", "traced_at"},
 		{"probe_phases", "checked_at"},
 	} {
-		if _, err := s.conn.ExecContext(ctx,
-			`DELETE FROM `+t.table+` WHERE `+t.col+` < ?`, cutoff); err != nil {
-			return fmt.Errorf("prune %s: %w", t.table, err)
+		for {
+			if err := ctx.Err(); err != nil {
+				return fmt.Errorf("prune %s: %w", t.table, err)
+			}
+			res, err := s.conn.ExecContext(ctx,
+				`DELETE FROM `+t.table+` WHERE rowid IN (
+				     SELECT rowid FROM `+t.table+` WHERE `+t.col+` < ? LIMIT ?)`, cutoff, pruneBatch)
+			if err != nil {
+				return fmt.Errorf("prune %s: %w", t.table, err)
+			}
+			n, err := res.RowsAffected()
+			if err != nil {
+				return fmt.Errorf("prune %s: %w", t.table, err)
+			}
+			if n < pruneBatch {
+				break
+			}
 		}
 	}
 	return nil

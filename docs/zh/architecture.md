@@ -106,10 +106,7 @@ SvelteKit 5 SPA，通过 `web/embed.go`（`//go:embed all:dist`）嵌入。Tailw
 
 
 
-SQLite（`modernc.org/sqlite` 纯 Go 驱动，CGO-free），WAL 模式，主连接池 `MaxOpenConns=16`（`busy_timeout=5000`）。心跳结果写入**独立的** SQLite 文件 `data/heartbeat.db`（单连接、批量写），拨测扩展写入 `data/probe_ext.db`，避免高频记录与主库竞争。sqlc 从 `db/queries/*.sql` 生成类型安全的 Go 代码。默认路径：`./data/mibee.db`。**模式仅在首次建库时应用**：嵌入的 `schema.sql` 是唯一 DDL 来源，首次创建数据库时整体应用并以 `PRAGMA user_version` 盖章；版本不符的已有库启动即拒并给出指引，不做原地升级。切勿直接编辑 `internal/db/*.go`--修改 SQL 后重新生成。
-
-数据生命周期由内置 `backup` / `verify-backup` / `restore` 命令管理：备份包覆盖全部顶层 SQLite 文件、上传/指纹/实例身份与配置，带 SHA-256、SQLite 完整性和 schema 版本清单。核心 schema 保持稳定、旁路数据采用附加式演进；跨核心 schema 时先备份，再用新库重扫，不恢复复杂的旧迁移链。
-
+SQLite（`modernc.org/sqlite` 纯 Go 驱动，CGO-free），WAL 模式，主连接池 `MaxOpenConns=16`（`busy_timeout=5000`）。部署由 `data/` 下的一组数据库文件组成：`mibee.db`（主库：资产、扫描、变更、探测目标）、`heartbeat.db`（单连接、批量写，避免高频心跳记录与主库竞争）、`probe_ext.db`（出口回显、路径追踪、分阶段计时、质量预聚合）与 `probe_history.db`（两条只追加的探测序列 `probe_results` + `vantage_hostnet`；应用连接在每个池连接上自动 ATTACH 并以 TEMP VIEW + INSTEAD OF 触发器遮蔽同名表，查询无需改动，大表及其索引移出主文件；启动时一次性把主库旧数据迁出）。sqlc 从 `db/queries/*.sql` 生成类型安全的 Go 代码。默认路径：`./data/mibee.db`。**模式仅在首次建库时应用**：嵌入的 `schema.sql` 是唯一 DDL 来源，首次创建数据库时整体应用并以 `PRAGMA user_version` 盖章；版本不符的已有库启动即拒并给出指引，不做原地升级。切勿直接编辑 `internal/db/*.go`--修改 SQL 后重新生成。
 
 
 ## 扫描引擎 v2

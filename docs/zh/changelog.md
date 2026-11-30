@@ -8,16 +8,26 @@
 ## [Unreleased]
 
 ### Added
+
 - **可信 Identity v1 治理与中心侧因果时间线（SCHEMA v13——升级需重建数据库）**：operator/admin 显式软合并并持久化撤销，人工批准 MAC 别名注册表，以及中心侧 DHCP 租约/ARP 缓存观测时间线。候选分数仍只作建议，绝不触发写入。合并来源行及全部历史在独立的 `identity_merged_into` 墓碑下保留；归档恢复、扫描器身份解析、清理与对账共同遵守该状态。请求体中的每个参与者都做范围/来源校验，撤销拒绝在册 IP 槽位冲突，撤销别名与撤销合并仍保留历史。身份页新增治理控件，设备身份视图新增因果时间线并明确 ARP 缓存注意事项。OpenAPI、sqlc 模型、双生成客户端与 en/zh 文档同步。**升级注记：SchemaVersion 12 → 13——备份 → 新库 → 重扫；治理/观测历史不迁移。**
 - **可选 AI Copilot 基座与诊断证据解释（#788，SCHEMA v12——升级需重建数据库）**：为云 OpenAI 与本地/私网 OpenAI-compatible 端点提供默认关闭的 Provider 抽象；关闭时无客户端、worker 或外网请求。首个功能只显式解释既有确定性诊断证据，无工具、无写路径。typed allowlist 去除直接标识符/自由文本，只发送请求内假名、计数、活性/时间桶、finding code 与 evidence kind；模型每个 finding/evidence 引用都对照确定性诊断校验。Provider 调用有总 deadline、并发/同设备 single-flight 限制，以及仅计数的持久化 UTC 日请求/token 账本；审计只记元数据/哈希，绝不记提示词/响应/密钥。管理员「设置 → AI 与隐私」不保存密钥（仅 YAML/env），operator 显式触发解释，Provider 故障/额度/超时不影响核心诊断 API。OpenAPI、双生成客户端与 en/zh 文档同步。**升级注记：SchemaVersion 11 → 12——备份 → 新库 → 重扫；AI 设置/用量不迁移。**
 - **可验证的数据生命周期备份包（#786）**：新增内置 `backup` / `verify-backup` / `restore`，把全部顶层 SQLite 库及 uploads/fingerprints/instance-id/config 打入带 SHA-256、SQLite 完整性和 schema 版本的 manifest 备份包。恢复前完整校验、目标旁暂存、保留旧数据、支持 dry-run，默认拒绝跨核心 schema 恢复；`scripts/backup.sh` 改为零 `sqlite3` 依赖的兼容包装器。
 - **可信资产身份审查（#781）**：在既有管线已持久化的事实上构建只读身份投影与候选队列——规范化主机名、当前/别名 MAC、序列号、叶证书 TLS 指纹、活动时间窗重叠与反证。仅有 IP、厂商/型号或 OUI 绝不产生候选；畸形/占位信号会被拒绝。新增 `GET /api/v1/identity/candidates` 与 `GET /api/v1/devices/{id}/identity`，遵守能力与网络授权，支持可解释置信度过滤/分页；只有未过滤的全局清单查询才刷新进程级身份指标。资产场所新增身份审查标签页与设备详情身份标签页；设备列表以一次服务端批量请求取得当前页全部徽章，匹配仍针对完整授权清单而非仅可见页。严格仅供审查：不自动合并/拆分/改名/下发配置，无 schema 变更。OpenAPI、双生成客户端与 en/zh 文档同步。
+- **质量历史：7/30 天趋势预聚合——4.4 秒变成一次范围读**：`/api/v1/probe-quality/history` 过去每次请求都对原始 `probe_results`（主库行数最高的序列，约 3.5 万行/天）做 `GROUP BY`——在 Orange Pi 中心实测 `days=7` 4.4 秒、`days=30` 4.6 秒，且随保留期增长而变慢。现在 `probe_ext.db` 旁路库新增附加式表 `quality_hourly`，按（小时、目标、视角）保存样本数/成功数/延迟和；质量服务首启后台回填最多 30 天（幂等 upsert），之后每 5 分钟重聚合最近几小时。`History` 在覆盖窗口时读预聚合表，表为空/回填中/落后时回退原始查询——响应结构与判定链完全不变。测试固定小时桶与天桶的「预聚合 = 实时」等价性、重聚合幂等性与覆盖门控。
+
+### Changed
+- **数据库拆分：探测历史独立成库（`probe_history.db`）**：两条只追加的探测序列——`probe_results`（8 天数据即 28MB 表 + 53MB 索引）与 `vantage_hostnet`——此前主导了主库的体积与写入压力。现在它们位于 `data/probe_history.db`。拆分对应用透明：主连接在每个池连接上 ATTACH 该旁路文件，并以 TEMP VIEW + INSTEAD OF INSERT/UPDATE/DELETE 触发器遮蔽同名表，因此所有 sqlc 查询（包括与 `probe_targets` 的 JOIN）与分批保留清理都无需改动。首启在单个事务中把主库旧数据迁出（按 id `INSERT OR IGNORE` 复制，逐表计数校验通过后才删除旧行）——幂等，崩溃不会丢源数据。旁路库沿用 heartbeat/probe_ext 模式（附加式 DDL、不动 SchemaVersion）。维护流程现在会 checkpoint 每个附加 schema，并以 `probe_history` 标签上报旁路文件大小；备份脚本覆盖全部四个数据库文件。测试中心实测：迁移 + VACUUM 后主文件 108MB → 约 20MB，探测行与索引进入约 110MB 的旁路文件（历史完整保留）。
+- **保留期：agent 命令队列与最宽的两条探测序列有了各自的窗口**：`agent_commands` 此前完全没有清理——繁忙中心每天入队约 1.5k 条 probe/egress 计划，每条完成行还保留多 KB 的计划 payload（8 天 40.2MB，约 +4.5MB/天）。现在完成时清空 payload（它只在排队时有意义，结果行保留），终态行（`done`/`failed`）超过 `retention.agent_commands_days`（默认 7 天）分批删除；pending/acknowledged 是排队中的工作，永不清扫。`probe_phases` 与 `vantage_hostnet` 不再跟随 30 天的探测历史，改用各自更紧的窗口（`retention.probe_phases_days`、`retention.vantage_hostnet_days`，默认均 7 天）——按当前行率，它们 30 天稳态将分别达到约 75MB 与 170MB。出口/路径采样继续使用 `retention.probe_ext_days`（30 天）。所有清理保持分批。
 
 ### Fixed
 - **生产可信化 P0——公开占位凭据与可预测 HA JWT（#785）**：启动校验现在拒绝已知公开模板占位 JWT/管理员密钥；生产与 Docker 模板不再携带可直接使用的公开默认值；Home Assistant 首次启动生成密码学随机 JWT，以 0600 持久化到 `/data/steward/`，重启复用。
 - **生产可信化 P0——Rust Agent 发布语料真正内嵌（#783）**：指纹 YAML 与 SNMP 表编译进二进制，不再运行时读取构建机 `CARGO_MANIFEST_DIR`；新增 `mibee-agent fingerprint-check`，在无配置/源码树时验证内嵌语料，CI 与发布均从空工作目录执行。
 - **生产可信化 P0——Helm 运行时契约（#782）**：配置挂载到 `/app/configs/config.yaml`，全部权威状态挂载到 `/data`，existing secret/claim 下 PVC 选择正确，容器以 non-root 且禁止权限提升运行。
 - **生产可信化 P0——2FA challenge 与 closed scope（#787）**：2FA verify 现在要求绑定密码验证成功的一次性短时 challenge，执行尝试次数/账户锁定检查，不再信任客户端 `user_id`；closed 模式授权 DB 故障时 fail-closed。
+- **设备详情：同一端口两个服务让页面永远停在骨架屏**：带标签页的详情页用端口作为 detected_services 的 keyed `{#each}` 键；真实设备在 8080 上同时上报 `http` 与 `onvif`，Svelte 抛 `each_key_duplicate` 中断整次更新——标签栏没有提交，页面永远停在 `<PageSkeleton type="detail">`，而所有 API 其实都在 13–28ms 内返回。现在 key 改为完整身份元组（端口/协议/名称/版本）并去掉完全重复项；扫描发现面板与标签芯片做同样去重。新增回归测试：种入两个 8080 服务并断言页面正常渲染。
+- **拨测：vantage 状态单元格把自己的标记当文本打印**：逐视角行由 `html` 构建后再插入另一个 `html` 模板，而 `html()` 会转义每个插值，于是单元格显示字面量 `<div class="space-y-0.5">…`。三处嵌套改为在纯模板里拼接「已转义片段」（只允许受信任的字面量），并由回归测试固定（旧写法必失败）。同一轮：ECharts tooltip 转义目标名/解析 IP，表格中创建探针的 title 属性也做了转义。
+- **网络中心：网络列表不再等待探测旁路库**：`loadAll()` 之前要等所有次要数据源（设备/质量/出口/矩阵/机队）返回后才清 `loading`，一个慢的 `/probe-egress` 就让整页停在「加载」，而 `/networks` 其实几毫秒就返回了。现在网络列表一落地就渲染，其余面板异步填充（各消费方均 null-safe）。拨测页把三个 probe_ext 读（`egress`/`paths`/`episodes`）限制在 10 秒，旁路库卡住时一个刷新周期内就显示超时，而不是耗尽 30 秒默认值。
+- **agent 命令完成时清空计划 payload**：见上面的保留期条目——这是止住主库最大无界表增长的关键。
 
 ## [0.10.0] - 2026-11-24
 

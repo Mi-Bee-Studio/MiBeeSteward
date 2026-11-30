@@ -944,7 +944,7 @@ import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '$lib/chart
 								? d.ip_address
 								: undefined,
 						status: 'offline',
-						href: `/devices?search=${d.name || d.ip_address}`
+						href: `/devices?search=${encodeURIComponent(d.name || d.ip_address)}`
 					}))
 				});
 				break;
@@ -1555,7 +1555,7 @@ import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '$lib/chart
 								     as subtitle + search term — suppress it here exactly like
 								     the widget card, and search by the label instead. -->
 								{@const searchable = !dev.ip_address.startsWith('#park:') && label !== dev.ip_address ? dev.ip_address : label}
-								<a href={`/devices?search=${searchable}`} class="flex items-center justify-between px-2 py-2 hover:bg-surface-2 rounded transition-colors">
+								<a href={`/devices?search=${encodeURIComponent(searchable)}`} class="flex items-center justify-between px-2 py-2 hover:bg-surface-2 rounded transition-colors">
 									<div class="flex items-center gap-2 min-w-0">
 										<span class="inline-block w-2 h-2 rounded-full bg-error shrink-0"></span>
 										<span class="text-sm truncate" title={dev.ip_address.startsWith('#park:') ? m['devices.Parked Hint']() : undefined}>{label}</span>

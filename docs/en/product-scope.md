@@ -38,6 +38,7 @@ The differentiation is **identity inference accuracy and breadth**: recognizing 
 - **Device config backup**, scheduled SSH running-config pulls (Oxidized/RANCID-style), versioned + diffed; config changes feed the change-detection engine. Network-ops workflow on top of the device registry, not configuration management (nothing is pushed to devices).
 - **Synthetic probing**, blackbox-style periodic probing of explicitly configured external endpoints (availability/latency/cert expiry) with device binding for discovered services, reusing the TLS inventory capability beyond the LAN; plus a per-network egress-quality verdict from the same engine.
 - **Change notifications**, rule-driven routing of device/config change events to webhook/email channels; a delivery hop, not an alerting engine (no thresholds, no silences, no routing trees).
+- **Wake-on-LAN**, send a standard magic packet to a registered device that supports WoL (manual + cron-scheduled): the center sends directly when the target is on-link, otherwise the network agent sends it; the result feeds a closed-loop verification. Boundary: only the standard wake packet, no IPMI/Redfish, smart plugs, or remote shutdown; remote P2P + mobile app is a reserved paid capability, this release is LAN-only.
 - **Prometheus outlet**, `/metrics` (asset state gauges + heartbeat counters) + `/sd` (HTTP service discovery for auto-registering assets in Prometheus)
 - **Single-binary deploy**, zero runtime deps, CGO-free, cross-compiles to linux/amd64 + arm64
 

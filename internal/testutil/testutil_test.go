@@ -67,6 +67,7 @@ func TestSetupTestDBFromSchema(t *testing.T) {
 		"device_speaks_with",
 		"device_systems",
 		"device_tags",
+		"device_wake_configs",
 		"devices",
 		"documents",
 		"heartbeat_configs",
@@ -100,6 +101,8 @@ func TestSetupTestDBFromSchema(t *testing.T) {
 		"users",
 		"vantage_hostnet",
 		"vlans",
+		"wake_attempts",
+		"wake_schedules",
 	}
 	require.Equal(t, expected, tables)
 }

@@ -11,12 +11,14 @@ package probetarget
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"mibee-steward/internal/config"
@@ -106,6 +108,24 @@ type QualityService struct {
 	// merge happens at the point of use (ADR-035 pattern).
 	settings SettingsGetter
 	logger   *slog.Logger
+	// rollupMain/rollupExt enable the pre-aggregated history path
+	// (quality_rollup.go). nil = live SQL aggregation (tests, and any
+	// instance without the probe_ext side store). The main handle is the
+	// read-only slice because routes passes the BusyRetry wrapper there.
+	rollupMain rollupQuerier
+	rollupExt  *sql.DB
+	// historyCache memoizes rollup-served reports for a minute: the verdict
+	// chain still costs ~0.8s for a 7-day/1k-point report on an ARM board, and
+	// toggling 7d/30d or reopening the panel should not repay that. Only
+	// rollup-served reports are cached, so the live fallback path (and tests
+	// that assert it) always computes fresh.
+	historyMu    sync.Mutex
+	historyCache map[int]historyCacheEntry
+}
+
+type historyCacheEntry struct {
+	at     time.Time
+	report QualityHistoryReport
 }
 
 func NewQualityService(queries *db.Queries, cfg config.ProbeQualityConfig, logger *slog.Logger) *QualityService {

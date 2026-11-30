@@ -72,24 +72,41 @@
 
 	async function loadAll() {
 		loading = true; error = '';
+		let nets;
 		try {
-			const nets = await api.get<{ networks: NetRow[] }>('/networks');
-			networks = nets.networks || [];
-			// Best-effort secondary sources: a blocked probe endpoint degrades only
-			// its own panel, never the whole network list (the established posture).
-			await Promise.all([
-				api.get<{ devices: DeviceRow[]; total: number }>('/devices?limit=500')
-					.then(r => { devices = r.devices || []; }).catch(() => {}),
-				api.get<QualityReport>('/probe-quality?window=30').then(r => { quality = r; }).catch(() => {}),
-				api.get<EgressReport>('/probe-egress').then(r => { egress = r; }).catch(() => {}),
-				api.get<MatrixReport>('/probe-matrix?window=30').then(r => { matrix = r; }).catch(() => {}),
-				api.get<{ agents: FleetAgent[] }>('/agents/status').then(r => { fleet = r.agents || []; }).catch(() => {})
-			]);
+			nets = await api.get<{ networks: NetRow[] }>('/networks');
 		} catch (err) {
 			error = err instanceof Error ? err.message : String(err);
-		} finally {
 			loading = false;
+			return;
 		}
+		networks = nets?.networks || [];
+		// Show the network list the moment it lands. The sources below are
+		// best-effort enrichments (quality / egress / matrix / fleet) that fill
+		// their own panels as they arrive — every one of them is null-safe in the
+		// template. Awaiting them before clearing `loading` held the WHOLE page
+		// on "加载" for the slowest request: /probe-egress shares probe_ext.db
+		// with the path history and the retention sweep, so it can spend the
+		// client's entire 30s budget while /networks answers in milliseconds.
+		// That is the posture the comment below always claimed; now the code
+		// matches it.
+		loading = false;
+		await loadEnrichment();
+	}
+
+	async function loadEnrichment() {
+		// /probe-egress reads the probe_ext side database, which is the one
+		// source here that can stall behind the path tracer / retention sweep.
+		// Bound it at 10s: it only feeds the egress panel, and failing fast
+		// keeps the 60s-refresh budget from stacking hung requests.
+		await Promise.all([
+			api.get<{ devices: DeviceRow[]; total: number }>('/devices?limit=500')
+				.then(r => { devices = r.devices || []; }).catch(() => {}),
+			api.get<QualityReport>('/probe-quality?window=30').then(r => { quality = r; }).catch(() => {}),
+			api.get<EgressReport>('/probe-egress', { timeoutMs: 10_000 }).then(r => { egress = r; }).catch(() => {}),
+			api.get<MatrixReport>('/probe-matrix?window=30').then(r => { matrix = r; }).catch(() => {}),
+			api.get<{ agents: FleetAgent[] }>('/agents/status').then(r => { fleet = r.agents || []; }).catch(() => {})
+		]);
 	}
 
 	function netName(id: number | null): string {

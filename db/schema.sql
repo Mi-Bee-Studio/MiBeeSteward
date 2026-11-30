@@ -821,6 +821,12 @@ CREATE TABLE IF NOT EXISTS agent_status (
     -- ('icmp,http,tls,tcp,dns'); '' = legacy agent that never reported
     -- capabilities (dispatcher treats it as the historical set icmp/http/tls).
     supported_modules TEXT NOT NULL DEFAULT '',
+    -- Command names this agent binary can execute, comma-separated
+    -- ('scan,probe,egress,gateway_probe,wake,...'); '' = legacy agent that
+    -- never declared command capabilities (the wake dispatcher treats that as
+    -- "no wake support" rather than optimistically queueing a command the
+    -- agent will fail with "unknown command").
+    supported_commands TEXT NOT NULL DEFAULT '',
     -- Last report's source address as the center saw it (#747): the peer
     -- address for the mesh-matrix autogen (agent-to-agent and
     -- center-to-agent icmp targets). '' until the first report lands.
@@ -950,6 +956,12 @@ CREATE INDEX IF NOT EXISTS idx_probe_targets_device ON probe_targets(device_id);
 -- a monotonic suffix that breaks SQLite date() - same lesson as
 -- heartbeat_results. The TLS summary columns let the history view chart
 -- certificate expiry over time without joining probe_tls_certs.
+-- NOTE: at runtime this table is shadowed by a TEMP VIEW onto
+-- data/probe_history.db (internal/probehist + dbopen.OpenWithAttach): the app
+-- handle attaches the side database on every pooled connection, so inserts,
+-- reads and the retention delete all land there. The DDL stays here because
+-- schema.sql remains the canonical shape for fresh databases, sqlc and tests;
+-- the copies in main are left empty (legacy rows are migrated out on boot).
 CREATE TABLE IF NOT EXISTS probe_results (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     target_id INTEGER NOT NULL REFERENCES probe_targets(id) ON DELETE CASCADE,
@@ -984,6 +996,9 @@ CREATE INDEX IF NOT EXISTS idx_probe_results_target_vantage_time ON probe_result
 -- few samples per vantage, retention sweeps the rest. Raw counters are stored
 -- (deltas computed center-side between consecutive rows; a counter going
 -- backwards = interface reset, treated as reset not regression).
+-- NOTE: shadowed at runtime by a TEMP VIEW onto data/probe_history.db (see the
+-- probe_results note above). The DDL keeps the canonical shape for fresh
+-- databases, sqlc and tests; application traffic lands in the side database.
 CREATE TABLE IF NOT EXISTS vantage_hostnet (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     vantage TEXT NOT NULL,                       -- 'agent:{agent_id}'
@@ -1218,3 +1233,81 @@ CREATE INDEX IF NOT EXISTS idx_identity_observations_ip_time
     ON identity_observations(ip_address, observed_at DESC);
 CREATE INDEX IF NOT EXISTS idx_identity_observations_correlation
     ON identity_observations(correlation_key, observed_at);
+-- === Wake-on-LAN (LAN wake / scheduled wake) ===
+-- The wake feature is an ACTION on the asset ledger, not a power-management
+-- subsystem: it sends a standard magic packet from the center or from an agent
+-- on the target's L2 segment, then observes whether the device comes back.
+-- Remote wake (P2P + mobile app, paid entitlement) is a reserved sender kind;
+-- it is gated by wake.remote.enabled and is not implemented in this release.
+
+-- Per-device wake overrides. A missing row means "all defaults": MAC from
+-- devices.mac_address (falling back to scan_mac), port from wake.default_port,
+-- sender auto-resolved from the device IP. The capability columns are
+-- EVIDENCE, not configuration: 'verified' is stamped only after a wake attempt
+-- is followed by an observed online transition; 'failed' means the last
+-- attempt was sent but no online transition was observed (it is NOT proof the
+-- device lacks WoL support).
+CREATE TABLE IF NOT EXISTS device_wake_configs (
+    device_id INTEGER PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    mac_override TEXT NOT NULL DEFAULT '',
+    broadcast_override TEXT NOT NULL DEFAULT '',
+    port INTEGER NOT NULL DEFAULT 9,
+    wake_capability TEXT NOT NULL DEFAULT 'unknown' CHECK(wake_capability IN ('unknown', 'verified', 'failed')),
+    verified_at DATETIME,
+    last_wake_result TEXT NOT NULL DEFAULT '',
+    last_wake_at DATETIME,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- One row per wake request (manual or scheduled). status is a small state
+-- machine: queued -> sent -> online; queued -> expired (agent never picked it
+-- up before the TTL); queued/sent -> failed; sent -> timeout (no observed
+-- online transition within wake.verify_timeout_seconds). `online_at` is the
+-- observed transition time, not the moment the device replied.
+CREATE TABLE IF NOT EXISTS wake_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    requested_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    source TEXT NOT NULL DEFAULT 'manual' CHECK(source IN ('manual', 'schedule')),
+    schedule_id INTEGER,
+    sender_kind TEXT NOT NULL DEFAULT '',       -- center | agent | remote
+    sender_id TEXT NOT NULL DEFAULT '',         -- agent id, '' for center
+    mac TEXT NOT NULL DEFAULT '',
+    ip TEXT NOT NULL DEFAULT '',
+    broadcast TEXT NOT NULL DEFAULT '',
+    port INTEGER NOT NULL DEFAULT 9,
+    status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued', 'sent', 'online', 'timeout', 'failed', 'expired')),
+    error TEXT NOT NULL DEFAULT '',
+    agent_command_id INTEGER REFERENCES agent_commands(id) ON DELETE SET NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    sent_at DATETIME,
+    online_at DATETIME,
+    completed_at DATETIME
+);
+CREATE INDEX IF NOT EXISTS idx_wake_attempts_device ON wake_attempts(device_id, id);
+CREATE INDEX IF NOT EXISTS idx_wake_attempts_status ON wake_attempts(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_wake_attempts_agent_command ON wake_attempts(agent_command_id);
+
+-- Cron-driven wake schedules. The DB is the source of truth; the service's
+-- in-memory ticker only evaluates due rows. next_run_at is stored in UTC.
+-- last_status is a compact human-readable result ('queued', 'skipped_online',
+-- 'failed: …', …); the attempt row carries the full outcome.
+CREATE TABLE IF NOT EXISTS wake_schedules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    name TEXT NOT NULL DEFAULT '',
+    cron_expr TEXT NOT NULL,
+    timezone TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    next_run_at DATETIME,
+    last_run_at DATETIME,
+    last_attempt_id INTEGER REFERENCES wake_attempts(id) ON DELETE SET NULL,
+    last_status TEXT NOT NULL DEFAULT '',
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_wake_schedules_due ON wake_schedules(enabled, next_run_at);
+CREATE INDEX IF NOT EXISTS idx_wake_schedules_device ON wake_schedules(device_id);

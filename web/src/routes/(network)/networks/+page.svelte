@@ -251,9 +251,14 @@
 				const lastUsed = row.agent_last_used_at as string | null | undefined;
 				const stale = row.agent_stale === true;
 				const when = lastUsed ? formatDateTime(lastUsed) : '';
+				// Built with html`` so the title attribute (and the timestamp)
+				// get escaped — a raw template here would let a quote in the
+				// translation close the attribute early.
 				const state = stale
-					? `<span class="ml-2 text-xs text-warning" title="${m['networks.Agent Stale Desc']()}">● ${m['networks.Agent Stale']()} · ${when}</span>`
-					: (when ? `<span class="ml-2 text-xs text-text-muted">${when}</span>` : '');
+					? html`<span class="ml-2 text-xs text-warning" title="${m['networks.Agent Stale Desc']()}">● ${m['networks.Agent Stale']()} · ${when}</span>`
+					: (when ? html`<span class="ml-2 text-xs text-text-muted">${when}</span>` : '');
+				// html`` output is an ordinary string: concatenating it with `+`
+				// does not re-escape, so the badge + state compose as-is.
 				return html`<span class="text-xs px-2 py-0.5 rounded-full bg-accent/10 text-accent font-mono">${v}</span>` + state;
 			}
 		},
