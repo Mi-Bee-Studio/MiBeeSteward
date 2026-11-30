@@ -43,6 +43,11 @@ pub struct AgentMeta {
     /// holds back plans for modules an agent never declared.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub supported_modules: Vec<String>,
+    /// Command-channel capability set this binary can execute (e.g. "scan",
+    /// "wake"). The center's wake dispatcher refuses to queue a wake command
+    /// to an agent that never declared it; absent = legacy agent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub supported_commands: Vec<String>,
     /// The host's DETECTED IPv4 on-link subnets (#686) — where the agent
     /// actually sits, as opposed to network_cidr (the configured claim).
     /// Empty on detection failure and on older agents (field absent = old

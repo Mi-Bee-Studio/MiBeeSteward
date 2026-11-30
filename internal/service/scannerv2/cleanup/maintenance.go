@@ -51,17 +51,12 @@ var (
 )
 
 func (s *Service) maintainOne(ctx context.Context, name string, conn *sql.DB) {
-	if _, err := conn.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
-		// BUSY just means a reader held the WAL; not an error worth noise.
-		s.logger.Debug("maintenance: wal checkpoint made no progress", "db", name, "error", err)
-	}
-	if _, err := conn.ExecContext(ctx, `PRAGMA optimize`); err != nil {
-		s.logger.Warn("maintenance: optimize failed", "db", name, "error", err)
-	}
-
-	// File sizes via PRAGMA database_list (the handle doesn't know its path).
-	rows, err := conn.QueryContext(ctx, `PRAGMA database_list`)
-	if err == nil {
+	// Collect the connection's schemas first: after the probe-history split
+	// the highest-write tables live in an ATTACHed database, and an
+	// unqualified wal_checkpoint only truncates the main file's WAL.
+	type schemaFile struct{ schema, file string }
+	var schemas []schemaFile
+	if rows, err := conn.QueryContext(ctx, `PRAGMA database_list`); err == nil {
 		var seq int
 		var dbName, dbFile string
 		for rows.Next() {
@@ -71,20 +66,40 @@ func (s *Service) maintainOne(ctx context.Context, name string, conn *sql.DB) {
 			if dbFile == "" { // :memory: / temp
 				continue
 			}
-			for kind, path := range map[string]string{
-				"db":  dbFile,
-				"wal": dbFile + "-wal",
-			} {
-				if fi, err := os.Stat(path); err == nil {
-					metrics.MibeeDBSizeBytes.WithLabelValues(name, kind).Set(float64(fi.Size()))
-				} else {
-					// No WAL file = checkpoint fully truncated; report 0
-					// instead of leaving a stale value.
-					metrics.MibeeDBSizeBytes.WithLabelValues(name, kind).Set(0)
-				}
-			}
+			schemas = append(schemas, schemaFile{schema: dbName, file: dbFile})
 		}
 		rows.Close()
+	}
+	for _, sc := range schemas {
+		if _, err := conn.ExecContext(ctx, `PRAGMA "`+sc.schema+`".wal_checkpoint(TRUNCATE)`); err != nil {
+			// BUSY just means a reader held the WAL; not an error worth noise.
+			s.logger.Debug("maintenance: wal checkpoint made no progress", "db", name, "schema", sc.schema, "error", err)
+		}
+	}
+	if _, err := conn.ExecContext(ctx, `PRAGMA optimize`); err != nil {
+		s.logger.Warn("maintenance: optimize failed", "db", name, "error", err)
+	}
+
+	// File sizes from the schema list (the handle doesn't know its path).
+	for _, sc := range schemas {
+		label := name
+		if sc.schema != "main" {
+			// The probe-history side database reports under its own label so
+			// capacity dashboards see the split file's growth.
+			label = "probe_history"
+		}
+		for kind, path := range map[string]string{
+			"db":  sc.file,
+			"wal": sc.file + "-wal",
+		} {
+			if fi, err := os.Stat(path); err == nil {
+				metrics.MibeeDBSizeBytes.WithLabelValues(label, kind).Set(float64(fi.Size()))
+			} else {
+				// No WAL file = checkpoint fully truncated; report 0
+				// instead of leaving a stale value.
+				metrics.MibeeDBSizeBytes.WithLabelValues(label, kind).Set(0)
+			}
+		}
 	}
 
 	tables := mainDBTables

@@ -67,6 +67,9 @@ MiBee Steward 设备管理与监控系统（含设备系统、网络扫描、多
 - [心跳](#心跳)
 
 
+- [网络唤醒（Wake-on-LAN）](#网络唤醒wake-on-lan)
+
+
 - [拨测（Synthetic Probing）](#拨测synthetic-probing)
 
 
@@ -3625,6 +3628,22 @@ SSH 凭据供设备配置备份探测使用（详见 [设备配置历史](#设�
 
 
 
+## 网络唤醒（Wake-on-LAN）
+
+对已登记设备的手动唤醒与 cron 定时唤醒。需要 `wake.enabled: true`；目标设备需在 BIOS 与网卡中启用 Wake-on-LAN。目标 IP 在中心 on-link 时由中心直接发送；否则由该网络采集器的快速命令通道发送。
+
+| 方法 | 路径 | 能力 | 说明 |
+|---|---|---|---|
+| GET | `/api/v1/devices/{id}/wake` | `CapDeviceRead` | 有效配置、最近一次尝试、发送者可用性 |
+| POST | `/api/v1/devices/{id}/wake` | `CapDeviceWake` | 发送魔术包（`{"force":false,"sender":"auto"}`）；返回 202 + attempt |
+| GET | `/api/v1/devices/{id}/wake/attempts` | `CapDeviceRead` | 唤醒历史（分页） |
+| PUT | `/api/v1/devices/{id}/wake/config` | `CapDeviceWrite` | 每设备 enabled / MAC / 广播 / 端口覆盖 |
+| GET/POST | `/api/v1/wake-schedules` | `CapDeviceWake` | 列出/创建 cron 定时计划 |
+| PUT/DELETE | `/api/v1/wake-schedules/{id}` | `CapDeviceWake` | 编辑/删除计划 |
+| POST | `/api/v1/wake-schedules/{id}/trigger` | `CapDeviceWake` | 立即运行计划 |
+
+`status` 取值：`queued` → `sent` → `online`；终止分支为 `timeout`、`failed`、`expired`。状态响应中的 `capability` 字段是证据而非配置：只有“已发送 + 随后观察到上线”才标 `verified`；`failed` 不等于网卡不支持 WoL。`sender="remote"` 为未来付费 P2P/手机 App 中继预留；`wake.remote.enabled=false` 时返回 403，本版本即使开启也返回 501。
+
 ## 拨测（Synthetic Probing）
 
 
@@ -3929,7 +3948,7 @@ Prometheus 数据源的仪表板配置与查询透传。读（`CapDashboardRead`
 
 
 
-分桶出口质量趋势：与 `/api/v1/probe-quality` 同一条确定性判定链，按时间桶在保留期内回放。聚合在 SQL 侧完成（每个 目标 × 视角 × 桶 一行），一个月只有几百个桶行而非约 80 万条原始结果；唯一近似是延迟--桶内预算按该桶成功均值延迟而非精确 p50 判定（结构性判定 `egress_down` / `dns_fault` / `upstream_resolver` 由成功率驱动，保持精确）。`days` 接受 7（小时桶）或 30（天桶）；原始拨测结果默认保留 30 天（`retention.probe_results_days`），30 天图从数据实际起点开始。跨视角 target-down 隔离按桶生效，与实时窗口一致。
+分桶出口质量趋势：与 `/api/v1/probe-quality` 同一条确定性判定链，按时间桶在保留期内回放。桶数据来自 `data/probe_ext.db` 旁路库中的预聚合小时表（`quality_hourly`，每 5 分钟幂等刷新；表为空、回填中或落后时回退到原始 SQL 聚合）——无论哪条路径，每个 目标 × 视角 × 桶 只有一行，而非约 80 万条原始结果；唯一近似是延迟--桶内预算按该桶成功均值延迟而非精确 p50 判定（结构性判定 `egress_down` / `dns_fault` / `upstream_resolver` 由成功率驱动，保持精确）。`days` 接受 7（小时桶）或 30（天桶）；原始拨测结果默认保留 30 天（`retention.probe_results_days`），30 天图从数据实际起点开始。跨视角 target-down 隔离按桶生效，与实时窗口一致。
 
 
 

@@ -307,6 +307,25 @@ describe('Device detail page', () => {
 		}
 	});
 
+	// A scan can report two services on the SAME port (real case: http and
+	// wsdiscovery both on 8080). The keyed {#each ... (svc.port)} then threw
+	// Svelte's `each_key_duplicate`, which aborts the whole page update — the
+	// detail page stayed on its loading skeleton forever. Keys must be unique.
+	it('renders when two services share a port (duplicate keys must not abort the page)', async () => {
+		mocks.device.detected_services = '[{"port":8080,"name":"http"},{"port":8080,"name":"wsdiscovery"}]';
+		mocks.device.open_ports = '[{"port":8080,"service":"http"}]';
+
+		const { container } = render(Detail);
+		await waitFor(() => {
+			expect(container.querySelector('.tab-bar')).toBeTruthy();
+		});
+		const badges = Array.from(container.querySelectorAll('#tab-panel-overview span.service-badge'))
+			.map((b) => (b.textContent ?? '').trim());
+		expect(badges.some((t) => t.includes('8080/http'))).toBe(true);
+		expect(badges.some((t) => t.includes('8080/wsdiscovery'))).toBe(true);
+		expect(container.querySelector('.skeleton')).toBeNull();
+	});
+
 	it('detected services offer a probe-create button that routes to /probes prefilled', async () => {
 		mocks.device.detected_services = '[{"port":80,"name":"http"},{"port":22,"name":"ssh"}]';
 		mocks.device.open_ports = '[{"port":80},{"port":22}]';

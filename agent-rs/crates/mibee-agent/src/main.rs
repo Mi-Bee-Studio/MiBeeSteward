@@ -14,6 +14,7 @@ use mibee_agent::center::{CenterClient, RealClock, Reporter};
 use mibee_agent::config::Config;
 use mibee_agent::engine::orchestrator::ScanEngine;
 use mibee_agent::engine::{device_types::DeviceTypeRules, identify::SnmpTables, oui::Oui};
+use mibee_agent::wake::WakeCommand;
 use mibee_agent::wire::{AgentCommand, ProbePlanCommand, ScanCommand};
 use mibee_fingerprints::RuleClassifier;
 use tokio::sync::{watch, Mutex as AsyncMutex};
@@ -183,6 +184,19 @@ async fn run_agent(cfg: Config, config_path: &str) -> Result<(), String> {
                 m.push("trace".to_string());
                 m
             },
+            // Command-channel capability declaration: the center's wake
+            // dispatcher refuses to queue wake commands to an agent that does
+            // not advertise `wake` (absent = legacy agent, no wake support).
+            supported_commands: vec![
+                "scan".to_string(),
+                "probe".to_string(),
+                "egress".to_string(),
+                "gateway_probe".to_string(),
+                "restart".to_string(),
+                "config-reload".to_string(),
+                "logs-tail".to_string(),
+                "wake".to_string(),
+            ],
             ..Default::default()
         };
         meta.fingerprint_rev = fp_rev.clone();
@@ -503,10 +517,66 @@ async fn run_agent(cfg: Config, config_path: &str) -> Result<(), String> {
         }
     });
 
+    // Wake fast lane (independent of the 60s main poller). A long scan command
+    // blocks the main poller for minutes; a wake request has a 90s TTL and
+    // would otherwise expire before it is even fetched. The lane polls a
+    // separate server-side query that returns ONLY unexpired wake commands.
+    let wake_poll = Duration::from_secs(cfg.wake_poll_interval_secs());
+    let wake_poller = {
+        let engine = Arc::clone(&engine);
+        let reporter = Arc::clone(&reporter);
+        let prober = Arc::clone(&prober);
+        let egress_runner = Arc::clone(&egress_runner);
+        let cfg = cfg.clone();
+        let db_path = db_path.clone();
+        let client = Arc::clone(&client);
+        let mut stop = stop_rx.clone();
+        tokio::spawn(async move {
+            let mut first = true;
+            loop {
+                if !first {
+                    tokio::select! {
+                        _ = tokio::time::sleep(wake_poll) => {}
+                        _ = stop.changed() => return,
+                    }
+                }
+                first = false;
+                let cmds = match client.get_wake_commands().await {
+                    Ok(c) => c,
+                    Err(e) => {
+                        log(format!("wake poller: {}", e.0));
+                        continue;
+                    }
+                };
+                // An OLD center ignores the lane parameter and would return
+                // scan/probe commands here; executing them on this lane would
+                // duplicate the main poller. Only wake may cross this lane.
+                for cmd in cmds.into_iter().filter(|c| c.command == "wake") {
+                    if let Err(e) = client.ack_command(cmd.id).await {
+                        log(format!("wake poller: ack {}: {}", cmd.id, e.0));
+                        continue;
+                    }
+                    execute_command(
+                        cmd,
+                        Arc::clone(&engine),
+                        Arc::clone(&reporter),
+                        Arc::clone(&prober),
+                        Arc::clone(&egress_runner),
+                        &cfg,
+                        &client,
+                        &db_path,
+                    )
+                    .await;
+                }
+            }
+        })
+    };
+
     wait_for_shutdown_signal().await;
     log("shutting down".to_string());
     let _ = stop_tx.send(true);
     let _ = poller.await;
+    wake_poller.abort();
     tasks.abort_all();
     reporter.stop_flush().await;
     log("stopped".to_string());
@@ -644,6 +714,29 @@ async fn execute_command(
                 Err(e) => format!(r#"{{"error":"bad payload: {e}"}}"#),
             };
             let status = if result.contains("\"error\"") { "failed" } else { "done" };
+            let _ = client.complete_command(cmd.id, status, &result).await;
+        }
+        "wake" => {
+            // Fast-lane payload: MAC + on-link IP + port. The agent computes
+            // the directed broadcast itself; it never accepts an arbitrary
+            // destination from the center.
+            let (result, status) = match serde_json::from_str::<WakeCommand>(&cmd.payload) {
+                Ok(w) => match mibee_agent::wake::run_wake(&w).await {
+                    Ok(r) => (
+                        serde_json::to_string(&r)
+                            .unwrap_or_else(|_| r#"{"error":"serialize"}"#.to_string()),
+                        "done",
+                    ),
+                    Err(e) => (
+                        serde_json::json!({"error": e}).to_string(),
+                        "failed",
+                    ),
+                },
+                Err(e) => (
+                    serde_json::json!({"error": format!("bad payload: {e}")}).to_string(),
+                    "failed",
+                ),
+            };
             let _ = client.complete_command(cmd.id, status, &result).await;
         }
         "restart" | "config-reload" => {

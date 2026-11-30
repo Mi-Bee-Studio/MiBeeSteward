@@ -912,7 +912,7 @@ interface AddDevicesResponse {
 			s === 'retired' ? 'text-text-muted bg-border' :
 			s === 'lent' ? 'text-accent bg-accent/10' :
 			'text-success bg-success/10'; // spare
-		return `<span class="ml-1 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-medium align-middle ${cls}" title="${m['devices.Lifecycle']()}">${escapeHtml(lifecycleLabel(s))}</span>`;
+		return `<span class="ml-1 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-medium align-middle ${cls}" title="${escapeHtml(m['devices.Lifecycle']())}">${escapeHtml(lifecycleLabel(s))}</span>`;
 	}
 
 	// Render functions for each optional column (read from scan_attributes
@@ -934,7 +934,7 @@ interface AddDevicesResponse {
 				// Mirrors the heuristic-type "?" inline marker.
 				const laa = sa?.mac_is_locally_administered === true;
 				const laaBadge = laa
-					? `<span class="ml-0.5 text-warning/80" title="${m['devices.Locally Administered MAC Hint']()}">⚠</span>`
+					? `<span class="ml-0.5 text-warning/80" title="${escapeHtml(m['devices.Locally Administered MAC Hint']())}">⚠</span>`
 					: '';
 				return `<span class="font-mono text-xs">${escapeHtml(mac)}</span>${laaBadge}`;
 			}
@@ -1029,7 +1029,7 @@ interface AddDevicesResponse {
 					.join('');
 				const lcHtml = lifecycleBadge(row.lifecycle_state);
 				const diagHtml = identityBadges(row);
-				return `<button data-action="detail" data-id="${id}" class="text-left font-medium text-primary hover:underline" title="${m['devices.View Details']()}">${name}</button>${diagHtml}${lcHtml}${tagHtml}`;
+				return `<button data-action="detail" data-id="${id}" class="text-left font-medium text-primary hover:underline" title="${escapeHtml(m['devices.View Details']())}">${name}</button>${diagHtml}${lcHtml}${tagHtml}`;
 			}
 		},
 		{
@@ -1048,7 +1048,7 @@ interface AddDevicesResponse {
 				// rides in row.scan_attributes; legacy rows have no source key.
 				const sa = row.scan_attributes as { inferred_type_source?: string } | undefined;
 				if (sa?.inferred_type_source === 'heuristic') {
-					return `<span class="text-muted" title="${m['devices.Inferred Type Hint']()}">${escapeHtml(label)}<span class="ml-0.5 text-muted/60">?</span></span>`;
+					return `<span class="text-muted" title="${escapeHtml(m['devices.Inferred Type Hint']())}">${escapeHtml(label)}<span class="ml-0.5 text-muted/60">?</span></span>`;
 				}
 				return escapeHtml(label);
 			}
@@ -1063,7 +1063,7 @@ interface AddDevicesResponse {
 				// another device, e.g. a randomized-MAC client) has no live IP —
 				// the raw '#park:<id>' sentinel told the user nothing.
 				if (ip.startsWith('#park:')) {
-					return `<span class="text-xs text-muted" title="${m['devices.Parked Hint']()}">${m['devices.Parked Badge']()}</span>`;
+					return `<span class="text-xs text-muted" title="${escapeHtml(m['devices.Parked Hint']())}">${m['devices.Parked Badge']()}</span>`;
 				}
 				return ip
 					? `<span class="font-mono">${escapeHtml(ip)}</span>`
@@ -1102,7 +1102,7 @@ interface AddDevicesResponse {
 						: m['devices.Remote Network Desc']();
 					const badge = stale
 						? `<span class="text-xs px-1.5 py-0.5 rounded bg-warning/15 text-warning" title="${escapeAttr(staleTitle)}">${m['devices.Mirror Stale']()}</span>`
-						: `<span class="text-xs px-1.5 py-0.5 rounded bg-bg-hover text-text-muted" title="${m['devices.Remote Network Desc']()}">${m['devices.Remote Network']()}</span>`;
+						: `<span class="text-xs px-1.5 py-0.5 rounded bg-bg-hover text-text-muted" title="${escapeHtml(m['devices.Remote Network Desc']())}">${m['devices.Remote Network']()}</span>`;
 					return `<div class="flex gap-2 items-center">`
 						+ `<button data-action="detail" data-id="${id}" class="text-xs px-2 py-1 rounded text-primary hover:bg-primary/10">${m['devices.Details']()}</button>`
 						+ badge

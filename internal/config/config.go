@@ -41,6 +41,12 @@ type Config struct {
 	Scanner    ScannerConfig    `koanf:"scanner"`
 	// AgentFleet is the center-side fleet-management block (#278).
 	AgentFleet AgentFleetConfig `koanf:"agent_fleet"`
+	// Wake is the Wake-on-LAN action block: sending magic packets from the
+	// center or an agent on the target's L2 segment, plus cron-scheduled wake.
+	// Default OFF (like other active network actions); the remote sub-block
+	// is a RESERVED future paid capability (P2P + mobile app) and is not
+	// implemented in this release.
+	Wake WakeConfig `koanf:"wake"`
 	// SNMPTrap is the inbound SNMP trap receiver (#509): the unprompted
 	// channel (linkDown/linkUp/coldStart...) landing as snmp_trap evidence.
 	// Default off — it opens a listening socket (UDP 162; ports below 1024
@@ -181,6 +187,50 @@ type AgentFleetConfig struct {
 	OfflineThresholdMinutes int `koanf:"offline_threshold_minutes"`
 }
 
+// WakeConfig configures Wake-on-LAN. The feature is deliberately an ACTION
+// on the asset ledger (not a power-management subsystem): it sends a standard
+// magic packet and observes whether the device returns. A zero value here is
+// normalized to the documented defaults; Enabled remains false unless the
+// operator explicitly turns it on.
+type WakeConfig struct {
+	// Enabled is the master switch for the whole wake action surface (manual
+	// wake + schedules). Default false.
+	Enabled bool `koanf:"enabled"`
+	// DefaultPort is the UDP destination port for magic packets (9 is the
+	// standard discard port; 7 is the historical echo alternative). Per-device
+	// overrides live in device_wake_configs.
+	DefaultPort int `koanf:"default_port"`
+	// Repeat is how many identical magic packets to send per attempt. Three
+	// covers NICs that occasionally drop the first broadcast without turning a
+	// wake into a broadcast storm.
+	Repeat int `koanf:"repeat"`
+	// CooldownSeconds is the per-device minimum gap between attempts. 0 is
+	// normalized to 30; the API returns 429 while the cooldown is active.
+	CooldownSeconds int `koanf:"cooldown_seconds"`
+	// VerifyTimeoutSeconds is how long an attempt stays in `sent` waiting for
+	// an observed online transition before it becomes `timeout`. This is
+	// best-effort: it depends on heartbeat/scan cadence, not on the NIC.
+	VerifyTimeoutSeconds int `koanf:"verify_timeout_seconds"`
+	// AgentStaleSeconds is how stale an agent's last_report_at may be before
+	// the dispatcher refuses to queue a wake command to it. Queueing to an
+	// agent that will not poll before the TTL only produces an expired row.
+	AgentStaleSeconds int `koanf:"agent_stale_seconds"`
+	// Remote is the RESERVED remote-wake block (P2P relay + mobile app, paid
+	// entitlement). When disabled, the API rejects sender="remote" with 403;
+	// when enabled, this build still returns "not implemented" (501) until the
+	// relay/provider lands. Keeping the switch here lets the paid gate be
+	// wired without changing the wire contract later.
+	Remote RemoteWakeConfig `koanf:"remote"`
+}
+
+// RemoteWakeConfig is the reserved remote-wake provider block. Provider is an
+// opaque provider identifier (e.g. a P2P relay name/URL) consumed by a future
+// sender implementation; it is never used by the LAN senders.
+type RemoteWakeConfig struct {
+	Enabled  bool   `koanf:"enabled"`
+	Provider string `koanf:"provider"`
+}
+
 // NetworkConfig describes the logical network this instance scans/owns.
 type NetworkConfig struct {
 	// Name is the human-readable network identifier (resolved to a networks.id
@@ -243,8 +293,28 @@ type RetentionConfig struct {
 	// ProbeExtDays is the retention window for the probe_ext.db side database
 	// (#716/#718/#719): egress echo rounds and path samples. Volume is small
 	// (one round row per source per interval, one sample row per traced
-	// target per interval). Default 30.
+	// target per interval). Default 30. probe_phases has its own (tighter)
+	// window — see ProbePhasesDays.
 	ProbeExtDays int `koanf:"probe_ext_days"`
+	// ProbePhasesDays is the retention window for probe_phases (the
+	// per-stage timing series in probe_ext.db, #717). It is chart detail with
+	// a much higher row rate than egress/path data (one row per target per
+	// vantage per interval: ~28k rows/day on a 117-target deployment), so it
+	// defaults tighter than ProbeExtDays. Default 7.
+	ProbePhasesDays int `koanf:"probe_phases_days"`
+	// VantageHostnetDays is the retention window for vantage_hostnet (the
+	// per-vantage local-network facts series, #746). Attribution only reads
+	// the newest few samples per vantage; every row carries per-interface
+	// JSON, so this series is wide (~1KB/sample on a busy agent) and defaults
+	// tighter than probe_results. Default 7.
+	VantageHostnetDays int `koanf:"vantage_hostnet_days"`
+	// AgentCommandsDays is the retention window for TERMINAL agent_commands
+	// rows (status done/failed). Pending and acknowledged rows are queued work
+	// and are never pruned here. Completed rows keep the dispatched plan
+	// payload only until completion (Complete blanks it), but the row itself —
+	// result, timestamps, command type — is the admin command history.
+	// Default 7.
+	AgentCommandsDays int `koanf:"agent_commands_days"`
 	// (silent_device_days_mac / silent_device_hours_no_mac RETIRED, #663: the
 	// silent-device physical prune is replaced by the asset-archive engine —
 	// ArchiveConfig + internal/service/archive. Scanner devices offline past
@@ -565,6 +635,7 @@ func Load(configPath string) (*Config, error) {
 	normalizeRBAC(&cfg)
 	normalizeProbe(&cfg)
 	NormalizeCopilot(&cfg.Copilot)
+	normalizeWake(&cfg)
 	// agent_fleet.offline_threshold_minutes: 0 = the documented default (10).
 	if cfg.AgentFleet.OfflineThresholdMinutes == 0 {
 		cfg.AgentFleet.OfflineThresholdMinutes = 10
@@ -648,6 +719,15 @@ func normalizeRetention(cfg *Config) {
 	}
 	if r.ProbeExtDays <= 0 {
 		r.ProbeExtDays = 30
+	}
+	if r.ProbePhasesDays <= 0 {
+		r.ProbePhasesDays = 7
+	}
+	if r.VantageHostnetDays <= 0 {
+		r.VantageHostnetDays = 7
+	}
+	if r.AgentCommandsDays <= 0 {
+		r.AgentCommandsDays = 7
 	}
 	if r.SweepIntervalHours <= 0 {
 		r.SweepIntervalHours = 6
@@ -737,6 +817,51 @@ func isPlaceholderSecret(value string) bool {
 	return false
 }
 
+// normalizeWake fills the documented wake defaults. Zero means "use the
+// default", never "disabled" (Enabled is the only off switch).
+func normalizeWake(cfg *Config) {
+	w := &cfg.Wake
+	if w.DefaultPort <= 0 {
+		w.DefaultPort = 9
+	}
+	if w.Repeat <= 0 {
+		w.Repeat = 3
+	}
+	if w.CooldownSeconds <= 0 {
+		w.CooldownSeconds = 30
+	}
+	if w.VerifyTimeoutSeconds <= 0 {
+		w.VerifyTimeoutSeconds = 300
+	}
+	if w.AgentStaleSeconds <= 0 {
+		w.AgentStaleSeconds = 300
+	}
+}
+
+// validateWake rejects nonsensical wake tuning. The ranges are intentionally
+// tight: these knobs gate network actions, not display preferences.
+func validateWake(cfg *Config) error {
+	w := cfg.Wake
+	// Zero means "use the normalized default" (Validate is also called on a
+	// bare Config in tests and a few call sites before Load's normalize pass).
+	if w.DefaultPort != 0 && (w.DefaultPort < 1 || w.DefaultPort > 65535) {
+		return fmt.Errorf("wake.default_port must be between 1 and 65535")
+	}
+	if w.Repeat != 0 && (w.Repeat < 1 || w.Repeat > 10) {
+		return fmt.Errorf("wake.repeat must be between 1 and 10")
+	}
+	if w.CooldownSeconds < 0 || w.CooldownSeconds > 3600 {
+		return fmt.Errorf("wake.cooldown_seconds must be between 0 and 3600")
+	}
+	if w.VerifyTimeoutSeconds != 0 && (w.VerifyTimeoutSeconds < 10 || w.VerifyTimeoutSeconds > 3600) {
+		return fmt.Errorf("wake.verify_timeout_seconds must be between 10 and 3600")
+	}
+	if w.AgentStaleSeconds != 0 && (w.AgentStaleSeconds < 30 || w.AgentStaleSeconds > 3600) {
+		return fmt.Errorf("wake.agent_stale_seconds must be between 30 and 3600")
+	}
+	return nil
+}
+
 // Validate checks the configuration for errors.
 func Validate(cfg *Config) error {
 	if err := ValidateCopilot(cfg.Copilot); err != nil {
@@ -799,6 +924,9 @@ func Validate(cfg *Config) error {
 	}
 
 	if err := validateProbe(cfg); err != nil {
+		return err
+	}
+	if err := validateWake(cfg); err != nil {
 		return err
 	}
 	if m := cfg.AgentFleet.OfflineThresholdMinutes; m < 0 || m > 1440 {

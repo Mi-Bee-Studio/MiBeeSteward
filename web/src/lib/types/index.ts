@@ -57,6 +57,12 @@ export type PrometheusInfo = Schemas['PrometheusInfo'];
 export type ScanAttributes = Schemas['ScanAttributes'];
 export type Device = Schemas['Device'];
 export type DeviceStats = Schemas['DeviceStats'];
+export type WakeConfig = Schemas['WakeConfig'];
+export type WakeAttempt = Schemas['WakeAttempt'];
+export type WakeAttemptListResponse = Schemas['WakeAttemptList'];
+export type WakeStatus = Schemas['WakeStatus'];
+export type WakeSchedule = Schemas['WakeSchedule'];
+export type WakeScheduleListResponse = Schemas['WakeScheduleList'];
 
 // ---------------------------------------------------------------------------
 // Trusted asset identity review + explicit governance (#781 / Identity v1)

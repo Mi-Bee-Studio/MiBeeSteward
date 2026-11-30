@@ -10,6 +10,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -38,6 +39,22 @@ type AgentCommandHandler struct {
 	queries   *db.Queries
 	svc       *service.AgentCommandService
 	auditRepo *service.AuditRepository
+	// wakeObserver is an optional completion hook for wake commands. Kept as
+	// an interface (not *wake.Service) so this file does not depend on the
+	// action package and older tests can construct the handler unchanged.
+	wakeObserver AgentCommandCompleteObserver
+}
+
+// AgentCommandCompleteObserver is notified after a command result lands. The
+// wake service implements it to advance its attempt state machine.
+type AgentCommandCompleteObserver interface {
+	OnAgentCommandComplete(ctx context.Context, commandID int64, status, result string)
+}
+
+// SetWakeObserver wires the wake completion hook. Nil-safe.
+func (h *AgentCommandHandler) SetWakeObserver(o AgentCommandCompleteObserver) *AgentCommandHandler {
+	h.wakeObserver = o
+	return h
 }
 
 // NewAgentCommandHandler constructs the handler. auditRepo records ops-command
@@ -112,6 +129,23 @@ func (h *AgentCommandHandler) Poll(w http.ResponseWriter, r *http.Request) {
 		Error(w, http.StatusUnauthorized, "agent auth required")
 		return
 	}
+	// Lane split: the main poller deliberately never sees wake commands (a
+	// long scan would starve a time-sensitive magic packet); the agent runs a
+	// separate fast-lane loop that asks for lane=wake. Unknown/absent lanes
+	// keep the historical behavior.
+	lane := r.URL.Query().Get("lane")
+	if lane == "wake" {
+		cmds, err := h.queries.ListPendingWakeCommands(r.Context(), db.ListPendingWakeCommandsParams{
+			AgentID: agentID,
+			Limit:   10,
+		})
+		if err != nil {
+			Error(w, http.StatusInternalServerError, "failed to poll wake commands")
+			return
+		}
+		Success(w, cmds)
+		return
+	}
 	cmds, err := h.queries.ListPendingAgentCommands(r.Context(), db.ListPendingAgentCommandsParams{
 		AgentID: agentID,
 		Limit:   10,
@@ -161,6 +195,11 @@ func (h *AgentCommandHandler) Complete(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.Complete(r.Context(), id, req.Status, req.Result); err != nil {
 		Error(w, http.StatusInternalServerError, "failed to complete command")
 		return
+	}
+	// Wake completion: advance the matching attempt's state machine. The hook
+	// is nil-safe and ignores non-wake commands.
+	if h.wakeObserver != nil {
+		h.wakeObserver.OnAgentCommandComplete(r.Context(), id, req.Status, req.Result)
 	}
 	// Gateway-profile ingest (#753): a completed gateway_probe lands its
 	// evidence into the network's router device scan_attributes. Best-effort

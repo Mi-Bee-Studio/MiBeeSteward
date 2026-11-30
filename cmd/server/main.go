@@ -28,6 +28,7 @@ import (
 	"mibee-steward/internal/api/routes"
 	"mibee-steward/internal/config"
 	"mibee-steward/internal/dbopen"
+	"mibee-steward/internal/probehist"
 	"mibee-steward/internal/service"
 	scannerv2reconcile "mibee-steward/internal/service/scannerv2/reconcile"
 	"mibee-steward/internal/version"
@@ -132,7 +133,7 @@ func runCLI(args []string) error {
 	// connection gets them, Exec'ing them on the handle after Open only
 	// reached one connection and left the rest failing instantly with
 	// SQLITE_BUSY under write contention (#252).
-	db, err := dbopen.Open(dbPath,
+	pragmas := []string{
 		"journal_mode=WAL",
 		"busy_timeout=5000",
 		"synchronous=NORMAL",
@@ -140,7 +141,36 @@ func runCLI(args []string) error {
 		// temp_store=MEMORY keeps temp tables + B-trees in RAM instead of
 		// spilling to a temp file, free latency reduction for large scans. (#162)
 		"temp_store=MEMORY",
-	)
+	}
+
+	// Probe history split: the two append-only probe series (probe_results,
+	// vantage_hostnet) live in their own side database, data/probe_history.db.
+	// Startup order matters:
+	//   1. create/upgrade the side database;
+	//   2. bootstrap the main schema on a PLAIN handle (the schema's
+	//      CREATE INDEX statements cannot run while the TEMP VIEWs shadow
+	//      those table names);
+	//   3. move any legacy rows out of the main DB (idempotent, verifies the
+	//      copy before deleting);
+	//   4. open the application handle with the per-connection ATTACH +
+	//      shadow views.
+	historyPath := probehist.PathFor(dbPath)
+	if err := probehist.Ensure(historyPath); err != nil {
+		return fmt.Errorf("failed to open probe history %s: %w", historyPath, err)
+	}
+	bootstrapDB, err := dbopen.Open(dbPath, pragmas...)
+	if err != nil {
+		return fmt.Errorf("failed to open database %s: %w", dbPath, err)
+	}
+	if err := runMigrations(bootstrapDB, dbPath); err != nil {
+		bootstrapDB.Close()
+		return fmt.Errorf("run migrations: %w", err)
+	}
+	bootstrapDB.Close()
+	if err := probehist.Migrate(context.Background(), dbPath, historyPath); err != nil {
+		return fmt.Errorf("probe history migration: %w", err)
+	}
+	db, err := dbopen.OpenWithAttach(dbPath, probehist.InitSQL(historyPath), pragmas...)
 	if err != nil {
 		return fmt.Errorf("failed to open database %s: %w", dbPath, err)
 	}

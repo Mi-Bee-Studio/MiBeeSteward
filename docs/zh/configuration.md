@@ -645,7 +645,10 @@ head -c 32 /dev/urandom | base64
 | `retention.host_services_days` | int | 30 | 主机服务记录保留天数 |
 | `retention.host_tls_certs_days` | int | 30 | TLS 证书记录保留天数 |
 | `retention.probe_results_days` | int | 30 | 拨测历史结果保留天数（`probe_tls_certs` 不清扫--每目标只存当前证书链） |
-| `retention.probe_ext_days` | int | 30 | 出口回显轮次 + 路径采样 + 分阶段计时行保留天数（`data/probe_ext.db` 旁路库，#716/#717/#718/#719）。 |
+| `retention.vantage_hostnet_days` | int | 7 | 各视角本地网络事实（默认路由 + 接口计数）保留天数（#746）。行宽、只读最新样本，故比拨测历史更短 |
+| `retention.probe_ext_days` | int | 30 | 出口回显轮次 + 路径采样保留天数（`data/probe_ext.db` 旁路库，#716/#718/#719） |
+| `retention.probe_phases_days` | int | 7 | 分阶段计时序列（`probe_phases`）保留天数（同一旁路库，#717）。行率高、仅图表明细 |
+| `retention.agent_commands_days` | int | 7 | 终态 agent 命令（`done`/`failed`）保留天数。pending/acknowledged 是排队中的工作，永不清扫；完成时计划 payload 会清空 |
 | `retention.sweep_interval_hours` | int | 6 | 清理扫描间隔（小时） |
 | `retention.batch_size` | int | 5000 | 每批清理的最大行数 |
 
@@ -714,6 +717,23 @@ head -c 32 /dev/urandom | base64
 | `announce.tls` | bool | `false` | 宣告的协议方案提示——仅当 TLS 终止的反向代理覆盖客户端发现的同一端口时置 true |
 
 取名 `announce`（而非 `discovery`）是为了与 `scanner.discovery` 保持无歧义：那个块是本实例**发现别人**；这个块是**被别人发现**。
+
+## 局域网唤醒（Wake-on-LAN）配置
+
+唤醒动作发送标准魔术包，并观察设备是否在上线窗口内回来。默认关闭。目标 IP 落在中心某个真实 LAN 接口的 on-link 子网时由中心直接发送；否则向该网络绑定的采集器下发 `wake` 命令。发送者从自己的接口表计算定向广播地址，中心不会传任意广播地址。
+
+| 键 | 类型 | 默认值 | 说明 |
+|-----|------|---------|-------------|
+| `wake.enabled` | bool | `false` | 手动 + 定时唤醒总开关 |
+| `wake.default_port` | int | `9` | UDP 目标端口（7 是历史备选） |
+| `wake.repeat` | int | `3` | 每次尝试重复发送的魔术包数量（1–10） |
+| `wake.cooldown_seconds` | int | `30` | 每设备最小间隔；冷却期内 API 返回 429 |
+| `wake.verify_timeout_seconds` | int | `300` | `sent` 在窗口内未观察到上线则转 `timeout` |
+| `wake.agent_stale_seconds` | int | `300` | 采集器最后上报超过此值则拒绝入队 |
+| `wake.remote.enabled` | bool | `false` | 预留的付费远程唤醒开关（P2P + 手机 App） |
+| `wake.remote.provider` | string | `""` | 未来 P2P 提供方的标识 |
+
+验证器只有在“已发送 + 随后观察到上线”后才把设备标为 `verified`。`failed` 表示上次已发送但未观察到上线，**不等于**设备不支持 WoL（BIOS/网卡设置、快速启动、WiFi WoWLAN、VLAN、时序都可能造成同样结果）。v1 不实现 SecureOn，魔术包本身无认证。定时唤醒使用 5 段 cron（或 `@daily`/`@weekly`）与 IANA 时区，发送者解析与手动唤醒一致。
 
 ## Docker 配置模板
 
@@ -857,6 +877,10 @@ retention:
   host_services_days: 30
   host_tls_certs_days: 30
   probe_results_days: 30
+  vantage_hostnet_days: 7
+  probe_ext_days: 30
+  probe_phases_days: 7
+  agent_commands_days: 7
   sweep_interval_hours: 6
   batch_size: 5000
 

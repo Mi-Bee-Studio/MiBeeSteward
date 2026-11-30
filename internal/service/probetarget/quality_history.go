@@ -61,6 +61,63 @@ type QualityHistoryReport struct {
 	Groups []QualityHistoryGroup `json:"groups"`
 }
 
+// historyBucketRow is the neutral row shape both history sources produce: the
+// live SQL aggregation (db.ListProbeQualityBucketsRow) and the pre-aggregated
+// quality_hourly table (quality_rollup.go).
+type historyBucketRow struct {
+	Bucket   string
+	TargetID int64
+	Vantage  string
+	Samples  int64
+	OkCount  int64
+	AvgMs    float64
+	HasAvg   bool
+}
+
+func historyRowsFromLive(src []db.ListProbeQualityBucketsRow) []historyBucketRow {
+	out := make([]historyBucketRow, 0, len(src))
+	for _, r := range src {
+		row := historyBucketRow{Bucket: r.Bucket, TargetID: r.TargetID, Vantage: r.Vantage, Samples: r.Samples}
+		if r.OkCount != nil {
+			// The live SQL's COUNT lands as REAL through sqlc's SUM inference;
+			// the values are whole counts.
+			row.OkCount = int64(*r.OkCount)
+		}
+		if r.AvgMs != nil {
+			row.AvgMs = *r.AvgMs
+			row.HasAvg = true
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
+// historyCacheTTL bounds the rollup-served report cache (the aggregator
+// refreshes every 5 minutes, so a minute of staleness is invisible).
+const historyCacheTTL = 60 * time.Second
+
+func (s *QualityService) cachedHistory(days int, now time.Time) (QualityHistoryReport, bool) {
+	if s.rollupExt == nil {
+		return QualityHistoryReport{}, false
+	}
+	s.historyMu.Lock()
+	defer s.historyMu.Unlock()
+	e, ok := s.historyCache[days]
+	if !ok || now.Sub(e.at) > historyCacheTTL {
+		return QualityHistoryReport{}, false
+	}
+	return e.report, true
+}
+
+func (s *QualityService) storeHistory(days int, report QualityHistoryReport, now time.Time) {
+	s.historyMu.Lock()
+	defer s.historyMu.Unlock()
+	if s.historyCache == nil {
+		s.historyCache = make(map[int]historyCacheEntry)
+	}
+	s.historyCache[days] = historyCacheEntry{at: now, report: report}
+}
+
 // History buckets the quality matrix's results over the last `days` days and
 // replays the verdict chain per bucket. days<=7 buckets hourly, longer ranges
 // daily - a 30-day chart at hourly resolution would be ~720 x-axis points,
@@ -75,14 +132,37 @@ func (s *QualityService) History(ctx context.Context, days int) (QualityHistoryR
 		bucketLen = 10 // day prefix
 		bucketName = "day"
 	}
-	cutoff := time.Now().UTC().AddDate(0, 0, -days).Format(time.RFC3339)
+	now := time.Now().UTC()
+	if cached, ok := s.cachedHistory(days, now); ok {
+		return cached, nil
+	}
+	cutoffTime := now.AddDate(0, 0, -days)
+	cutoff := cutoffTime.Format(time.RFC3339)
 
-	rows, err := s.queries.ListProbeQualityBuckets(ctx, db.ListProbeQualityBucketsParams{
-		BucketLen: int64(bucketLen),
-		Cutoff:    cutoff,
-	})
-	if err != nil {
-		return QualityHistoryReport{}, fmt.Errorf("quality history: buckets: %w", err)
+	// Prefer the pre-aggregated buckets (quality_rollup.go): the live query
+	// groups hundreds of thousands of raw probe_results rows and costs seconds
+	// on ARM. The live path remains the fallback while the rollup is empty,
+	// backfilling or stale.
+	var rows []historyBucketRow
+	usedRollup := false
+	if s.rollupCovers(ctx, cutoffTime, now) {
+		rollupRows, rerr := s.rollupHistoryRows(ctx, days, cutoffTime)
+		if rerr == nil && rollupRows != nil {
+			rows = rollupRows
+			usedRollup = true
+		} else if rerr != nil {
+			s.logger.Warn("quality history: rollup read failed, using raw aggregation", "error", rerr)
+		}
+	}
+	if rows == nil {
+		live, lerr := s.queries.ListProbeQualityBuckets(ctx, db.ListProbeQualityBucketsParams{
+			BucketLen: int64(bucketLen),
+			Cutoff:    cutoff,
+		})
+		if lerr != nil {
+			return QualityHistoryReport{}, fmt.Errorf("quality history: buckets: %w", lerr)
+		}
+		rows = historyRowsFromLive(live)
 	}
 	targets, err := s.queries.ListProbeTargets(ctx)
 	if err != nil {
@@ -132,11 +212,9 @@ func (s *QualityService) History(ctx context.Context, days int) (QualityHistoryR
 			perBucket[k] = a
 		}
 		a.samples += int(r.Samples)
-		if r.OkCount != nil {
-			a.ok += int(*r.OkCount)
-		}
-		if r.AvgMs != nil && *r.AvgMs > 0 {
-			a.latencies = []float64{*r.AvgMs}
+		a.ok += int(r.OkCount)
+		if r.HasAvg && r.AvgMs > 0 {
+			a.latencies = []float64{r.AvgMs}
 			// Weight the point-level mean by successful samples so a busy
 			// leg counts proportionally.
 			va := acc[r.Bucket][r.Vantage]
@@ -144,8 +222,8 @@ func (s *QualityService) History(ctx context.Context, days int) (QualityHistoryR
 				va = &pointAcc{}
 				acc[r.Bucket][r.Vantage] = va
 			}
-			va.okSum += *r.AvgMs * float64(*r.OkCount)
-			va.okCount += float64(*r.OkCount)
+			va.okSum += r.AvgMs * float64(r.OkCount)
+			va.okCount += float64(r.OkCount)
 		}
 	}
 	bucketKeys := make([]string, 0, len(buckets))
@@ -217,6 +295,9 @@ func (s *QualityService) History(ctx context.Context, days int) (QualityHistoryR
 			gh.Series = append(gh.Series, *ser)
 		}
 		report.Groups = append(report.Groups, gh)
+	}
+	if usedRollup {
+		s.storeHistory(days, report, now)
 	}
 	return report, nil
 }

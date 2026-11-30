@@ -67,6 +67,9 @@ Complete REST API documentation for the MiBee Steward device management and moni
 - [Heartbeat](#heartbeat)
 
 
+- [Wake-on-LAN](#wake-on-lan)
+
+
 - [Synthetic Probing](#synthetic-probing)
 
 
@@ -3630,6 +3633,22 @@ Get device heartbeat results.
 
 
 
+## Wake-on-LAN
+
+Manual wake and cron-scheduled wake for registered devices. Requires `wake.enabled: true`; the target must support Wake-on-LAN (BIOS + NIC). The center sends directly when the target is on-link; otherwise the network agent's fast-lane command channel sends it.
+
+| Method | Path | Capability | Description |
+|---|---|---|---|
+| GET | `/api/v1/devices/{id}/wake` | `CapDeviceRead` | Effective config, latest attempt, sender availability |
+| POST | `/api/v1/devices/{id}/wake` | `CapDeviceWake` | Send a magic packet (`{"force":false,"sender":"auto"}`); returns 202 + attempt |
+| GET | `/api/v1/devices/{id}/wake/attempts` | `CapDeviceRead` | Attempt history (paginated) |
+| PUT | `/api/v1/devices/{id}/wake/config` | `CapDeviceWrite` | Per-device enabled/MAC/broadcast/port overrides |
+| GET/POST | `/api/v1/wake-schedules` | `CapDeviceWake` | List/create cron schedules |
+| PUT/DELETE | `/api/v1/wake-schedules/{id}` | `CapDeviceWake` | Edit/delete a schedule |
+| POST | `/api/v1/wake-schedules/{id}/trigger` | `CapDeviceWake` | Run a schedule now |
+
+`status` values: `queued` → `sent` → `online`; terminal alternatives are `timeout`, `failed`, `expired`. The status response's `capability` field is evidence, not configuration: `verified` only after a sent packet is followed by an observed online transition; `failed` is not proof that the NIC lacks WoL. `sender="remote"` is reserved for the future paid P2P/mobile-app relay and returns 403 unless `wake.remote.enabled` is true (this build then returns 501).
+
 ## Synthetic Probing
 
 
@@ -3931,7 +3950,7 @@ Prometheus data source dashboard configuration and query passthrough. Read (`Cap
 
 
 
-Bucketed egress-quality trend: the SAME deterministic verdict chain as `/api/v1/probe-quality`, replayed per time bucket over the retention horizon. Aggregation happens SQL-side (one row per target × vantage × bucket), so a 30-day month is a few hundred bucket rows, not ~800k raw results; the one approximation is latency — per-bucket budgets judge the bucket's mean success latency instead of an exact p50 (the structural verdicts `egress_down` / `dns_fault` / `upstream_resolver` are ok-rate driven and stay exact). `days` accepts 7 (hourly buckets) or 30 (daily buckets); raw probe results are retained 30 days by default (`retention.probe_results_days`), so a 30-day chart starts wherever the data starts. Cross-vantage target-down isolation applies per bucket, same as the live window.
+Bucketed egress-quality trend: the SAME deterministic verdict chain as `/api/v1/probe-quality`, replayed per time bucket over the retention horizon. Buckets come from the pre-aggregated hourly rollup in the `data/probe_ext.db` side database (`quality_hourly`, refreshed idempotently every 5 minutes; the raw SQL aggregation remains the fallback while the rollup is empty, backfilling or stale) — one row per target × vantage × bucket either way, not ~800k raw results; the one approximation is latency — per-bucket budgets judge the bucket's mean success latency instead of an exact p50 (the structural verdicts `egress_down` / `dns_fault` / `upstream_resolver` are ok-rate driven and stay exact). `days` accepts 7 (hourly buckets) or 30 (daily buckets); raw probe results are retained 30 days by default (`retention.probe_results_days`), so a 30-day chart starts wherever the data starts. Cross-vantage target-down isolation applies per bucket, same as the live window.
 
 
 

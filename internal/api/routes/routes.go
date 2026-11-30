@@ -63,6 +63,7 @@ import (
 	"mibee-steward/internal/service/snmptrap"
 	"mibee-steward/internal/service/tags"
 	"mibee-steward/internal/version"
+	"mibee-steward/internal/wake"
 )
 
 // NewRouter creates and returns the main HTTP router with all routes registered.
@@ -849,6 +850,25 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	// instead of running a local scan).
 	agentCmdSvc := service.NewAgentCommandService(scanQueries, cfg.AgentFleet.RemoteOpsEnabled, cfg.Scanner.AllowReservedTargets)
 
+	// Wake-on-LAN: additive tables are installed by the service constructor
+	// (existing databases keep their SchemaVersion; fresh ones get the same
+	// DDL from db/schema.sql). The verifier + cron scheduler run even when the
+	// feature switch is off, but every Request short-circuits with 403.
+	wakeSvc, wakeErr := wake.NewService(context.Background(), dbConn, cfg.Wake, agentCmdSvc,
+		wakeAuditAdapter{repo: auditRepo}, slog.Default())
+	if wakeErr != nil {
+		slog.Error("wake: init failed; feature unavailable", "error", wakeErr)
+		wakeSvc = nil
+	} else {
+		wakeSvc.Start(context.Background())
+		if cfg.Wake.Enabled {
+			slog.Info("wake: feature enabled",
+				"port", cfg.Wake.DefaultPort, "cooldown_s", cfg.Wake.CooldownSeconds,
+				"verify_timeout_s", cfg.Wake.VerifyTimeoutSeconds,
+				"remote_enabled", cfg.Wake.Remote.Enabled)
+		}
+	}
+
 	// Scheduler: cron-driven scan tasks. The ScanFunc binding is the
 	// local-vs-agent dispatcher: a task whose resolved network is
 	// agent-managed (networks.agent_id set) has no local scanner path, the
@@ -927,9 +947,15 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	if settingsSvc != nil {
 		probeQualitySvc = probeQualitySvc.SetSettingsSource(settingsSvc)
 	}
+	// Pre-aggregated history (#probe-quality/history): roll raw probe_results
+	// into probe_ext.db's quality_hourly once it covers the window, so the
+	// 7/30-day trend is a small range read instead of a multi-second GROUP BY
+	// over the highest-volume main-DB series.
+	probeQualitySvc = probeQualitySvc.SetRollup(probeDB, probeExtStore.Conn())
 	if err := probeQualitySvc.Seed(context.Background()); err != nil {
 		slog.Warn("probe quality: seed failed, matrix inactive this boot", "error", err)
 	}
+	probeQualitySvc.StartRollup(context.Background())
 	probeQualityStop := make(chan struct{})
 	go probeQualitySvc.StartMetricsLoop(context.Background(), prometheus.DefaultRegisterer, probeQualityStop)
 	probeQualityHandler := handler.NewProbeQualityHandler(probeQualitySvc)
@@ -1049,6 +1075,9 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	// scheduler) so the ScanFunc dispatcher can share the same instance.
 	agentReportHandler := handler.NewAgentReportHandler(scanRunner, scanQueries, dbConn, agentCmdSvc)
 	agentCommandHandler := handler.NewAgentCommandHandler(scanQueries, agentCmdSvc, auditRepo)
+	if wakeSvc != nil {
+		agentCommandHandler.SetWakeObserver(wakeSvc)
+	}
 	// fpManagedDir resolved above (engine construction) per the shared
 	// fingerprint_path > managed > embedded precedence.
 	agentFingerprintsHandler := handler.NewAgentFingerprintsHandler(cfg.Scanner.FingerprintPath, fpManagedDir, slog.Default())
@@ -1061,6 +1090,13 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	registerFingerprintAdminRoutes(r, fingerprintAdminHandler)
 
 	registerAgentCommandAdminRoutes(r, agentCommandHandler)
+
+	// --- Wake-on-LAN action surface (manual + scheduled) ---
+	// Registered after the agent command service because the agent sender
+	// closes over it; the route group itself is independent of scan routes.
+	if wakeSvc != nil {
+		registerWakeRoutes(r, scopeResolver, dbConn, handler.NewWakeHandler(wakeSvc))
+	}
 
 	// --- Change history query (Phase 3) ---
 	// GET /api/v1/changes returns the device_added/changed/lost event stream
@@ -1339,6 +1375,10 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 		// Agent liveness watcher: same ordering rationale (it feeds the
 		// recorder → rule engine chain).
 		agentWatcher.Stop()
+		// Wake verifier/scheduler: stops its tickers before the DB close.
+		if wakeSvc != nil {
+			wakeSvc.Stop()
+		}
 		// Stop the notification dispatcher's worker goroutines too. Without
 		// this, the 3 workers (and their *db.Queries handle) outlive graceful
 		// shutdown and race against db.Close() in main.go.
@@ -1348,6 +1388,14 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 		loginLimiter.Stop()
 		globalLimiter.Stop()
 		scanLimiter.Stop()
+		// Close the probe_ext side database last: every consumer above (probe
+		// engine phase sink, episode detector, quality history rollup, the
+		// retention sweeper) has stopped by now. Without this the handle
+		// outlives shutdown — harmless at process exit, but it keeps the file
+		// locked for tests and in-process restarts on Windows.
+		if probeExtStore != nil {
+			_ = probeExtStore.Close()
+		}
 	}
 }
 

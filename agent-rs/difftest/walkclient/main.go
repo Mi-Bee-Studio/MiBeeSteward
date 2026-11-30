@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	oidIPNetToMedia     = "1.3.6.1.2.1.4.22.1.2"
-	oidIPNetToPhysical  = "1.3.6.1.2.1.4.35.1.4"
+	oidIPNetToMedia    = "1.3.6.1.2.1.4.22.1.2"
+	oidIPNetToPhysical = "1.3.6.1.2.1.4.35.1.4"
 )
 
 func indexToIP(fullOID, prefix string) string {

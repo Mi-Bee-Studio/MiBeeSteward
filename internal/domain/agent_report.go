@@ -75,6 +75,12 @@ type AgentMeta struct {
 	// agents; the probe dispatcher then assumes the legacy set icmp/http/tls
 	// (and shields them from tcp/dns plans).
 	SupportedModules []string `json:"supported_modules,omitempty"`
+	// SupportedCommands is the command-channel capability set this agent
+	// binary can execute (e.g. ["scan","probe","wake"]). Absent on older
+	// agents; the wake dispatcher treats an absent/empty list as "no wake
+	// support" instead of queueing a command the agent answers with
+	// "unknown command".
+	SupportedCommands []string `json:"supported_commands,omitempty"`
 	// SelfInterfaces is the host's DETECTED IPv4 on-link subnets (#686) —
 	// where the agent actually sits, as opposed to the report's NetworkCIDR
 	// (the configured claim). Absent on older agents; the center uses the

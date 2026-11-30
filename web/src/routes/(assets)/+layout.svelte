@@ -29,10 +29,12 @@
 	let { children }: { children: Snippet } = $props();
 
 	const isAdmin = $derived($auth.user?.role === 'admin');
+	const isOperator = $derived($auth.user?.role === 'admin' || $auth.user?.role === 'operator');
 
 	const tabs = $derived<PlaceTab[]>([
 		{ path: '/devices', label: m['assets.Place Tab Devices'](), exact: true },
 		{ path: '/identity', label: m['assets.Place Tab Identity']() },
+		...(isOperator ? [{ path: '/wake', label: m['wake.Schedule Tab']() }] : []),
 		{ path: '/changes', label: m['assets.Place Tab Changes']() },
 		{ path: '/archive', label: m['assets.Place Tab Archive']() },
 		{ path: '/fingerprints', label: m['assets.Place Tab Fingerprints']() },

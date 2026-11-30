@@ -88,6 +88,22 @@ describe('per-request timeout override (#570)', () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it('honors a narrower timeoutMs on GET (probe side-DB panel)', async () => {
+		vi.useFakeTimers();
+		try {
+			vi.stubGlobal('fetch', hangingFetch());
+
+			const pending = api.get('/probe-egress', { timeoutMs: 10_000 }).catch((e) => e);
+			await vi.advanceTimersByTimeAsync(9_000);
+			expect(await Promise.race([pending, Promise.resolve('pending')])).toBe('pending');
+
+			await vi.advanceTimersByTimeAsync(2_000);
+			expect(await pending).toBeInstanceOf(Error);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });
 
 describe('api client retry / 401 handling', () => {

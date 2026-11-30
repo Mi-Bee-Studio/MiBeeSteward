@@ -51,6 +51,33 @@ func TestAgentCommandService_OpsGating(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestAgentCommandService_WakeValidationAndLaneSplit(t *testing.T) {
+	ctx := context.Background()
+	svc, q := newAgentFleetService(t, false)
+
+	// Malformed wake payload is rejected at the API boundary (BoundaryError →
+	// 400) instead of reaching an agent.
+	_, err := svc.Enqueue(ctx, "agent-62", "wake", map[string]interface{}{
+		"mac": "not-a-mac", "ip": "192.168.2.50", "port": float64(9),
+	})
+	var boundary *BoundaryError
+	require.ErrorAs(t, err, &boundary)
+
+	valid := map[string]interface{}{"mac": "00:11:22:33:44:55", "ip": "192.168.2.50", "port": float64(9)}
+	row, err := svc.Enqueue(ctx, "agent-62", "wake", valid)
+	require.NoError(t, err)
+	require.Equal(t, "wake", row.Command)
+
+	// The main lane must not see the wake command; the fast lane must.
+	main, err := q.ListPendingAgentCommands(ctx, db.ListPendingAgentCommandsParams{AgentID: "agent-62", Limit: 10})
+	require.NoError(t, err)
+	require.Empty(t, main)
+	fast, err := q.ListPendingWakeCommands(ctx, db.ListPendingWakeCommandsParams{AgentID: "agent-62", Limit: 10})
+	require.NoError(t, err)
+	require.Len(t, fast, 1)
+	require.Equal(t, "wake", fast[0].Command)
+}
+
 func TestAgentCommandService_FleetStatusRoundtrip(t *testing.T) {
 	ctx := context.Background()
 	svc, _ := newAgentFleetService(t, false)

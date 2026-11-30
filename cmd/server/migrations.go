@@ -37,6 +37,12 @@ import (
 // center-local DHCP/ARP causal observation timeline.
 const SchemaVersion = 13
 
+// Additive feature schemas (currently internal/wake: device_wake_configs,
+// wake_attempts, wake_schedules + agent_status.supported_commands) install
+// themselves via EnsureSchema with CREATE TABLE IF NOT EXISTS and a guarded
+// ALTER. They deliberately do NOT bump SchemaVersion: the existing DB stays
+// valid and the feature tables appear on first boot after the upgrade.
+
 // runMigrations creates a fresh database from the embedded schema and stamps
 // the version, or verifies an existing database is at the current version.
 func runMigrations(db *sql.DB, dbPath string) error {

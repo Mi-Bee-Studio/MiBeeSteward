@@ -18,6 +18,7 @@ pub mod selfnet;
 pub mod tls_provider;
 pub mod tracer;
 pub mod vault;
+pub mod wake;
 pub mod wire;
 
 #[cfg(test)]
@@ -53,6 +54,7 @@ mod tests {
                 // #604 capability declaration; empty vec omits from JSON like
                 // an old agent that never reported modules.
                 supported_modules: Vec::new(),
+                supported_commands: Vec::new(),
                 // #686 self-network detection; empty vec omits from JSON
                 // like an old agent that never detected anything.
                 self_interfaces: Vec::new(),

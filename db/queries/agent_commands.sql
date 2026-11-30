@@ -14,20 +14,46 @@ VALUES (?, ?, ?)
 RETURNING *;
 
 -- name: ListPendingAgentCommands :many
--- Agent polls its pending commands (status=pending), oldest first.
+-- Agent polls its pending commands (status=pending), oldest first. Wake
+-- commands are excluded here: they ride a separate fast-lane poll (below) so
+-- a long scan command cannot starve a time-sensitive wake request.
 SELECT * FROM agent_commands
-WHERE agent_id = ? AND status = 'pending'
+WHERE agent_id = ? AND status = 'pending' AND command != 'wake'
 ORDER BY id
 LIMIT ?;
 
+-- name: ListPendingWakeCommands :many
+-- Wake fast lane: only wake commands younger than the TTL. The TTL is
+-- enforced here (center DB clock) instead of in the agent, so a reconnect
+-- after an outage never fires a stale magic packet. 90 seconds is the
+-- documented wake.command_ttl default; keep the literal in sync.
+SELECT * FROM agent_commands
+WHERE agent_id = ? AND command = 'wake' AND status = 'pending'
+  AND created_at > datetime('now', '-90 seconds')
+ORDER BY id
+LIMIT ?;
+
+-- name: DeleteStalePendingWakeCommands :execrows
+-- Housekeeping: drop wake commands whose TTL elapsed before completion. This
+-- covers both never-polled pending rows and acknowledged rows whose agent
+-- crashed before sending; the verifier marks the attempt expired.
+DELETE FROM agent_commands
+WHERE command = 'wake' AND status IN ('pending', 'acknowledged')
+  AND created_at <= datetime('now', '-90 seconds');
+
 -- name: AckAgentCommand :exec
--- Agent marks a command acknowledged (picking it up for execution).
+-- Agent marks a command acknowledged (picking it up for execution). Wake
+-- commands additionally honor the TTL so a poll/ack race cannot resurrect an
+-- expired packet.
 UPDATE agent_commands SET status = 'acknowledged', acknowledged_at = CURRENT_TIMESTAMP
-WHERE id = ? AND status = 'pending';
+WHERE id = ? AND status = 'pending'
+  AND (command != 'wake' OR created_at > datetime('now', '-90 seconds'));
 
 -- name: CompleteAgentCommand :exec
--- Agent reports the result of a completed command.
-UPDATE agent_commands SET status = ?, result = ?
+-- Agent reports the result of a completed command. The dispatched plan payload
+-- is blanked here: it is only meaningful while the command is queued, and
+-- leaving it on terminal rows was the main agent_commands bloat source.
+UPDATE agent_commands SET status = ?, result = ?, payload = '{}'
 WHERE id = ?;
 
 -- name: GetAgentCommand :one

@@ -28,6 +28,7 @@ const (
 
 	// --- Operational capabilities (operator adds these on top of reads) ---
 	CapDeviceWrite     Capability = "device:write"     // edit device fields, batch ops
+	CapDeviceWake      Capability = "device:wake"      // send Wake-on-LAN + manage wake schedules
 	CapScanTrigger     Capability = "scan:trigger"     // run a scan (sync + async task trigger/cancel)
 	CapScanManage      Capability = "scan:manage"      // scan task CRUD
 	CapHeartbeatManage Capability = "heartbeat:manage" // heartbeat config CRUD
@@ -58,7 +59,7 @@ var readCaps = map[Capability]bool{
 
 // operatorCaps = reads + operational writes (no user/cred/network/agent mgmt).
 var operatorCaps = union(readCaps, map[Capability]bool{
-	CapDeviceWrite: true, CapScanTrigger: true, CapScanManage: true,
+	CapDeviceWrite: true, CapDeviceWake: true, CapScanTrigger: true, CapScanManage: true,
 	CapHeartbeatManage: true, CapDocumentWrite: true, CapProbeManage: true,
 	CapCopilotUse: true,
 })

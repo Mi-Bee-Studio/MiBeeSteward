@@ -90,15 +90,28 @@ impl CenterClient {
         }
     }
 
-    /// GET /api/v1/agents/commands (bare JSON array).
+    /// GET /api/v1/agents/commands (bare JSON array). The main poller uses
+    /// this lane; wake commands are deliberately excluded server-side so a
+    /// long scan cannot starve them.
     pub async fn get_commands(&self) -> Result<Vec<AgentCommand>, TransportError> {
-        let resp = self
+        self.get_commands_lane(None).await
+    }
+
+    /// GET /api/v1/agents/commands?lane=wake — the fast-lane poll. The center
+    /// returns only unexpired wake commands (TTL enforced on its clock).
+    pub async fn get_wake_commands(&self) -> Result<Vec<AgentCommand>, TransportError> {
+        self.get_commands_lane(Some("wake")).await
+    }
+
+    async fn get_commands_lane(&self, lane: Option<&str>) -> Result<Vec<AgentCommand>, TransportError> {
+        let mut req = self
             .http
             .get(format!("{}/api/v1/agents/commands", self.base))
-            .header(reqwest::header::AUTHORIZATION, self.bearer())
-            .send()
-            .await
-            .map_err(|e| TransportError(e.to_string()))?;
+            .header(reqwest::header::AUTHORIZATION, self.bearer());
+        if let Some(lane) = lane {
+            req = req.query(&[("lane", lane)]);
+        }
+        let resp = req.send().await.map_err(|e| TransportError(e.to_string()))?;
         if resp.status().as_u16() != 200 {
             return Err(TransportError(format!("commands GET status {}", resp.status())));
         }
