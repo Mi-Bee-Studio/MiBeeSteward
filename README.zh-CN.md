@@ -173,11 +173,12 @@ server:
   host: 0.0.0.0
 
 database:
-  path: ./data/mibee.db
+  sqlite:
+    path: ./data/mibee.db
 
-metrics:
+prometheus:
   enabled: true
-  path: /metrics
+  metrics_path: /metrics
 ```
 
 以 `MIBEE_` 为前缀的环境变量会覆盖配置项。
