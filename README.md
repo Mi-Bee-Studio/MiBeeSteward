@@ -171,11 +171,12 @@ server:
   host: 0.0.0.0
 
 database:
-  path: ./data/mibee.db
+  sqlite:
+    path: ./data/mibee.db
 
-metrics:
+prometheus:
   enabled: true
-  path: /metrics
+  metrics_path: /metrics
 ```
 
 Environment variables prefixed with `MIBEE_` override configuration values.
