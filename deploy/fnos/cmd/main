@@ -1,0 +1,141 @@
+#!/bin/bash
+
+# MiBee Steward native start/stop script (fnpack native template).
+# Program: <app content root>/bin/mibee-steward — derived from this script's
+#          location (see the APP_HOME probe below): the store can live on
+#          any volume and the content root differs by install method.
+# Data:    ${TRIM_PKGVAR} (e.g. /vol1/@appdata/mibee-steward): config.yaml,
+#          mibee.db (SQLite, WAL), uploads/, backups/.
+#
+# First boot generates a minimal config (listen :8080, random jwt_secret,
+# plain-HTTP LAN cookie, no forced admin password -> the web UI's first-run
+# screen creates it in the browser), pointing the SQLite DB and the upload
+# directory at ${TRIM_PKGVAR}. Edit ${TRIM_PKGVAR}/config.yaml and restart
+# (stop+start) to customize; upgrades never touch it.
+
+LOG_FILE="${TRIM_PKGVAR}/info.log"
+PID_FILE="${TRIM_PKGVAR}/app.pid"
+# The install location must be derived, never hardcoded (the store can live
+# on any volume, and layouts differ by install method/version): the script
+# sits at <app root>/cmd/main; the fnpack app/ subtree is under target/
+# (CLI fpk installs — target may be a symlink into the @appcenter store),
+# directly at the root (older layouts), or under app/ (raw fnpack project).
+APP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APP_HOME=""
+for cand in "${APP_ROOT}/target" "${APP_ROOT}" "${APP_ROOT}/app"; do
+    if [ -x "${cand}/bin/mibee-steward" ]; then
+        APP_HOME="$(readlink -f "${cand}")" && break
+    fi
+done
+APP_BIN="${APP_HOME}/bin/mibee-steward"
+CONFIG_FILE="${TRIM_PKGVAR}/config.yaml"
+
+CMD="${APP_BIN} -config ${CONFIG_FILE}"
+
+log_msg() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> ${LOG_FILE}
+}
+
+ensure_config() {
+    if [ ! -f "${CONFIG_FILE}" ]; then
+        mkdir -p "${TRIM_PKGVAR}/uploads" "${TRIM_PKGVAR}/backups"
+        # Random 40-char jwt_secret from /dev/urandom (>= 32 chars required).
+        local SECRET
+        SECRET="$(head -c 1024 /dev/urandom | tr -dc 'A-Za-z0-9' | cut -c1-40)"
+        [ "${#SECRET}" -ge 32 ] || SECRET="mibee-fnos-$(date +%s)-fallback-secret-000000"
+        cat > "${CONFIG_FILE}" <<EOF
+server:
+  port: 8080
+  host: "0.0.0.0"
+database:
+  sqlite:
+    path: "${TRIM_PKGVAR}/mibee.db"
+network:
+  # This instance's own LAN: edit to your subnet (advisory; devices reported
+  # by agents are attributed via their token-bound network instead).
+  name: "default"
+  cidr: ""
+auth:
+  jwt_secret: "${SECRET}"
+  # Empty = browser first-run setup (the login page asks you to CREATE the
+  # admin password; no temp credential to copy from install output).
+  initial_admin_password: ""
+  cookie_secure: false   # plain-HTTP LAN deployment (no TLS terminator)
+storage:
+  upload_path: "${TRIM_PKGVAR}/uploads"
+log:
+  level: "info"
+scanner:
+  discovery:
+    enabled: true
+EOF
+        log_msg "generated default config at ${CONFIG_FILE}"
+    fi
+}
+
+start_process() {
+    if status; then
+        return 0
+    fi
+    ensure_config
+    log_msg "Starting mibee-steward ..."
+    bash -c "${CMD}" >> ${LOG_FILE} 2>&1 &
+    printf "%s" "$!" > ${PID_FILE}
+    return 0
+}
+
+stop_process() {
+    log_msg "Stopping process ..."
+    if [ -r "${PID_FILE}" ]; then
+        pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+        if check_process "${pid}"; then
+            kill "${pid}" 2>/dev/null
+            for _ in 1 2 3 4 5 6 7 8 9 10; do
+                check_process "${pid}" || break
+                sleep 1
+            done
+            check_process "${pid}" && kill -9 "${pid}" 2>/dev/null
+            log_msg "stopped pid=${pid}"
+        fi
+        rm -f "${PID_FILE}"
+    fi
+    return 0
+}
+
+check_process() {
+    pid="${1}"
+    [ -n "${pid}" ] || return 1
+    kill -0 "${pid}" 2>/dev/null && return 0
+    return 1
+}
+
+status() {
+    if [ -r "${PID_FILE}" ]; then
+        pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+        if check_process "${pid}"; then
+            return 0
+        else
+            rm -f "${PID_FILE}"
+        fi
+    fi
+    return 1
+}
+
+case $1 in
+start)
+    start_process
+    ;;
+stop)
+    stop_process
+    ;;
+status)
+    if status; then
+        exit 0
+    else
+        exit 3
+    fi
+    ;;
+*)
+    exit 1
+    ;;
+esac

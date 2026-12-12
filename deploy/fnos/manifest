@@ -1,0 +1,12 @@
+appname               = mibee-steward
+version               = 0.0.0
+display_name          = MiBee Steward
+desc                  = 网络与 IoT 资产发现与登记中心（CMDB-lite）：主动扫描（ICMP/TCP/HTTP/TLS/DNS/SNMP）、被动发现、指纹分类、拨测合成监测与分布式 center/agent 模型。单二进制、内嵌 Web UI、零云依赖，数据全部留在本机。开源免费（AGPL-3.0）。
+platform              = arm
+source                = thirdparty
+maintainer            = Mi-Bee Studio
+maintainer_url        = https://github.com/Mi-Bee-Studio/MiBeeSteward
+distributor           = Mi-Bee Studio
+service_port          = 8080
+desktop_uidir         = ui
+desktop_applaunchname = mibee-steward.Application

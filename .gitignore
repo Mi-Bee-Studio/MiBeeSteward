@@ -85,3 +85,8 @@ agent-rs/lcov.info
 
 # make feed-index output
 dist/
+
+# fnOS fpk build output (make/fnos build.sh assembles into deploy/fnos/out/);
+# the fnpack template sources above are committed, the assembled project is not.
+deploy/fnos/out/
+deploy/fnos/dist/
