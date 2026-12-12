@@ -11,6 +11,7 @@ MiBee Steward 提供多种部署形态，请根据场景选择：
 | **单机二进制** | Linux 服务器、虚拟机 | 直接运行，systemd 管理，最简部署 |
 | **Docker** | 容器化环境、需要快速部署 | GHCR 预构建镜像或本地构建，多架构支持 |
 | **OpenWrt 路由器** | 路由器上直接运行 | 解锁 Tier-1 路由器专属发现信号（DHCP/conntrack/hostapd/dns_log），详见 [OpenWrt 部署](openwrt.md) |
+| **fnOS（飞牛）NAS** | 飞牛 NAS 上原生安装，无需 Docker | Release 页下载 `.fpk`：单静态二进制 + 内嵌 SPA，由飞牛应用中心托管生命周期；详见 [deploy/fnos/README.md](../../deploy/fnos/README.md) |
 | **分布式** | 多局域网/多站点 | 一个中心 + 多个采集器，跨网段统一管理，详见 [分布式部署](distributed.md) |
 
 如果只有一个局域网且设备数量可控，单机部署即可满足需求。

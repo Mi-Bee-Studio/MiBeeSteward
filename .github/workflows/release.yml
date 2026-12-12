@@ -339,11 +339,68 @@ jobs:
           build-args: |
             BUILD_TAGS=
 
+  # ---- Native fnOS .fpk (no Docker on the NAS) --------------------------------
+  # fnOS packages for NAS boxes that prefer a bare install: single static
+  # binary + embedded SPA, assembled by deploy/fnos/build.sh and packed by
+  # fnpack, the same public linux-amd64 binary the docker-less users run — so
+  # the ubuntu runner needs no fnOS environment. Mirrors the MiBee NVR/Bell
+  # pipelines (same fnpack pin + rename convention). arm64 + amd64 matrix;
+  # fully self-contained (builds the SPA itself like the deb/rpm job).
+  fnos-fpk:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, amd64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Download fnpack 1.2.3 (SHA-256 pinned)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/fnpack" \
+            https://static2.fnnas.com/fnpack/fnpack-1.2.3-linux-amd64
+          # Same pin as the MiBee NVR fnos-fpk jobs (verified 2026-11-14).
+          echo "54b97fa7b70968c4d05c79840f5daeff508957d0bb2062fdb0376d00d9615c93  $RUNNER_TEMP/fnpack" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/fnpack"
+          echo "FNPACK_BIN=$RUNNER_TEMP/fnpack" >> "$GITHUB_ENV"
+      - name: Resolve fpk version (strip leading v)
+        id: ver
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - name: Build native project (arch ${{ matrix.arch }})
+        run: FNOS_ARCH=${{ matrix.arch }} bash deploy/fnos/build.sh ${{ steps.ver.outputs.version }}
+      - name: Pack .fpk
+        run: |
+          # fnpack writes the .fpk to the CWD under the appname — plain
+          # "mibee-steward.fpk", no version/arch in the name. Rename to the
+          # release convention (mibee-steward_<ver>_{aarch64,x86}.fpk); the mv
+          # is the existence assertion — no fpk, no green step.
+          case "${{ matrix.arch }}" in
+            arm64) PLAT=aarch64 ;;
+            amd64) PLAT=x86 ;;
+          esac
+          "$FNPACK_BIN" build -d "deploy/fnos/out/mibee-steward-${{ matrix.arch }}"
+          mkdir -p deploy/fnos/dist
+          mv mibee-steward.fpk \
+            "deploy/fnos/dist/mibee-steward_${{ steps.ver.outputs.version }}_${PLAT}.fpk"
+          find deploy/fnos/dist -name "*.fpk" -print
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fnos-fpk-${{ matrix.arch }}
+          path: deploy/fnos/dist/*.fpk
+
   publish:
     # Needs the binaries, the Rust agent binaries, the container image, the
-    # router packages AND the deb/rpm packages, so a Release is only created
-    # when every artifact has succeeded.
-    needs: [release, agent-rs, docker, openwrt, deb-rpm]
+    # router packages, the deb/rpm packages AND the fnOS fpk packages, so a
+    # Release is only created when every artifact has succeeded.
+    needs: [release, agent-rs, docker, openwrt, deb-rpm, fnos-fpk]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -367,6 +424,11 @@ jobs:
         with:
           name: deb-rpm-packages
           merge-multiple: true
+      - name: Download fnOS fpk packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: fnos-fpk-*
+          merge-multiple: true
       # Center-binary checksums (#502): flat names only, same rule as the
       # agent's SHA256SUMS (#491) — release assets download into one
       # directory, so any path prefix would break `sha256sum -c`.
@@ -375,6 +437,9 @@ jobs:
         # any future same-named artifact into the manifest.
         run: |
           sha256sum mibee-steward-linux-amd64 mibee-steward-linux-amd64-full             mibee-steward-linux-arm64 mibee-steward-linux-arm64-full > SHA256SUMS.center
+      - name: Checksum the fnOS fpk packages
+        run: |
+          sha256sum mibee-steward_*_aarch64.fpk mibee-steward_*_x86.fpk > SHA256SUMS.fnos
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -411,7 +476,10 @@ jobs:
             mibee-agent-*-1.x86_64.rpm
             mibee-agent-*-1.aarch64.rpm
             mibee-agent-*-1.armv7hl.rpm
+            mibee-steward_*_aarch64.fpk
+            mibee-steward_*_x86.fpk
             SHA256SUMS.center
             SHA256SUMS.openwrt
             SHA256SUMS.agent-rs
             SHA256SUMS.deb-rpm
+            SHA256SUMS.fnos

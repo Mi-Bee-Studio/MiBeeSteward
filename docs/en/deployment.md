@@ -11,6 +11,7 @@ MiBee Steward offers several deployment forms, pick the one that fits your scena
 | **Standalone binary** | Linux servers, VMs | Direct execution, systemd management, simplest setup |
 | **Docker** | Containerised environments, rapid deployment | GHCR prebuilt image or local build; multi-arch |
 | **OpenWrt router** | Running directly on a router | Unlocks Tier-1 router-only discovery signals (DHCP/conntrack/hostapd/dns_log); see [OpenWrt Deployment](openwrt.md) |
+| **fnOS (飞牛) NAS** | Native app on a fnOS NAS, no Docker | `.fpk` from the Release page: single static binary + embedded SPA, managed by the fnOS app center; see [deploy/fnos/README.md](../../deploy/fnos/README.md) |
 | **Distributed** | Multi-LAN / multi-site | One center + multiple agents, cross-subnet management; see [Distributed Deployment](distributed.md) |
 
 If you have a single LAN with a manageable number of devices, standalone deployment is sufficient.
