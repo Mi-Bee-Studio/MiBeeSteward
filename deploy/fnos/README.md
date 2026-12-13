@@ -33,6 +33,22 @@ The desktop entry is `type: url` (opens the SPA in a browser tab at
 `:8080`), so the normal JWT login applies; there is no fnOS gateway
 single-sign-on integration for this app yet.
 
+## ICMP probes need ping_group_range
+
+ICMP probes (the mesh matrix legs, and any icmp-module target) use
+unprivileged datagram ping sockets (pro-bing `SetPrivileged(false)`). fnOS
+ships `net.ipv4.ping_group_range = 1 0` — disabled — so every ICMP probe
+fails as the package user while TCP/DNS/HTTP probes work. Allow and persist
+it once per box:
+
+```bash
+echo 'net.ipv4.ping_group_range = 0 2147483647' > /etc/sysctl.d/99-mibee-ping.conf
+sysctl -w net.ipv4.ping_group_range='0 2147483647'
+```
+
+No app restart needed; the setting is kernel-side and read at socket
+creation.
+
 ## Build
 
 `bash deploy/fnos/build.sh <version>` from the repo root: builds the SPA,
