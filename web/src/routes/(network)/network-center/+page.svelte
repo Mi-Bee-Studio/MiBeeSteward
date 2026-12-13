@@ -131,7 +131,9 @@
 	}
 
 	function egressForNetwork(net: NetRow): { ip: string | null; gateway: string | null; iface: string | null } {
-		const v = egress?.vantages?.find(e => e.vantage === `agent:${net.agent_id}` || e.network_name === net.name || e.vantage === net.agent_id);
+		// Same per-network rule as quality: the network's own agent vantage
+		// plus the center track.
+		const v = egress?.vantages?.find(e => e.vantage === `agent:${net.agent_id}` || e.network_name === net.name || e.vantage === net.agent_id || e.vantage === 'center');
 		return { ip: v?.ips?.[0]?.ip ?? null, gateway: v?.local_gateway ?? null, iface: v?.local_iface ?? null };
 	}
 
@@ -144,7 +146,12 @@
 		const cats = quality?.categories || [];
 		const vantes = cats.flatMap(c => c.vantages || []).filter(v => {
 			const nn = networkForVantage(v.vantage);
-			return nn === n.name || v.network_name === n.name;
+			// Per-network rule (#772): a network sees its own agent_id vantage
+			// plus the center track. networkForVantage('center') returns null,
+			// so match 'center' explicitly here — otherwise center-managed
+			// networks (agent_id == null) show no quality data at all.
+			const bare = v.vantage.startsWith('agent:') ? v.vantage.slice(6) : v.vantage;
+			return nn === n.name || v.network_name === n.name || bare === 'center';
 		});
 		// A cell belongs to a network when its source or destination agent maps here.
 		const links = (matrix?.cells || [])
