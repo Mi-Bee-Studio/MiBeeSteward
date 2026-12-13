@@ -38,8 +38,10 @@ single-sign-on integration for this app yet.
 ICMP probes (the mesh matrix legs, and any icmp-module target) use
 unprivileged datagram ping sockets (pro-bing `SetPrivileged(false)`). fnOS
 ships `net.ipv4.ping_group_range = 1 0` — disabled — so every ICMP probe
-fails as the package user while TCP/DNS/HTTP probes work. Allow and persist
-it once per box:
+fails as the package user while TCP/DNS/HTTP probes work. The start script
+runs `mibee-steward doctor` before launch and logs the report (including
+this check) to `${TRIM_PKGVAR}/info.log`, so the condition is visible at
+every start. Allow and persist it once per box:
 
 ```bash
 echo 'net.ipv4.ping_group_range = 0 2147483647' > /etc/sysctl.d/99-mibee-ping.conf
