@@ -129,8 +129,8 @@ func TestDecodeEventV3Kinds(t *testing.T) {
 		}
 	})
 	t.Run("tls_sni", func(t *testing.T) {
-		ev := decodeEvent(mk(6, 0x0100A8C0, 443, 6, "blog.mickeyzzc.tech", nil, nil, 0))
-		if ev.Kind != "tls_sni" || ev.RawData["sni"] != "blog.mickeyzzc.tech" {
+		ev := decodeEvent(mk(6, 0x0100A8C0, 443, 6, "blog.mickeyzzc.top", nil, nil, 0))
+		if ev.Kind != "tls_sni" || ev.RawData["sni"] != "blog.mickeyzzc.top" {
 			t.Fatalf("Kind/sni = %q/%v", ev.Kind, ev.RawData["sni"])
 		}
 		if ev.Confidence != 0.7 {
