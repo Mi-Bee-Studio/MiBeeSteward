@@ -2461,7 +2461,7 @@ paths:
   /settings/probes:
     get:
       tags: [Settings]
-      summary: Effective probe policy switches (egress-quality matrix + autogen; DB overlay > YAML, absent quality key defaults ON)
+      summary: Effective probe policy switches (egress-quality matrix + autogen + egress recorder; DB overlay > YAML, absent quality key defaults ON)
       responses:
         "200":
           description: Probe policy settings (effective values + per-section source overlay|config)
@@ -2470,7 +2470,7 @@ paths:
               schema: {$ref: "#/components/schemas/ProbeSettingsResponse"}
     put:
       tags: [Settings]
-      summary: Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+      summary: Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
       requestBody:
         required: true
         content:
@@ -2480,6 +2480,7 @@ paths:
               properties:
                 quality: {$ref: "#/components/schemas/ProbeQualityPolicy"}
                 autogen: {$ref: "#/components/schemas/ProbeAutogenPolicy"}
+                egress: {$ref: "#/components/schemas/ProbeEgressPolicy"}
       responses:
         "200":
           description: Post-update effective settings
@@ -4232,7 +4233,7 @@ components:
     ProbeSettingsResponse:
       type: object
       description: Effective probe policy switches plus where each came from ("overlay" = edited in web UI, "config" = the YAML file)
-      required: [quality, quality_source, autogen, autogen_source]
+      required: [quality, quality_source, autogen, autogen_source, egress, egress_source]
       properties:
         quality:
           type: object
@@ -4248,6 +4249,12 @@ components:
             max_targets: {type: integer}
             interval_seconds: {type: integer}
         autogen_source: {type: string, enum: [overlay, config]}
+        egress:
+          type: object
+          required: [enabled]
+          properties:
+            enabled: {type: boolean}
+        egress_source: {type: string, enum: [overlay, config]}
     ProbeQualityPolicy:
       type: object
       description: Web-editable slice of probe.quality (the settings overlay row carries only the switch)
@@ -4261,6 +4268,12 @@ components:
       properties:
         enabled: {type: boolean}
         max_targets: {type: integer, minimum: 1, maximum: 1000}
+    ProbeEgressPolicy:
+      type: object
+      description: Web-editable slice of probe.egress (recording switch only; sources/cadence stay config-managed)
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
     ProbeNATSettings:
       type: object
       description: "Gateway-profile policy + STUN server list (#750). Defaults are PUBLIC infrastructure only (the product carries no self-hosted STUN); enabled defaults OFF - probing exposes the site mapping to third parties, explicit opt-in."

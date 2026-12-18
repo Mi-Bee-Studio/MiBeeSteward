@@ -31,6 +31,10 @@ const (
 	// startup config at the point of use.
 	SettingProbeQuality = "probe.quality"
 	SettingProbeAutogen = "probe.autogen"
+	// SettingProbeEgress is the egress-identity recorder switch (#718, same
+	// probe.ProbeEgressPolicy shape): default follows the YAML (bare config =
+	// off); the overlay flips it without a restart.
+	SettingProbeEgress = "probe.egress"
 	// ProbeNAT (设置 → 拨测 → STUN 服务器, #750): the gateway-profile
 	// policy + server list, config.ProbeNATConfig shape. Unlike the two
 	// switches above this overlay IS the source of truth (the shipped
