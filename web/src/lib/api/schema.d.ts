@@ -2661,7 +2661,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/devices/{id}/fingerprint-drafts/ai": {
+    "/devices/{uuid}/fingerprint-drafts/ai": {
         parameters: {
             query?: never;
             header?: never;
@@ -2679,7 +2679,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    id: components["parameters"]["id"];
+                    uuid: string;
                 };
                 cookie?: never;
             };
