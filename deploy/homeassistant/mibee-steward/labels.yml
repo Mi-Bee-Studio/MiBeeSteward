@@ -1,6 +1,8 @@
 # HA add-on store presentation (copied to the add-on repository).
+# GHCR image name is the lowercased github.repository — "mibeesteward"
+# (no hyphen); the hyphenated name was never published (404).
 build_from:
-  aarch64: ghcr.io/mi-bee-studio/mibee-steward:latest
-  amd64: ghcr.io/mi-bee-studio/mibee-steward:latest
+  aarch64: ghcr.io/mi-bee-studio/mibeesteward:latest
+  amd64: ghcr.io/mi-bee-studio/mibeesteward:latest
 labels:
   io.hass.type: addon

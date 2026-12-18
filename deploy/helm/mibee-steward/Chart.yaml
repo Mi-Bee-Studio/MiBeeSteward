@@ -10,4 +10,4 @@ appVersion: "0.10.0"
 annotations:
   artifacthub.io/images: |
     - name: mibee-steward
-      image: ghcr.io/mi-bee-studio/mibee-steward:latest
+      image: ghcr.io/mi-bee-studio/mibeesteward:latest
