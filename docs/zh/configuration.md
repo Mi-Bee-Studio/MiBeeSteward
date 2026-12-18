@@ -457,6 +457,8 @@ Web UI 在**设置 → AI 与隐私**提供无密钥配置。云 API 密钥只�
 
 质量种入语义（启动时执行、幂等；「设置 → 拨测」翻转开关后立即重跑）：开启时--缺失的矩阵行被创建（`source=system`、vantage `all`），漂移的行按配置刷新（module/target/options），被挂起的 system 行**复活**（矩阵由总开关管理，行级停用对 system 目标不生效），配置中已删除的 `source=system` 行连**结果历史**一起删除；关闭时--所有 system 目标挂起（停用、保留历史）。在 UI 里删除的行会在下次重启时重种；要永久移除某目标，请从 `groups` 里删掉它（或关闭 `probe.quality`）。
 
+**受限主机上的资源画像。** 每个拨测子系统都有开关与上限：质量矩阵种入约 10 个 system 目标（120s 周期）；autogen 默认关且有种群上限（`max_targets`，默认 100）；egress 默认关、每周期只对 ≤8 个回声源跑一轮；trace 只覆盖 `external`/`quality` 类目且并发 2。路由级 arm64 板（4×Cortex-A55、4 GB 内存，2026-12 实测）上以 center 为主负载、开满 quality + autogen（约 90 个 auto 目标）+ egress 回合 + 两个 */10 扫描任务 + 约 100 台设备：center 稳态 RSS ≈ 170 MB、平均 CPU ≈ 12%、拨测库落盘 ≈ 85 MB（`probe_ext` + `probe_history`；心跳库与资产库另占约 160 MB）、center 二进制 ≈ 31 MB。512 MB 级盒子建议保持 `autogen`/`egress` 关闭（或调低 `max_targets`）——center 自身基线（HTTP 服务、内嵌 UI、SQLite 页缓存）才是大头，这些开关只带来很小的边际成本。
+
 **示例**（与 `configs/config.example.yaml` 一致）：
 ```yaml
 probe:
