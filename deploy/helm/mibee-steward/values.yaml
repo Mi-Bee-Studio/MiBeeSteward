@@ -9,7 +9,9 @@
 #     LANs is the agents' job (agent-on-LAN + center-in-cluster hybrid);
 #     deploy agents outside the cluster on the target networks.
 image:
-  repository: ghcr.io/mi-bee-studio/mibee-steward
+  # GHCR image name is the lowercased github.repository — "mibeesteward"
+  # (no hyphen). The hyphenated name below was never published (404).
+  repository: ghcr.io/mi-bee-studio/mibeesteward
   tag: ""            # defaults to .Chart.AppVersion
   pullPolicy: IfNotPresent
 
