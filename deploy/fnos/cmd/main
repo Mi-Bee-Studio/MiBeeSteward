@@ -79,6 +79,14 @@ start_process() {
     fi
     ensure_config
     log_msg "Starting mibee-steward ..."
+    # Preflight self-check: the fpk lifecycle has no systemd ExecStartPre,
+    # so run the same doctor the systemd unit runs and log the report. A
+    # restricted ping_group_range (fnOS ships it disabled — every ICMP
+    # probe would fail while TCP/DNS/HTTP probes look healthy) or a bad
+    # config then shows up in info.log instead of surfacing only as
+    # silently failing probes. Read-only; a doctor failure never blocks
+    # the start.
+    "${APP_BIN}" doctor -config "${CONFIG_FILE}" >> "${LOG_FILE}" 2>&1 || true
     bash -c "${CMD}" >> ${LOG_FILE} 2>&1 &
     printf "%s" "$!" > ${PID_FILE}
     return 0
