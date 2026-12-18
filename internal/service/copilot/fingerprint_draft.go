@@ -113,7 +113,7 @@ var draftIDRE = regexp.MustCompile(`^draft-[a-z0-9][a-z0-9_-]{0,60}$`)
 // typed allowlist payload. IPs, MACs, timestamps and unlisted raw_data fields
 // never enter the payload; values are truncated. The full rows stay in
 // process for the match gate.
-func (s *Service) PrepareFingerprintDraft(ctx context.Context, deviceUUID string, now time.Time) (PreparedDraft, error) {
+func (s *Service) PrepareFingerprintDraft(ctx context.Context, deviceUUID string) (PreparedDraft, error) {
 	if strings.TrimSpace(deviceUUID) == "" {
 		return PreparedDraft{}, ErrDeviceNotFound
 	}
@@ -266,7 +266,7 @@ func (s *Service) DraftFingerprintRule(ctx context.Context, deviceUUID string) (
 		return DraftFingerprintResult{}, requestCtx.Err()
 	}
 
-	prepared, err := s.PrepareFingerprintDraft(requestCtx, deviceUUID, started)
+	prepared, err := s.PrepareFingerprintDraft(requestCtx, deviceUUID)
 	if err != nil {
 		return DraftFingerprintResult{}, err
 	}
