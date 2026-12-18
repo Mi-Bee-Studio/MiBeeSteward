@@ -121,16 +121,20 @@ The service includes security hardening: `NoNewPrivileges=true`, `ProtectSystem=
 ## Docker Deployment
 
 
-### Prebuilt Image (GHCR)
+### Prebuilt Images (GHCR / Docker Hub)
 
-From v0.4.0 onwards, each release publishes a multi-arch container image (amd64 / arm64) to GitHub Container Registry. Image tags cover `latest`, `:version` (e.g. `0.4.0`), `:major.minor` (e.g. `0.4`), and `:commit-sha`:
+From v0.4.0 onwards, each release publishes a multi-arch container image (amd64 / arm64) to GitHub Container Registry, and mirrors the same image to Docker Hub (`mibeestudio/mibee-steward`). Image tags cover `latest`, `:version` (e.g. `0.4.0`), `:major.minor` (e.g. `0.4`), and `:commit-sha` — stable aliases (`latest` / `major.minor`) always track the latest stable release, never a prerelease:
 
 ```bash
-# Pull latest
+# Pull latest — GHCR
 docker pull ghcr.io/mi-bee-studio/mibeesteward:latest
 
-# Or pin a specific version
+# Pull latest — Docker Hub (same image, anonymous pull)
+docker pull mibeestudio/mibee-steward:latest
+
+# Or pin a specific version (either registry)
 docker pull ghcr.io/mi-bee-studio/mibeesteward:0.10.0
+docker pull mibeestudio/mibee-steward:0.10.0
 ```
 
 The prebuilt image is the **unprivileged variant** (LLDP/eBPF compiled as stubs). For passive probes, build from source with `make docker-build-priv`.

@@ -6,7 +6,9 @@ name: Release
 # package forms (tarball / .ipk / .apk, arm64 - #359), deb + rpm packages
 # for the Debian/RHEL families (#620, center + agent, three arches, built
 # with nfpm), and a multi-arch container image on GHCR
-# (ghcr.io/<owner>/<repo>); everything is attached to the GitHub Release.
+# (ghcr.io/<owner>/<repo>), optionally mirrored to Docker Hub
+# (mibeestudio/mibee-steward — opt-in, see mirror-to-dockerhub below);
+# everything is attached to the GitHub Release.
 # CGO-free; SQLite via modernc.org/sqlite.
 on:
   push:
@@ -323,10 +325,14 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ steps.repo.outputs.image }}
+          # Prerelease tags (semver -suffix, e.g. v0.11.0-preview.1): the
+          # stable aliases (latest / major.minor) must keep pointing at the
+          # latest STABLE image — gate them off, same rule as MiBeeNvr's
+          # release workflow. The exact version and sha tags always fire.
           tags: |
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
             type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ !contains(github.ref_name, '-') }}
             type=sha,prefix=sha-,format=short
       - name: Build and push image
         uses: docker/build-push-action@v6
@@ -338,6 +344,62 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             BUILD_TAGS=
+          # No provenance/SBOM attestations: buildx attaches them as extra
+          # manifest-list entries (application/vnd.oci.empty.v1+json) that
+          # stricter registries reject and that add noise to the manifest the
+          # skopeo mirror-to-dockerhub job copies below — same choice as
+          # MiBeeNvr's release workflow.
+          provenance: false
+          sbom: false
+
+  # ---- Mirror to Docker Hub ----------------------------------------------------
+  # Copies the multi-arch manifest list from ghcr to Docker Hub via skopeo —
+  # the same pattern MiBeeNvr's release workflow uses for its Alibaba ACR
+  # mirror. Anonymous hub pulls work without a PAT and Docker Hub is reachable
+  # from environments where ghcr is slow or blocked; the ghcr image (pushed by
+  # the `docker` job above) remains the source of truth.
+  # OPT-IN: set repo Variable ENABLE_DOCKERHUB=true AND Secrets
+  # DOCKERHUB_USERNAME / DOCKERHUB_TOKEN (a fine-grained access token with
+  # read/write on mibee-steward). Disabled by default — a missing or incorrect
+  # secret must NEVER block a release, so the job is simply skipped in that
+  # case. skopeo --all copies the whole manifest list (all arches), not one.
+  mirror-to-dockerhub:
+    needs: docker
+    if: vars.ENABLE_DOCKERHUB == 'true' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      # Tags are derived from GITHUB_REF_NAME directly, one per line — do NOT
+      # splice docker/metadata-action's multi-line `outputs.tags` into a `for`
+      # line: the newlines break the generated script (MiBeeNvr v0.11.0 run).
+      - name: Mirror multi-arch image ghcr → Docker Hub (skopeo)
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HUB_REPO: docker.io/mibeestudio/mibee-steward
+          HUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VER="${GITHUB_REF_NAME#v}"          # v0.11.0 → 0.11.0
+          MINOR="${VER%.*}"                   # 0.11
+          sudo apt-get update -qq && sudo apt-get install -y -qq skopeo
+          # Prerelease tags (semver -suffix): mirror the exact version only —
+          # "${VER%.*}" would yield the nonexistent "0.13.0-preview", and the
+          # minor / latest aliases must keep pointing at the latest STABLE.
+          if [[ "$VER" == *-* ]]; then
+            tags=("$VER")
+          else
+            tags=("$VER" "$MINOR" latest)
+          fi
+          for tag in "${tags[@]}"; do
+            echo "::group::Mirror tag ${tag}"
+            skopeo copy --all --retry-times 3 \
+              "docker://ghcr.io/mi-bee-studio/mibeesteward:${tag}" \
+              "docker://${HUB_REPO}:${tag}" \
+              --src-creds "${GHCR_USER}:${GHCR_TOKEN}" \
+              --dest-creds "${HUB_USERNAME}:${HUB_TOKEN}"
+            echo "::endgroup::"
+          done
 
   # ---- Native fnOS .fpk (no Docker on the NAS) --------------------------------
   # fnOS packages for NAS boxes that prefer a bare install: single static
