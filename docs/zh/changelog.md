@@ -5,6 +5,12 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Added
+
+- **AI 指纹规则草拟（#788 Copilot 第二能力）**：指纹覆盖页的未识别设备在机械规则草稿旁新增 **AI 草拟** 动作。设备已采集的探测证据先投影为类型化白名单（IP/MAC/时间戳不出进程），并附机械草稿作格式基准；模型的 YAML 草稿必须连过三道确定性门——schema/取材校验（每个 `match.value` 逐字出现在设备证据中）、真实指纹规则加载器编译、以及要求草稿在本设备证据上实际命中身份的点火验证。响应携带验证结果（编译标记、规则数、命中身份、逐条错误）与显式 `ai_generated` 标记；草稿绝不自动应用——语料提交仍是人工 PR 通道。预算台账、并发/超时上限与审计与诊断解释同源；受同一默认关闭的 Copilot 开关（设置 → AI 与隐私）门控。`POST /api/v1/devices/{uuid}/fingerprint-drafts/ai`，OpenAPI + 双端客户端再生，en/zh 文档同步。
+
 ## [0.10.1] - 2026-12-12
 
 ### Added

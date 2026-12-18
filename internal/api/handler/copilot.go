@@ -132,7 +132,11 @@ func writeCopilotError(w http.ResponseWriter, err error) {
 		Error(w, http.StatusConflict, "an explanation is already in progress for this device")
 	case errors.Is(err, copilot.ErrInputTooLarge):
 		Error(w, http.StatusRequestEntityTooLarge, "diagnosis evidence exceeds the configured privacy limit")
-	case errors.Is(err, diagnostics.ErrDeviceNotFound):
+	case errors.Is(err, copilot.ErrNoEvidence):
+		Error(w, http.StatusConflict, "this device has no fingerprint evidence to draft from")
+	case errors.Is(err, copilot.ErrDraftRejected):
+		Error(w, http.StatusUnprocessableEntity, "the AI draft failed deterministic validation and is not offered")
+	case errors.Is(err, copilot.ErrDeviceNotFound):
 		Error(w, http.StatusNotFound, "device not found")
 	case errors.Is(err, context.DeadlineExceeded):
 		Error(w, http.StatusGatewayTimeout, "copilot provider timed out")
@@ -222,6 +226,12 @@ func copilotErrorClass(err error) string {
 		return "busy"
 	case errors.Is(err, copilot.ErrInputTooLarge):
 		return "input_too_large"
+	case errors.Is(err, copilot.ErrNoEvidence):
+		return "no_evidence"
+	case errors.Is(err, copilot.ErrDraftRejected):
+		return "draft_rejected"
+	case errors.Is(err, copilot.ErrDeviceNotFound):
+		return "not_found"
 	case errors.Is(err, diagnostics.ErrDeviceNotFound):
 		return "not_found"
 	case errors.Is(err, context.DeadlineExceeded):
@@ -232,4 +242,74 @@ func copilotErrorClass(err error) string {
 		return providerErr.Class
 	}
 	return "internal"
+}
+
+// DraftFingerprint handles POST /api/v1/devices/{uuid}/fingerprint-drafts/ai:
+// the second copilot capability (#788). The deterministic identification
+// stays authoritative; the draft is advisory, never auto-applied, and is
+// rejected outright unless it passes the real loader + match gates.
+func (h *CopilotHandler) DraftFingerprint(w http.ResponseWriter, r *http.Request) {
+	uuid := chi.URLParam(r, "uuid")
+	if uuid == "" {
+		Error(w, http.StatusBadRequest, "invalid device uuid")
+		return
+	}
+	// No request body: the device's collected evidence is the only input.
+	started := time.Now()
+	result, err := h.svc.DraftFingerprintRule(r.Context(), uuid)
+	if result.Duration == 0 {
+		result.Duration = time.Since(started)
+	}
+	if err != nil {
+		h.auditFingerprintDraft(r, uuid, result, err)
+		writeCopilotError(w, err)
+		return
+	}
+	h.auditFingerprintDraft(r, uuid, result, nil)
+	Success(w, result.Draft)
+}
+
+func (h *CopilotHandler) auditFingerprintDraft(r *http.Request, deviceUUID string, result copilot.DraftFingerprintResult, err error) {
+	if h.auditRepo == nil {
+		return
+	}
+	userID, _, ok := middleware.GetUserFromContext(r)
+	status := "success"
+	errorClass := ""
+	model, provider := result.Draft.Model, result.Draft.Provider
+	if model == "" {
+		if cfg, _, _ := h.svc.Effective(); cfg.Provider.Model != "" {
+			model, provider = cfg.Provider.Model, cfg.Provider.Type
+		}
+	}
+	if err != nil {
+		status = "rejected"
+		errorClass = copilotErrorClass(err)
+	}
+	details := map[string]any{
+		"request_id":      chimw.GetReqID(r.Context()),
+		"status":          status,
+		"error_class":     errorClass,
+		"duration_ms":     result.Duration.Milliseconds(),
+		"model":           model,
+		"provider":        provider,
+		"input_tokens":    result.InputTokens,
+		"total_tokens":    result.Draft.Usage.TotalTokens,
+		"evidence_sha256": result.EvidenceHash,
+		"rules":           result.Draft.Validation.Rules,
+		"compiled":        result.Draft.Validation.Compiled,
+		"matched":         result.Draft.Validation.Matched,
+	}
+	raw, _ := json.Marshal(details)
+	entry := service.AuditLog{
+		Action: "copilot.fingerprint_draft", ResourceType: "device",
+		ResourceID: deviceUUID, IPAddress: r.RemoteAddr,
+		UserAgent: r.UserAgent(), Details: string(raw),
+	}
+	if ok {
+		entry.UserID = &userID
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Second)
+	defer cancel()
+	h.auditRepo.Log(ctx, entry)
 }

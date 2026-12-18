@@ -2072,6 +2072,12 @@
 		"Ports": "端口",
 		"Services": "服务",
 		"Generate Draft": "规则草稿",
+		"AI Draft": "AI 草拟",
+		"AI Draft Title": "AI 规则草拟（仅供参考）",
+		"AI Compiled": "已通过真实指纹规则加载器编译",
+		"AI Not Compiled": "草拟未通过加载器编译",
+		"AI Matched": "在本设备证据上命中：",
+		"AI Advisory": "仅供参考的草拟——不会自动应用；提交上游前请人工审核。",
 		"Draft Title": "指纹规则草稿",
 		"Draft Device": "生成自",
 		"Download": "下载 YAML"

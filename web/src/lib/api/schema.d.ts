@@ -2661,6 +2661,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/devices/{id}/fingerprint-drafts/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * AI-draft fingerprint rules for an unidentified device (#788 second capability)
+         * @description Copilot-gated, default-off. The device's raw probe evidence is projected into a typed allowlist (no IPs/MACs/timestamps), the model's YAML draft must compile through the REAL fingerprint-rule loader and must actually classify the device's evidence before it is offered. The draft is advisory and never auto-applies; submission to the corpus stays a human review path. Failures are deterministic: ungrounded values, loader-rejected YAML and non-firing drafts are rejected with 422 and no draft is returned as usable.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description AI draft with its deterministic validation result */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CopilotFingerprintDraft"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+                429: components["responses"]["Error"];
+                502: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+                504: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/{id}/heartbeat-configs": {
         parameters: {
             query?: never;
@@ -8148,6 +8198,31 @@ export interface components {
             prompt_tokens: number;
             completion_tokens: number;
             total_tokens: number;
+        };
+        /** @description Deterministic gate result for a generated fingerprint-rule draft */
+        CopilotDraftValidation: {
+            /** @description Parsed and compiled through the real fingerprint-rule loader */
+            compiled: boolean;
+            rules: number;
+            /** @description Identities the draft fires on this device's own evidence */
+            matched: string[];
+            errors?: string[];
+        };
+        /** @description Ephemeral AI-generated community-draft suggestion; never auto-applied */
+        CopilotFingerprintDraft: {
+            /** @enum {boolean} */
+            ai_generated: true;
+            provider: string;
+            model: string;
+            /** Format: date-time */
+            generated_at: string;
+            /** @description The drafted rule file (version 1 YAML) */
+            rule_yaml: string;
+            validation: components["schemas"]["CopilotDraftValidation"];
+            /** @description SHA-256 of the allowlisted provider input */
+            evidence_hash: string;
+            truncated: boolean;
+            usage: components["schemas"]["CopilotTokenUsage"];
         };
         /**
          * @description Explainable confidence tier derived from the candidate signals, not a black-box score

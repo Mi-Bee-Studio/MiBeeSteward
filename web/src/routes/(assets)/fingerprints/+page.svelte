@@ -18,7 +18,7 @@
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
 	import Modal from '$lib/components/Modal.svelte';
-	import { RefreshCw, FileCode2, Copy, Download, Check, Fingerprint } from '@lucide/svelte';
+	import { RefreshCw, FileCode2, Copy, Download, Check, Fingerprint, Wand2 } from '@lucide/svelte';
 
 	interface UnidentifiedDevice {
 		device_uuid: string;
@@ -59,6 +59,28 @@
 	let draftText = $state('');
 	let draftDevice = $state<UnidentifiedDevice | null>(null);
 	let draftCopied = $state(false);
+
+	// AI copilot rule-draft modal (#788 second capability)
+	interface AIDraftValidation {
+		compiled: boolean;
+		rules: number;
+		matched: string[];
+		errors?: string[];
+	}
+	interface AIDraft {
+		ai_generated: boolean;
+		provider: string;
+		model: string;
+		rule_yaml: string;
+		validation: AIDraftValidation;
+		evidence_hash: string;
+		truncated: boolean;
+	}
+	let aiOpen = $state(false);
+	let aiLoading = $state(false);
+	let aiDraft = $state<AIDraft | null>(null);
+	let aiDraftDevice = $state<UnidentifiedDevice | null>(null);
+	let aiCopied = $state(false);
 
 	onMount(() => {
 		fetchCoverage();
@@ -123,6 +145,41 @@
 		const a = document.createElement('a');
 		a.href = url;
 		a.download = `mibee-rule-draft-${draftDevice.ip_address}.yaml`;
+		a.click();
+		URL.revokeObjectURL(url);
+	}
+
+	async function generateAIDraft(device: UnidentifiedDevice) {
+		aiDraftDevice = device;
+		aiOpen = true;
+		aiLoading = true;
+		aiDraft = null;
+		aiCopied = false;
+		try {
+			aiDraft = await api.post<AIDraft>(`/devices/${device.device_uuid}/fingerprint-drafts/ai`);
+		} catch (err: unknown) {
+			addToast('error', getErrorMessage(err));
+			aiOpen = false;
+		} finally {
+			aiLoading = false;
+		}
+	}
+
+	function copyAIDraft() {
+		if (!aiDraft) return;
+		navigator.clipboard.writeText(aiDraft.rule_yaml).then(() => {
+			aiCopied = true;
+			setTimeout(() => (aiCopied = false), 1500);
+		});
+	}
+
+	function downloadAIDraft() {
+		if (!aiDraft || !aiDraftDevice) return;
+		const blob = new Blob([aiDraft.rule_yaml], { type: 'text/yaml' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = `mibee-ai-rule-draft-${aiDraftDevice.ip_address}.yaml`;
 		a.click();
 		URL.revokeObjectURL(url);
 	}
@@ -234,6 +291,15 @@
 											<FileCode2 class="w-3.5 h-3.5" />
 											{m['fingerprints.Generate Draft']()}
 										</button>
+										<button
+											type="button"
+											onclick={() => generateAIDraft(d)}
+											class="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg
+												bg-primary/10 text-primary hover:bg-primary/20 transition-colors ml-1.5"
+										>
+											<Wand2 class="w-3.5 h-3.5" />
+											{m['fingerprints.AI Draft']()}
+										</button>
 									</td>
 								</tr>
 							{/each}
@@ -273,6 +339,71 @@
 				<button
 					type="button"
 					onclick={downloadDraft}
+					class="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-primary text-white
+						hover:bg-primary/90 transition-colors"
+				>
+					<Download class="w-4 h-4" />
+					{m['fingerprints.Download']()}
+				</button>
+			</div>
+		</div>
+	{/if}
+</Modal>
+<Modal bind:open={aiOpen} title={m['fingerprints.AI Draft Title']()} maxWidth="48rem">
+	{#if aiLoading}
+		<div class="py-8 text-center text-sm text-text-muted">...</div>
+	{:else if aiDraft}
+		<div class="space-y-3">
+			<p class="text-xs text-text-muted">
+				{m['fingerprints.Draft Device']()}: <span class="font-mono">{aiDraftDevice?.ip_address}</span>
+				{aiDraftDevice?.hostname ? ` (${aiDraftDevice.hostname})` : ''}
+				<span class="ml-2 px-1.5 py-0.5 rounded-full bg-primary/15 text-primary text-[10px]">{aiDraft.model}</span>
+			</p>
+			<div class="rounded-lg border border-border bg-bg p-3 text-xs space-y-1.5">
+				<div class="flex items-center gap-1.5">
+					{#if aiDraft.validation.compiled}
+						<Check class="w-3.5 h-3.5 text-success shrink-0" />
+						<span class="text-success">{m['fingerprints.AI Compiled']()}</span>
+					{:else}
+						<span class="text-error">{m['fingerprints.AI Not Compiled']()}</span>
+					{/if}
+				</div>
+				{#if aiDraft.validation.matched.length > 0}
+					<div>
+						<span class="text-text-muted">{m['fingerprints.AI Matched']()}</span>
+						{#each aiDraft.validation.matched as id}
+							<span class="ml-1.5 px-1.5 rounded-full bg-success/10 text-success font-mono">{id}</span>
+						{/each}
+					</div>
+				{/if}
+				{#if aiDraft.validation.errors && aiDraft.validation.errors.length > 0}
+					<div class="text-error">
+						{#each aiDraft.validation.errors as e}
+							<div>&middot; {e}</div>
+						{/each}
+					</div>
+				{/if}
+				<div class="text-text-muted">{m['fingerprints.AI Advisory']()}</div>
+			</div>
+			<pre class="max-h-[45vh] overflow-auto rounded-lg bg-bg border border-border p-3 text-xs
+				font-mono text-text whitespace-pre">{aiDraft.rule_yaml}</pre>
+			<div class="flex justify-end gap-2">
+				<button
+					type="button"
+					onclick={copyAIDraft}
+					class="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-border
+						hover:border-primary hover:text-primary transition-colors"
+				>
+					{#if aiCopied}
+						<Check class="w-4 h-4 text-success" />
+					{:else}
+						<Copy class="w-4 h-4" />
+					{/if}
+					{m['common.Copy']()}
+				</button>
+				<button
+					type="button"
+					onclick={downloadAIDraft}
 					class="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-primary text-white
 						hover:bg-primary/90 transition-colors"
 				>

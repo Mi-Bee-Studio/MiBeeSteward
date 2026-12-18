@@ -228,6 +228,21 @@ func (e CopilotExplanationAiGenerated) Valid() bool {
 	}
 }
 
+// Defines values for CopilotFingerprintDraftAiGenerated.
+const (
+	CopilotFingerprintDraftAiGeneratedTrue CopilotFingerprintDraftAiGenerated = true
+)
+
+// Valid indicates whether the value is a known member of the CopilotFingerprintDraftAiGenerated enum.
+func (e CopilotFingerprintDraftAiGenerated) Valid() bool {
+	switch e {
+	case CopilotFingerprintDraftAiGeneratedTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CopilotSettingsPrivacySchemaVersion.
 const (
 	CopilotSettingsPrivacySchemaVersionN1 CopilotSettingsPrivacySchemaVersion = 1
@@ -2502,6 +2517,17 @@ type ChangeLogEntry struct {
 // ChangeLogEntryChangeType defines model for ChangeLogEntry.ChangeType.
 type ChangeLogEntryChangeType string
 
+// CopilotDraftValidation Deterministic gate result for a generated fingerprint-rule draft
+type CopilotDraftValidation struct {
+	// Compiled Parsed and compiled through the real fingerprint-rule loader
+	Compiled bool      `json:"compiled"`
+	Errors   *[]string `json:"errors,omitempty"`
+
+	// Matched Identities the draft fires on this device's own evidence
+	Matched []string `json:"matched"`
+	Rules   int      `json:"rules"`
+}
+
 // CopilotExplanation Ephemeral AI-generated advice; deterministic diagnosis remains authoritative
 type CopilotExplanation struct {
 	AiGenerated CopilotExplanationAiGenerated `json:"ai_generated"`
@@ -2527,6 +2553,28 @@ type CopilotFindingExplanation struct {
 	// FindingIndex Index into the deterministic diagnosis findings array
 	FindingIndex int `json:"finding_index"`
 }
+
+// CopilotFingerprintDraft Ephemeral AI-generated community-draft suggestion; never auto-applied
+type CopilotFingerprintDraft struct {
+	AiGenerated CopilotFingerprintDraftAiGenerated `json:"ai_generated"`
+
+	// EvidenceHash SHA-256 of the allowlisted provider input
+	EvidenceHash string    `json:"evidence_hash"`
+	GeneratedAt  time.Time `json:"generated_at"`
+	Model        string    `json:"model"`
+	Provider     string    `json:"provider"`
+
+	// RuleYaml The drafted rule file (version 1 YAML)
+	RuleYaml  string            `json:"rule_yaml"`
+	Truncated bool              `json:"truncated"`
+	Usage     CopilotTokenUsage `json:"usage"`
+
+	// Validation Deterministic gate result for a generated fingerprint-rule draft
+	Validation CopilotDraftValidation `json:"validation"`
+}
+
+// CopilotFingerprintDraftAiGenerated defines model for CopilotFingerprintDraft.AiGenerated.
+type CopilotFingerprintDraftAiGenerated bool
 
 // CopilotSettings defines model for CopilotSettings.
 type CopilotSettings struct {
@@ -6353,6 +6401,13 @@ type ClientInterface interface {
 	// Corresponds with DELETE /devices/{id}/documents/{docId} (the `DeleteDevicesIdDocumentsDocId` operationId).
 	DeleteDevicesIdDocumentsDocId(ctx context.Context, id Id, docId int, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PostDevicesIdFingerprintDraftsAi AI-draft fingerprint rules for an unidentified device (#788 second capability)
+	//
+	// Copilot-gated, default-off. The device's raw probe evidence is projected into a typed allowlist (no IPs/MACs/timestamps), the model's YAML draft must compile through the REAL fingerprint-rule loader and must actually classify the device's evidence before it is offered. The draft is advisory and never auto-applies; submission to the corpus stays a human review path. Failures are deterministic: ungrounded values, loader-rejected YAML and non-firing drafts are rejected with 422 and no draft is returned as usable.
+	//
+	// Corresponds with POST /devices/{id}/fingerprint-drafts/ai (the `PostDevicesIdFingerprintDraftsAi` operationId).
+	PostDevicesIdFingerprintDraftsAi(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDevicesIdHeartbeatConfigs Heartbeat probe configs of a device
 	//
 	// Corresponds with GET /devices/{id}/heartbeat-configs (the `GetDevicesIdHeartbeatConfigs` operationId).
@@ -8428,6 +8483,23 @@ func (c *Client) PostDevicesIdDocuments(ctx context.Context, id Id, reqEditors .
 // Corresponds with DELETE /devices/{id}/documents/{docId} (the `DeleteDevicesIdDocumentsDocId` operationId).
 func (c *Client) DeleteDevicesIdDocumentsDocId(ctx context.Context, id Id, docId int, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteDevicesIdDocumentsDocIdRequest(c.Server, id, docId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostDevicesIdFingerprintDraftsAi AI-draft fingerprint rules for an unidentified device (#788 second capability)
+//
+// Copilot-gated, default-off. The device's raw probe evidence is projected into a typed allowlist (no IPs/MACs/timestamps), the model's YAML draft must compile through the REAL fingerprint-rule loader and must actually classify the device's evidence before it is offered. The draft is advisory and never auto-applies; submission to the corpus stays a human review path. Failures are deterministic: ungrounded values, loader-rejected YAML and non-firing drafts are rejected with 422 and no draft is returned as usable.
+//
+// Corresponds with POST /devices/{id}/fingerprint-drafts/ai (the `PostDevicesIdFingerprintDraftsAi` operationId).
+func (c *Client) PostDevicesIdFingerprintDraftsAi(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostDevicesIdFingerprintDraftsAiRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -13722,6 +13794,40 @@ func NewDeleteDevicesIdDocumentsDocIdRequest(server string, id Id, docId int) (*
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostDevicesIdFingerprintDraftsAiRequest constructs an http.Request for the PostDevicesIdFingerprintDraftsAi method
+func NewPostDevicesIdFingerprintDraftsAiRequest(server string, id Id) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/devices/%s/fingerprint-drafts/ai", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -20668,6 +20774,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /devices/{id}/documents/{docId} (the `DeleteDevicesIdDocumentsDocId` operationId).
 	DeleteDevicesIdDocumentsDocIdWithResponse(ctx context.Context, id Id, docId int, reqEditors ...RequestEditorFn) (*DeleteDevicesIdDocumentsDocIdResponse, error)
 
+	// PostDevicesIdFingerprintDraftsAiWithResponse AI-draft fingerprint rules for an unidentified device (#788 second capability)
+	//
+	// Copilot-gated, default-off. The device's raw probe evidence is projected into a typed allowlist (no IPs/MACs/timestamps), the model's YAML draft must compile through the REAL fingerprint-rule loader and must actually classify the device's evidence before it is offered. The draft is advisory and never auto-applies; submission to the corpus stays a human review path. Failures are deterministic: ungrounded values, loader-rejected YAML and non-firing drafts are rejected with 422 and no draft is returned as usable.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /devices/{id}/fingerprint-drafts/ai (the `PostDevicesIdFingerprintDraftsAi` operationId).
+	PostDevicesIdFingerprintDraftsAiWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*PostDevicesIdFingerprintDraftsAiResponse, error)
+
 	// GetDevicesIdHeartbeatConfigsWithResponse Heartbeat probe configs of a device
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -24559,6 +24674,110 @@ func (r DeleteDevicesIdDocumentsDocIdResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteDevicesIdDocumentsDocIdResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostDevicesIdFingerprintDraftsAiResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CopilotFingerprintDraft
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostDevicesIdFingerprintDraftsAiResponse) GetJSON200() *CopilotFingerprintDraft {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostDevicesIdFingerprintDraftsAiResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostDevicesIdFingerprintDraftsAiResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostDevicesIdFingerprintDraftsAiResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostDevicesIdFingerprintDraftsAiResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r PostDevicesIdFingerprintDraftsAiResponse) GetJSON422() *Error {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PostDevicesIdFingerprintDraftsAiResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r PostDevicesIdFingerprintDraftsAiResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PostDevicesIdFingerprintDraftsAiResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r PostDevicesIdFingerprintDraftsAiResponse) GetJSON504() *Error {
+	return r.JSON504
+}
+
+// GetBody returns the raw response body bytes
+func (r PostDevicesIdFingerprintDraftsAiResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostDevicesIdFingerprintDraftsAiResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostDevicesIdFingerprintDraftsAiResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostDevicesIdFingerprintDraftsAiResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -31989,6 +32208,21 @@ func (c *ClientWithResponses) DeleteDevicesIdDocumentsDocIdWithResponse(ctx cont
 	return ParseDeleteDevicesIdDocumentsDocIdResponse(rsp)
 }
 
+// PostDevicesIdFingerprintDraftsAiWithResponse AI-draft fingerprint rules for an unidentified device (#788 second capability)
+//
+// Copilot-gated, default-off. The device's raw probe evidence is projected into a typed allowlist (no IPs/MACs/timestamps), the model's YAML draft must compile through the REAL fingerprint-rule loader and must actually classify the device's evidence before it is offered. The draft is advisory and never auto-applies; submission to the corpus stays a human review path. Failures are deterministic: ungrounded values, loader-rejected YAML and non-firing drafts are rejected with 422 and no draft is returned as usable.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /devices/{id}/fingerprint-drafts/ai (the `PostDevicesIdFingerprintDraftsAi` operationId).
+func (c *ClientWithResponses) PostDevicesIdFingerprintDraftsAiWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*PostDevicesIdFingerprintDraftsAiResponse, error) {
+	rsp, err := c.PostDevicesIdFingerprintDraftsAi(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostDevicesIdFingerprintDraftsAiResponse(rsp)
+}
+
 // GetDevicesIdHeartbeatConfigsWithResponse Heartbeat probe configs of a device
 //
 // Returns a wrapper object for the known response body format(s).
@@ -35865,6 +36099,95 @@ func ParseDeleteDevicesIdDocumentsDocIdResponse(rsp *http.Response) (*DeleteDevi
 	response := &DeleteDevicesIdDocumentsDocIdResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParsePostDevicesIdFingerprintDraftsAiResponse parses an HTTP response from a PostDevicesIdFingerprintDraftsAiWithResponse call
+func ParsePostDevicesIdFingerprintDraftsAiResponse(rsp *http.Response) (*PostDevicesIdFingerprintDraftsAiResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostDevicesIdFingerprintDraftsAiResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CopilotFingerprintDraft
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	return response, nil

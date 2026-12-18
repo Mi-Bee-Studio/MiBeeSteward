@@ -5,6 +5,12 @@ All notable changes to MiBee Steward are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **AI fingerprint rule drafts (#788 second copilot capability)**: unidentified devices on the Fingerprint coverage page gain an **AI draft** action next to the mechanical rule draft. The device's collected probe evidence is projected into a typed allowlist (no IPs, MACs or timestamps leave the process) plus the mechanical draft as grounding; the model's YAML draft is accepted only after three deterministic gates — a schema/grounding check (every `match.value` must appear verbatim in the device's evidence), compilation through the REAL fingerprint-rule loader, and a live match requiring the draft to actually classify the device's own evidence. The response carries the validation result (compiled flag, rule count, matched identities, per-rule errors) and an explicit `ai_generated` marker; the draft never auto-applies — corpus submission stays the human PR path. Same budget ledger, concurrency/timeout bounds and audit trail as the diagnosis explanations; gated by the same default-off Copilot switch (Settings → AI & Privacy). `POST /api/v1/devices/{uuid}/fingerprint-drafts/ai`, OpenAPI + both generated clients, en/zh docs.
+
 ## [0.10.1] - 2026-12-12
 
 ### Added
