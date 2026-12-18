@@ -156,7 +156,7 @@
 		aiDraft = null;
 		aiCopied = false;
 		try {
-			aiDraft = await api.post<AIDraft>(`/devices/${device.device_uuid}/fingerprint-drafts/ai`);
+			aiDraft = await api.post<AIDraft>(`/devices/${device.device_uuid}/fingerprint-drafts/ai`, {});
 		} catch (err: unknown) {
 			addToast('error', getErrorMessage(err));
 			aiOpen = false;
