@@ -1012,6 +1012,36 @@ paths:
         - {name: uuid, in: path, required: true, schema: {type: string}}
       responses:
         "200": {description: YAML rule draft (text/yaml)}
+  /devices/{uuid}/fingerprint-drafts/ai:
+    post:
+      tags: [Copilot]
+      summary: AI-draft fingerprint rules for an unidentified device (#788 second capability)
+      description: >-
+        Copilot-gated, default-off. The device's raw probe evidence is
+        projected into a typed allowlist (no IPs/MACs/timestamps), the model's
+        YAML draft must compile through the REAL fingerprint-rule loader and
+        must actually classify the device's evidence before it is offered.
+        The draft is advisory and never auto-applies; submission to the corpus
+        stays a human review path. Failures are deterministic: ungrounded
+        values, loader-rejected YAML and non-firing drafts are rejected with
+        422 and no draft is returned as usable.
+      parameters:
+        - {name: uuid, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: AI draft with its deterministic validation result
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CopilotFingerprintDraft"}
+        "400": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+        "504": {$ref: "#/components/responses/Error"}
   /devices/{id}/heartbeat-configs:
     get:
       tags: [Heartbeat]
@@ -3218,6 +3248,34 @@ components:
         prompt_tokens: {type: integer, minimum: 0}
         completion_tokens: {type: integer, minimum: 0}
         total_tokens: {type: integer, minimum: 0}
+    CopilotDraftValidation:
+      type: object
+      description: Deterministic gate result for a generated fingerprint-rule draft
+      required: [compiled, rules, matched]
+      properties:
+        compiled: {type: boolean, description: Parsed and compiled through the real fingerprint-rule loader}
+        rules: {type: integer, minimum: 0}
+        matched:
+          type: array
+          items: {type: string}
+          description: Identities the draft fires on this device's own evidence
+        errors:
+          type: array
+          items: {type: string}
+    CopilotFingerprintDraft:
+      type: object
+      description: Ephemeral AI-generated community-draft suggestion; never auto-applied
+      required: [ai_generated, provider, model, generated_at, rule_yaml, validation, evidence_hash, truncated, usage]
+      properties:
+        ai_generated: {type: boolean, enum: [true]}
+        provider: {type: string}
+        model: {type: string}
+        generated_at: {type: string, format: date-time}
+        rule_yaml: {type: string, description: The drafted rule file (version 1 YAML)}
+        validation: {$ref: "#/components/schemas/CopilotDraftValidation"}
+        evidence_hash: {type: string, description: SHA-256 of the allowlisted provider input}
+        truncated: {type: boolean}
+        usage: {$ref: "#/components/schemas/CopilotTokenUsage"}
 
     IdentityConfidence:
       type: string

@@ -284,13 +284,22 @@ func registerDeviceHeartbeatRoutes(r chi.Router, scopeResolver *scoperesolver.Re
 
 // registerFingerprintRoutes registers the fingerprint coverage
 // report and rule-draft endpoints.
-func registerFingerprintRoutes(r chi.Router, scopeResolver *scoperesolver.Resolver, fingerprintHandler *handler.FingerprintHandler) {
+func registerFingerprintRoutes(r chi.Router, scopeResolver *scoperesolver.Resolver, fingerprintHandler *handler.FingerprintHandler, copilotHandler *handler.CopilotHandler) {
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.NetworkScope(scopeResolver))
 		r.Use(middleware.RequireCapability(domain.CapDeviceRead))
 		r.Get("/api/v1/fingerprints/coverage", fingerprintHandler.Coverage)
 		r.Post("/api/v1/devices/{uuid}/fingerprint-draft", fingerprintHandler.RuleDraft)
 	})
+	// AI copilot draft (#788 second capability): same scope chain, but gated
+	// by the copilot capability and its own default-off master switch.
+	if copilotHandler != nil {
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.NetworkScope(scopeResolver))
+			r.Use(middleware.RequireCapability(domain.CapCopilotUse))
+			r.Post("/api/v1/devices/{uuid}/fingerprint-drafts/ai", copilotHandler.DraftFingerprint)
+		})
+	}
 }
 
 // registerDeviceDocumentRoutes registers the device-document

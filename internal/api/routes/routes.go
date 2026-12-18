@@ -1219,7 +1219,7 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	// a pure computation (returns YAML text, persists nothing).
 	fingerprintSvc := service.NewFingerprintReportService(db.New(dbConn), dbConn)
 	fingerprintHandler := handler.NewFingerprintHandler(fingerprintSvc)
-	registerFingerprintRoutes(r, scopeResolver, fingerprintHandler)
+	registerFingerprintRoutes(r, scopeResolver, fingerprintHandler, copilotHandler)
 
 	// Dashboard routes
 	dashSvc := service.NewDashboardService(dbConn, cfg)

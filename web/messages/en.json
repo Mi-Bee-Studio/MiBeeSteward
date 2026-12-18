@@ -2072,6 +2072,12 @@
 		"Ports": "Ports",
 		"Services": "Services",
 		"Generate Draft": "Rule draft",
+		"AI Draft": "AI draft",
+		"AI Draft Title": "AI rule draft (advisory)",
+		"AI Compiled": "Compiled through the real fingerprint-rule loader",
+		"AI Not Compiled": "The draft failed loader compilation",
+		"AI Matched": "Fires on this device's evidence:",
+		"AI Advisory": "Advisory draft only — it never auto-applies. Review before submitting upstream.",
 		"Draft Title": "Fingerprint rule draft",
 		"Draft Device": "Generated for",
 		"Download": "Download YAML"
