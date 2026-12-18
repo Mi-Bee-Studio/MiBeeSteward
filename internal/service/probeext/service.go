@@ -44,10 +44,43 @@ type Service struct {
 	traceHost func(ctx context.Context, host string, port int, method string) TraceResult
 	cfg       config.ProbeConfig
 	logger    *slog.Logger
+	// settings is the settings-center overlay (nil ⇒ YAML config only); the
+	// probe.egress row carries the web-editable recording switch only, merged
+	// in tick() at the point of use (ADR-035 pattern, same as quality/autogen).
+	settings SettingsGetter
 
 	mu         sync.Mutex
 	nextEgress time.Time
 	nextTrace  map[int64]time.Time // target id -> due
+}
+
+// SettingsGetter is the slice of the settings-center overlay the scheduler
+// needs (structural interface — no parent-package import, same shape as
+// probetarget.SettingsGetter).
+type SettingsGetter interface {
+	Get(key string, dst any) bool
+}
+
+// SetSettings attaches the settings-center overlay (production wiring; nil is
+// a no-op so tests can skip it).
+func (s *Service) SetSettings(g SettingsGetter) {
+	if g != nil {
+		s.settings = g
+	}
+}
+
+// egressEnabled resolves the recording switch: overlay row first (probe
+// .egress policy, flipped live from 设置 → 拨测), else the startup config
+// (bare configs default to disabled — the recorder must be a deliberate
+// choice, #718).
+func (s *Service) egressEnabled() bool {
+	if s.settings != nil {
+		var p config.ProbeEgressPolicy
+		if s.settings.Get("probe.egress", &p) && p.Enabled != nil {
+			return *p.Enabled
+		}
+	}
+	return s.cfg.Egress.Enabled
 }
 
 // NewService builds the service. queries reads probe_targets for the trace
@@ -111,7 +144,7 @@ func (s *Service) tick(ctx context.Context) {
 		s.nextEgress = now.Add(time.Duration(s.cfg.Egress.IntervalSeconds) * time.Second)
 	}
 	s.mu.Unlock()
-	if s.cfg.Egress.Enabled && egressDue {
+	if s.egressEnabled() && egressDue {
 		if err := s.egress.round(ctx, s.store); err != nil {
 			s.logger.Warn("egress round failed", "error", err)
 		}

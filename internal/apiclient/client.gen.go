@@ -1563,6 +1563,24 @@ func (e ProbeSettingsResponseAutogenSource) Valid() bool {
 	}
 }
 
+// Defines values for ProbeSettingsResponseEgressSource.
+const (
+	ProbeSettingsResponseEgressSourceConfig  ProbeSettingsResponseEgressSource = "config"
+	ProbeSettingsResponseEgressSourceOverlay ProbeSettingsResponseEgressSource = "overlay"
+)
+
+// Valid indicates whether the value is a known member of the ProbeSettingsResponseEgressSource enum.
+func (e ProbeSettingsResponseEgressSource) Valid() bool {
+	switch e {
+	case ProbeSettingsResponseEgressSourceConfig:
+		return true
+	case ProbeSettingsResponseEgressSourceOverlay:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProbeSettingsResponseQualitySource.
 const (
 	ProbeSettingsResponseQualitySourceConfig  ProbeSettingsResponseQualitySource = "config"
@@ -3577,6 +3595,11 @@ type ProbeEgressIP struct {
 	Sources *[]string `json:"sources,omitempty"`
 }
 
+// ProbeEgressPolicy Web-editable slice of probe.egress (recording switch only; sources/cadence stay config-managed)
+type ProbeEgressPolicy struct {
+	Enabled bool `json:"enabled"`
+}
+
 // ProbeEgressReport Current egress identity per vantage (#718): the latest echo round's per-source results, the distinct public IPs observed in the window (with origin ASN), and the local default-route gateway. Recording only - changes never notify (#716).
 type ProbeEgressReport struct {
 	Vantages []ProbeEgressVantage `json:"vantages"`
@@ -4071,7 +4094,11 @@ type ProbeSettingsResponse struct {
 		MaxTargets      int  `json:"max_targets"`
 	} `json:"autogen"`
 	AutogenSource ProbeSettingsResponseAutogenSource `json:"autogen_source"`
-	Quality       struct {
+	Egress        struct {
+		Enabled bool `json:"enabled"`
+	} `json:"egress"`
+	EgressSource ProbeSettingsResponseEgressSource `json:"egress_source"`
+	Quality      struct {
 		Enabled bool `json:"enabled"`
 	} `json:"quality"`
 	QualitySource ProbeSettingsResponseQualitySource `json:"quality_source"`
@@ -4079,6 +4106,9 @@ type ProbeSettingsResponse struct {
 
 // ProbeSettingsResponseAutogenSource defines model for ProbeSettingsResponse.AutogenSource.
 type ProbeSettingsResponseAutogenSource string
+
+// ProbeSettingsResponseEgressSource defines model for ProbeSettingsResponse.EgressSource.
+type ProbeSettingsResponseEgressSource string
 
 // ProbeSettingsResponseQualitySource defines model for ProbeSettingsResponse.QualitySource.
 type ProbeSettingsResponseQualitySource string
@@ -5240,6 +5270,9 @@ type GetScannerTasksIdRunsParams struct {
 type PutSettingsProbesJSONBody struct {
 	// Autogen Web-editable slice of probe.autogen
 	Autogen *ProbeAutogenPolicy `json:"autogen,omitempty"`
+
+	// Egress Web-editable slice of probe.egress (recording switch only; sources/cadence stay config-managed)
+	Egress *ProbeEgressPolicy `json:"egress,omitempty"`
 
 	// Quality Web-editable slice of probe.quality (the settings overlay row carries only the switch)
 	Quality *ProbeQualityPolicy `json:"quality,omitempty"`
@@ -7030,19 +7063,19 @@ type ClientInterface interface {
 	// Corresponds with PUT /settings/copilot (the `PutSettingsCopilot` operationId).
 	PutSettingsCopilot(ctx context.Context, body PutSettingsCopilotJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetSettingsProbes Effective probe policy switches (egress-quality matrix + autogen; DB overlay > YAML, absent quality key defaults ON)
+	// GetSettingsProbes Effective probe policy switches (egress-quality matrix + autogen + egress recorder; DB overlay > YAML, absent quality key defaults ON)
 	//
 	// Corresponds with GET /settings/probes (the `GetSettingsProbes` operationId).
 	GetSettingsProbes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PutSettingsProbesWithBody Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+	// PutSettingsProbesWithBody Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /settings/probes (the `PutSettingsProbes` operationId).
 	PutSettingsProbesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PutSettingsProbes Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+	// PutSettingsProbes Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10395,7 +10428,7 @@ func (c *Client) PutSettingsCopilot(ctx context.Context, body PutSettingsCopilot
 	return c.Client.Do(req)
 }
 
-// GetSettingsProbes Effective probe policy switches (egress-quality matrix + autogen; DB overlay > YAML, absent quality key defaults ON)
+// GetSettingsProbes Effective probe policy switches (egress-quality matrix + autogen + egress recorder; DB overlay > YAML, absent quality key defaults ON)
 //
 // Corresponds with GET /settings/probes (the `GetSettingsProbes` operationId).
 func (c *Client) GetSettingsProbes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -10410,7 +10443,7 @@ func (c *Client) GetSettingsProbes(ctx context.Context, reqEditors ...RequestEdi
 	return c.Client.Do(req)
 }
 
-// PutSettingsProbesWithBody Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+// PutSettingsProbesWithBody Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 //
 // Takes any type of body and a specified content type.
 //
@@ -10427,7 +10460,7 @@ func (c *Client) PutSettingsProbesWithBody(ctx context.Context, contentType stri
 	return c.Client.Do(req)
 }
 
-// PutSettingsProbes Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+// PutSettingsProbes Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 //
 // Takes a body of the `application/json` content type.
 //
@@ -21559,21 +21592,21 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /settings/copilot (the `PutSettingsCopilot` operationId).
 	PutSettingsCopilotWithResponse(ctx context.Context, body PutSettingsCopilotJSONRequestBody, reqEditors ...RequestEditorFn) (*PutSettingsCopilotResponse, error)
 
-	// GetSettingsProbesWithResponse Effective probe policy switches (egress-quality matrix + autogen; DB overlay > YAML, absent quality key defaults ON)
+	// GetSettingsProbesWithResponse Effective probe policy switches (egress-quality matrix + autogen + egress recorder; DB overlay > YAML, absent quality key defaults ON)
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /settings/probes (the `GetSettingsProbes` operationId).
 	GetSettingsProbesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSettingsProbesResponse, error)
 
-	// PutSettingsProbesWithBodyWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+	// PutSettingsProbesWithBodyWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /settings/probes (the `PutSettingsProbes` operationId).
 	PutSettingsProbesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutSettingsProbesResponse, error)
 
-	// PutSettingsProbesWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+	// PutSettingsProbesWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33648,7 +33681,7 @@ func (c *ClientWithResponses) PutSettingsCopilotWithResponse(ctx context.Context
 	return ParsePutSettingsCopilotResponse(rsp)
 }
 
-// GetSettingsProbesWithResponse Effective probe policy switches (egress-quality matrix + autogen; DB overlay > YAML, absent quality key defaults ON)
+// GetSettingsProbesWithResponse Effective probe policy switches (egress-quality matrix + autogen + egress recorder; DB overlay > YAML, absent quality key defaults ON)
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -33661,7 +33694,7 @@ func (c *ClientWithResponses) GetSettingsProbesWithResponse(ctx context.Context,
 	return ParseGetSettingsProbesResponse(rsp)
 }
 
-// PutSettingsProbesWithBodyWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+// PutSettingsProbesWithBodyWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33674,7 +33707,7 @@ func (c *ClientWithResponses) PutSettingsProbesWithBodyWithResponse(ctx context.
 	return ParsePutSettingsProbesResponse(rsp)
 }
 
-// PutSettingsProbesWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+// PutSettingsProbesWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

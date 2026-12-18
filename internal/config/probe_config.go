@@ -69,6 +69,22 @@ type ProbeEgressSource struct {
 	Target string `koanf:"target" json:"target"`
 }
 
+// ProbeEgressPolicy is the web-editable slice of ProbeEgressConfig: the
+// recording switch only (sources/cadence stay config-managed). Merged at the
+// point of use (the probeext scheduler tick), so a flip needs no restart —
+// same ADR-035 pattern as probe.quality / probe.autogen.
+type ProbeEgressPolicy struct {
+	Enabled *bool `json:"enabled,omitempty"`
+}
+
+// Apply merges the policy onto a config copy (nil fields are no-ops).
+func (p ProbeEgressPolicy) Apply(cfg ProbeEgressConfig) ProbeEgressConfig {
+	if p.Enabled != nil {
+		cfg.Enabled = *p.Enabled
+	}
+	return cfg
+}
+
 // ProbeTraceConfig tunes the path recorder (#719, center side first).
 type ProbeTraceConfig struct {
 	// Categories lists the probe-target categories that get periodic traces

@@ -963,6 +963,9 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	// store opened above the engine (center-side egress rounds + path tracer).
 	// Recording only.
 	probeExtSvc := probeext.NewService(cfg.Probe, probeExtStore, db.New(probeDB), slog.Default())
+	if settingsSvc != nil {
+		probeExtSvc.SetSettings(settingsSvc)
+	}
 	probeExtSvc.Start(context.Background())
 	// Quality degradation episodes (#720): relative-baseline detection with
 	// cross-confirmation, attribution, impact-only alerting. Shares the

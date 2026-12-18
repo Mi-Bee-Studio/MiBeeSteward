@@ -158,6 +158,12 @@ type probeSettingsResponse struct {
 	QualitySrc string               `json:"quality_source"`
 	Autogen    probeAutogenSettings `json:"autogen"`
 	AutogenSrc string               `json:"autogen_source"`
+	Egress     probeEgressSettings  `json:"egress"`
+	EgressSrc  string               `json:"egress_source"`
+}
+
+type probeEgressSettings struct {
+	Enabled bool `json:"enabled"`
 }
 
 type probeQualitySettings struct {
@@ -183,6 +189,10 @@ func (h *SettingsHandler) GetProbes(w http.ResponseWriter, _ *http.Request) {
 			IntervalSeconds: h.cfg.Probe.Autogen.IntervalSeconds,
 		},
 		AutogenSrc: "config",
+		Egress: probeEgressSettings{
+			Enabled: h.cfg.Probe.Egress.Enabled,
+		},
+		EgressSrc: "config",
 	}
 	if h.settings != nil {
 		if h.settings.Has(service.SettingProbeQuality) {
@@ -207,6 +217,13 @@ func (h *SettingsHandler) GetProbes(w http.ResponseWriter, _ *http.Request) {
 				resp.AutogenSrc = "overlay"
 			}
 		}
+		if h.settings.Has(service.SettingProbeEgress) {
+			var p config.ProbeEgressPolicy
+			if h.settings.Get(service.SettingProbeEgress, &p) && p.Enabled != nil {
+				resp.Egress.Enabled = *p.Enabled
+				resp.EgressSrc = "overlay"
+			}
+		}
 	}
 	Success(w, resp)
 }
@@ -217,6 +234,7 @@ func (h *SettingsHandler) GetProbes(w http.ResponseWriter, _ *http.Request) {
 type updateProbesRequest struct {
 	Quality *config.ProbeQualityPolicy `json:"quality,omitempty"`
 	Autogen *config.ProbeAutogenPolicy `json:"autogen,omitempty"`
+	Egress  *config.ProbeEgressPolicy  `json:"egress,omitempty"`
 }
 
 // UpdateProbes handles PUT /api/v1/settings/probes (admin). Writes land in
@@ -233,8 +251,8 @@ func (h *SettingsHandler) UpdateProbes(w http.ResponseWriter, r *http.Request) {
 		Error(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if req.Quality == nil && req.Autogen == nil {
-		Error(w, http.StatusBadRequest, "nothing to update: quality or autogen is required")
+	if req.Quality == nil && req.Autogen == nil && req.Egress == nil {
+		Error(w, http.StatusBadRequest, "nothing to update: quality, autogen or egress is required")
 		return
 	}
 	if req.Quality != nil && req.Quality.Enabled == nil {
@@ -255,6 +273,10 @@ func (h *SettingsHandler) UpdateProbes(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if req.Egress != nil && req.Egress.Enabled == nil {
+		Error(w, http.StatusBadRequest, "egress.enabled is required")
+		return
+	}
 	if req.Quality != nil {
 		if err := h.settings.Set(r.Context(), service.SettingProbeQuality, *req.Quality); err != nil {
 			slog.Error("settings: failed to persist probe quality policy", "error", err)
@@ -266,6 +288,13 @@ func (h *SettingsHandler) UpdateProbes(w http.ResponseWriter, r *http.Request) {
 		if err := h.settings.Set(r.Context(), service.SettingProbeAutogen, *req.Autogen); err != nil {
 			slog.Error("settings: failed to persist probe autogen policy", "error", err)
 			Error(w, http.StatusInternalServerError, "failed to save probe autogen policy")
+			return
+		}
+	}
+	if req.Egress != nil {
+		if err := h.settings.Set(r.Context(), service.SettingProbeEgress, *req.Egress); err != nil {
+			slog.Error("settings: failed to persist probe egress policy", "error", err)
+			Error(w, http.StatusInternalServerError, "failed to save probe egress policy")
 			return
 		}
 	}

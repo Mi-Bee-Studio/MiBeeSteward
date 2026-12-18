@@ -276,3 +276,21 @@ func TestReconcileSTUNServers(t *testing.T) {
 	NormalizeProbeNAT(&empty)
 	require.Equal(t, DefaultSTUNServers(), empty.Servers)
 }
+
+func TestProbeEgressPolicyApply(t *testing.T) {
+	on, off := true, false
+	cfg := ProbeEgressConfig{Enabled: false}
+	// nil policy is a no-op.
+	got := ProbeEgressPolicy{}.Apply(cfg)
+	if got.Enabled {
+		t.Fatal("nil policy must not enable egress")
+	}
+	got = ProbeEgressPolicy{Enabled: &on}.Apply(cfg)
+	if !got.Enabled {
+		t.Fatal("overlay on must enable egress")
+	}
+	got = ProbeEgressPolicy{Enabled: &off}.Apply(ProbeEgressConfig{Enabled: true})
+	if got.Enabled {
+		t.Fatal("overlay off must disable egress")
+	}
+}

@@ -7157,7 +7157,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Effective probe policy switches (egress-quality matrix + autogen; DB overlay > YAML, absent quality key defaults ON) */
+        /** Effective probe policy switches (egress-quality matrix + autogen + egress recorder; DB overlay > YAML, absent quality key defaults ON) */
         get: {
             parameters: {
                 query?: never;
@@ -7178,7 +7178,7 @@ export interface paths {
                 };
             };
         };
-        /** Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps) */
+        /** Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch) */
         put: {
             parameters: {
                 query?: never;
@@ -7191,6 +7191,7 @@ export interface paths {
                     "application/json": {
                         quality?: components["schemas"]["ProbeQualityPolicy"];
                         autogen?: components["schemas"]["ProbeAutogenPolicy"];
+                        egress?: components["schemas"]["ProbeEgressPolicy"];
                     };
                 };
             };
@@ -9278,6 +9279,11 @@ export interface components {
             };
             /** @enum {string} */
             autogen_source: "overlay" | "config";
+            egress: {
+                enabled: boolean;
+            };
+            /** @enum {string} */
+            egress_source: "overlay" | "config";
         };
         /** @description Web-editable slice of probe.quality (the settings overlay row carries only the switch) */
         ProbeQualityPolicy: {
@@ -9287,6 +9293,10 @@ export interface components {
         ProbeAutogenPolicy: {
             enabled: boolean;
             max_targets?: number;
+        };
+        /** @description Web-editable slice of probe.egress (recording switch only; sources/cadence stay config-managed) */
+        ProbeEgressPolicy: {
+            enabled: boolean;
         };
         /** @description Gateway-profile policy + STUN server list (#750). Defaults are PUBLIC infrastructure only (the product carries no self-hosted STUN); enabled defaults OFF - probing exposes the site mapping to third parties, explicit opt-in. */
         ProbeNATSettings: {
