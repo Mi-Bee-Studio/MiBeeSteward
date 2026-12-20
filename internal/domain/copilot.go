@@ -67,3 +67,29 @@ type CopilotTokenUsage struct {
 	CompletionTokens int `json:"completion_tokens"`
 	TotalTokens      int `json:"total_tokens"`
 }
+
+// CopilotDraftValidation is the deterministic gate result for a generated
+// fingerprint-rule draft (#788 red line: every draft passes the real loader
+// and actually fires on the device's evidence before it is offered).
+type CopilotDraftValidation struct {
+	Compiled bool     `json:"compiled"`         // parsed + compiled through fp.RuleClassifier.LoadFromDir
+	Rules    int      `json:"rules"`            // rules in the draft file
+	Matched  []string `json:"matched"`          // "service port/protocol" identities the draft fires on this device's evidence
+	Errors   []string `json:"errors,omitempty"` // deterministic validation failures (empty = usable draft)
+}
+
+// CopilotFingerprintDraft is ephemeral and explicitly marked AI-generated.
+// RuleYAML is a community-draft suggestion only — it never auto-applies; the
+// operator reviews it and submits it through the normal fingerprint-contribution
+// path (PR against the corpus).
+type CopilotFingerprintDraft struct {
+	AIGenerated  bool                   `json:"ai_generated"`
+	Provider     string                 `json:"provider"`
+	Model        string                 `json:"model"`
+	GeneratedAt  time.Time              `json:"generated_at"`
+	RuleYAML     string                 `json:"rule_yaml"`
+	Validation   CopilotDraftValidation `json:"validation"`
+	EvidenceHash string                 `json:"evidence_hash"`
+	Truncated    bool                   `json:"truncated"`
+	Usage        CopilotTokenUsage      `json:"usage"`
+}

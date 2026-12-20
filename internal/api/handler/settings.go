@@ -259,10 +259,6 @@ func (h *SettingsHandler) UpdateProbes(w http.ResponseWriter, r *http.Request) {
 		Error(w, http.StatusBadRequest, "nothing to update: quality, autogen or egress is required")
 		return
 	}
-	if req.Egress != nil && req.Egress.Enabled == nil {
-		Error(w, http.StatusBadRequest, "egress.enabled is required")
-		return
-	}
 	if req.Quality != nil && req.Quality.Enabled == nil {
 		Error(w, http.StatusBadRequest, "quality.enabled is required")
 		return
@@ -280,6 +276,10 @@ func (h *SettingsHandler) UpdateProbes(w http.ResponseWriter, r *http.Request) {
 			Error(w, http.StatusBadRequest, "autogen.interval_seconds must be at least 10")
 			return
 		}
+	}
+	if req.Egress != nil && req.Egress.Enabled == nil {
+		Error(w, http.StatusBadRequest, "egress.enabled is required")
+		return
 	}
 	if req.Quality != nil {
 		if err := h.settings.Set(r.Context(), service.SettingProbeQuality, *req.Quality); err != nil {

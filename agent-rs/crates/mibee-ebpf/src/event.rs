@@ -446,14 +446,14 @@ mod tests {
             0x0100A8C0,
             443,
             6,
-            "blog.mickeyzzc.tech",
+            "blog.mickeyzzc.top",
             &[],
             &[],
             0,
         ))
         .unwrap();
         assert_eq!(ev.kind, Some(Kind::TlsSni));
-        assert_eq!(ev.server, "blog.mickeyzzc.tech");
+        assert_eq!(ev.server, "blog.mickeyzzc.top");
         assert_eq!(ev.protocol, "tcp");
         assert_eq!(Kind::TlsSni.confidence(), 0.7);
     }

@@ -90,6 +90,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/gateway-exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exchange the fnOS gateway SSO one-time code for a session (public, login rate limit) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description One-time code minted by the fnOS gateway launch redirect */
+                        code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Session token + user (same shape as /auth/login) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LoginResponse"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+                429: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -2681,6 +2727,56 @@ export interface paths {
                     };
                     content?: never;
                 };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/devices/{uuid}/fingerprint-drafts/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * AI-draft fingerprint rules for an unidentified device (#788 second capability)
+         * @description Copilot-gated, default-off. The device's raw probe evidence is projected into a typed allowlist (no IPs/MACs/timestamps), the model's YAML draft must compile through the REAL fingerprint-rule loader and must actually classify the device's evidence before it is offered. The draft is advisory and never auto-applies; submission to the corpus stays a human review path. Failures are deterministic: ungrounded values, loader-rejected YAML and non-firing drafts are rejected with 422 and no draft is returned as usable.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    uuid: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description AI draft with its deterministic validation result */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CopilotFingerprintDraft"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+                429: components["responses"]["Error"];
+                502: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+                504: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -7236,7 +7332,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Effective probe policy switches (egress-quality matrix + autogen; DB overlay > YAML, absent quality key defaults ON) */
+        /** Effective probe policy switches (egress-quality matrix + autogen + egress recorder; DB overlay > YAML, absent quality key defaults ON) */
         get: {
             parameters: {
                 query?: never;
@@ -7257,7 +7353,7 @@ export interface paths {
                 };
             };
         };
-        /** Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps) */
+        /** Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch) */
         put: {
             parameters: {
                 query?: never;
@@ -7270,6 +7366,7 @@ export interface paths {
                     "application/json": {
                         quality?: components["schemas"]["ProbeQualityPolicy"];
                         autogen?: components["schemas"]["ProbeAutogenPolicy"];
+                        egress?: components["schemas"]["ProbeEgressPolicy"];
                     };
                 };
             };
@@ -8228,6 +8325,31 @@ export interface components {
             prompt_tokens: number;
             completion_tokens: number;
             total_tokens: number;
+        };
+        /** @description Deterministic gate result for a generated fingerprint-rule draft */
+        CopilotDraftValidation: {
+            /** @description Parsed and compiled through the real fingerprint-rule loader */
+            compiled: boolean;
+            rules: number;
+            /** @description Identities the draft fires on this device's own evidence */
+            matched: string[];
+            errors?: string[];
+        };
+        /** @description Ephemeral AI-generated community-draft suggestion; never auto-applied */
+        CopilotFingerprintDraft: {
+            /** @enum {boolean} */
+            ai_generated: true;
+            provider: string;
+            model: string;
+            /** Format: date-time */
+            generated_at: string;
+            /** @description The drafted rule file (version 1 YAML) */
+            rule_yaml: string;
+            validation: components["schemas"]["CopilotDraftValidation"];
+            /** @description SHA-256 of the allowlisted provider input */
+            evidence_hash: string;
+            truncated: boolean;
+            usage: components["schemas"]["CopilotTokenUsage"];
         };
         /**
          * @description Explainable confidence tier derived from the candidate signals, not a black-box score
@@ -9359,6 +9481,11 @@ export interface components {
             };
             /** @enum {string} */
             autogen_source: "overlay" | "config";
+            egress: {
+                enabled: boolean;
+            };
+            /** @enum {string} */
+            egress_source: "overlay" | "config";
         };
         /** @description Web-editable slice of probe.quality (the settings overlay row carries only the switch) */
         ProbeQualityPolicy: {
@@ -9368,6 +9495,10 @@ export interface components {
         ProbeAutogenPolicy: {
             enabled: boolean;
             max_targets?: number;
+        };
+        /** @description Web-editable slice of probe.egress (recording switch only; sources/cadence stay config-managed) */
+        ProbeEgressPolicy: {
+            enabled: boolean;
         };
         /** @description Gateway-profile policy + STUN server list (#750). Defaults are PUBLIC infrastructure only (the product carries no self-hosted STUN); enabled defaults OFF - probing exposes the site mapping to third parties, explicit opt-in. */
         ProbeNATSettings: {

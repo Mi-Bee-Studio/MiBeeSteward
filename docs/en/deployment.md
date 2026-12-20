@@ -11,6 +11,7 @@ MiBee Steward offers several deployment forms, pick the one that fits your scena
 | **Standalone binary** | Linux servers, VMs | Direct execution, systemd management, simplest setup |
 | **Docker** | Containerised environments, rapid deployment | GHCR prebuilt image or local build; multi-arch |
 | **OpenWrt router** | Running directly on a router | Unlocks Tier-1 router-only discovery signals (DHCP/conntrack/hostapd/dns_log); see [OpenWrt Deployment](openwrt.md) |
+| **fnOS (飞牛) NAS** | Native app on a fnOS NAS, no Docker | `.fpk` from the Release page: single static binary + embedded SPA, managed by the fnOS app center; see [deploy/fnos/README.md](../../deploy/fnos/README.md) |
 | **Distributed** | Multi-LAN / multi-site | One center + multiple agents, cross-subnet management; see [Distributed Deployment](distributed.md) |
 
 If you have a single LAN with a manageable number of devices, standalone deployment is sufficient.
@@ -120,16 +121,20 @@ The service includes security hardening: `NoNewPrivileges=true`, `ProtectSystem=
 ## Docker Deployment
 
 
-### Prebuilt Image (GHCR)
+### Prebuilt Images (GHCR / Docker Hub)
 
-From v0.4.0 onwards, each release publishes a multi-arch container image (amd64 / arm64) to GitHub Container Registry. Image tags cover `latest`, `:version` (e.g. `0.4.0`), `:major.minor` (e.g. `0.4`), and `:commit-sha`:
+From v0.4.0 onwards, each release publishes a multi-arch container image (amd64 / arm64) to GitHub Container Registry, and mirrors the same image to Docker Hub (`mibeestudio/mibee-steward`). Image tags cover `latest`, `:version` (e.g. `0.4.0`), `:major.minor` (e.g. `0.4`), and `:commit-sha` — stable aliases (`latest` / `major.minor`) always track the latest stable release, never a prerelease:
 
 ```bash
-# Pull latest
+# Pull latest — GHCR
 docker pull ghcr.io/mi-bee-studio/mibeesteward:latest
 
-# Or pin a specific version
+# Pull latest — Docker Hub (same image, anonymous pull)
+docker pull mibeestudio/mibee-steward:latest
+
+# Or pin a specific version (either registry)
 docker pull ghcr.io/mi-bee-studio/mibeesteward:0.10.0
+docker pull mibeestudio/mibee-steward:0.10.0
 ```
 
 The prebuilt image is the **unprivileged variant** (LLDP/eBPF compiled as stubs). For passive probes, build from source with `make docker-build-priv`.

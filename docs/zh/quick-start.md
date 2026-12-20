@@ -29,6 +29,9 @@ chmod +x mibee-steward-linux-amd64
 
 ```bash
 docker pull ghcr.io/mi-bee-studio/mibeesteward:0.10.0
+
+# 同一镜像的 Docker Hub 同步源（匿名拉取，通常更快）：
+docker pull mibeestudio/mibee-steward:0.10.0
 ```
 
 扫描依赖网络命名空间能力，容器建议使用 host 网络模式并声明 `NET_RAW` / `NET_ADMIN`：

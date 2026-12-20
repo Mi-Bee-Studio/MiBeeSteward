@@ -110,9 +110,11 @@ func TestSettings_ProbePolicyLifecycle(t *testing.T) {
 	require.Equal(t, true, initial["quality"].(map[string]any)["enabled"], "absent key resolves ON")
 	require.Equal(t, "config", initial["autogen_source"])
 	require.Equal(t, false, initial["autogen"].(map[string]any)["enabled"], "autogen stays off by default")
+	require.Equal(t, "config", initial["egress_source"])
+	require.Equal(t, false, initial["egress"].(map[string]any)["enabled"], "egress recorder stays off by default")
 
 	// Flip the quality switch OFF: the overlay row lands and is echoed.
-	putBody := `{"quality":{"enabled":false},"autogen":{"enabled":true,"max_targets":50,"interval_seconds":120}}`
+	putBody := `{"quality":{"enabled":false},"autogen":{"enabled":true,"max_targets":50,"interval_seconds":120},"egress":{"enabled":true}}`
 	resp2, err := doAuthed(t, server, http.MethodPut, "/api/v1/settings/probes", token, bytes.NewBufferString(putBody))
 	require.NoError(t, err)
 	defer resp2.Body.Close()
@@ -126,6 +128,8 @@ func TestSettings_ProbePolicyLifecycle(t *testing.T) {
 	require.Equal(t, true, autogen["enabled"])
 	require.Equal(t, float64(50), autogen["max_targets"])
 	require.Equal(t, float64(120), autogen["interval_seconds"])
+	require.Equal(t, "overlay", updated["egress_source"])
+	require.Equal(t, true, updated["egress"].(map[string]any)["enabled"])
 }
 
 func TestSettings_ProbeValidation(t *testing.T) {
@@ -138,6 +142,7 @@ func TestSettings_ProbeValidation(t *testing.T) {
 		`{"quality":{}}`,
 		`{"autogen":{"max_targets":5000,"enabled":true}}`,
 		`{"autogen":{"interval_seconds":1,"enabled":true}}`,
+		`{"egress":{}}`,
 		`not-json`,
 	} {
 		resp, err := doAuthed(t, server, http.MethodPut, "/api/v1/settings/probes", token, bytes.NewBufferString(body))

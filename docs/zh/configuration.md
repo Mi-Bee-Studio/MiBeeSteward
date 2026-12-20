@@ -451,7 +451,7 @@ Web UI 在**设置 → AI 与隐私**提供无密钥配置。云 API 密钥只�
 | `probe.autogen.max_targets` | int | 100 | 存量上限（1–1000），避免千台设备的 LAN 炸出 3000 个目标。 |
 | `probe.autogen.sweep_interval_minutes` | int | 15 | 对账周期：为新服务建目标、为离开扫描的服务挂起目标、回归即复活。手工目标永不触碰。 |
 | `probe.autogen.mesh_enabled` | bool | true（键缺省=开） | 站点间 N×N 矩阵（#747）：根据上报的源地址自动生成视角矩阵目标（中心 → 每个 agent、每个 agent → 其它 agent），无需手工接线即有 RTT/丢包/抖动矩阵。缺省即开启，显式 `false` 才关闭。 |
-| `probe.egress.enabled` | bool | false | 出口身份记录器（#718）：每到 interval，center 向一组公网回显源（HTTP/STUN/DNS）询问当前出口呈现的公网 IP，对去重后的 IP 做来源 ASN 富化，并把整轮结果存入 `data/probe_ext.db`。只记录——变更本身不通知（#716）。同一份回显源与周期也会下发给声明了 `egress` 能力的 agent：每个视角各自跑轮次并回传（`POST /agents/egress-report`，令牌绑定身份，ASN 由 center 富化）。裸配置默认**关闭**；`configs/config.example.yaml` 以推荐值 `enabled: true` 出厂。环境变量 `MIBEE_PROBE_EGRESS_ENABLED`。 |
+| `probe.egress.enabled` | bool | false | 出口身份记录器（#718）：每到 interval，center 向一组公网回显源（HTTP/STUN/DNS）询问当前出口呈现的公网 IP，对去重后的 IP 做来源 ASN 富化，并把整轮结果存入 `data/probe_ext.db`。只记录——变更本身不通知（#716）。同一份回显源与周期也会下发给声明了 `egress` 能力的 agent：每个视角各自跑轮次并回传（`POST /agents/egress-report`，令牌绑定身份，ASN 由 center 富化）。裸配置默认**关闭**；`configs/config.example.yaml` 以推荐值 `enabled: true` 出厂。运行时开关在 Web「设置 → 拨测」（设置中心覆盖，无需重启——调度器每 tick 合并）。环境变量 `MIBEE_PROBE_EGRESS_ENABLED`。 |
 | `probe.egress.interval_seconds` | int | 300 | 采集周期（60–86400）。环境变量 `MIBEE_PROBE_EGRESS_INTERVAL_SECONDS`。 |
 | `probe.egress.asn_resolvers` | []string | ["223.5.5.5"] | Team Cymru 来源 ASN TXT 查询所用的 DNS 服务器，按优先级排列。 |
 | `probe.egress.sources` | []source | 内置源组 | 回显源；非空即**整体替换**内置多协议源组。条目：`{name, kind: http\|stun\|dns, target}`（http：返回 IP 的 URL；stun：`host:port`；dns：`server\|qname`）。 |
@@ -462,6 +462,8 @@ Web UI 在**设置 → AI 与隐私**提供无密钥配置。云 API 密钥只�
 | `probe.trace.concurrency` | int | 2 | 并发追踪数（≤8）。 |
 
 质量种入语义（启动时执行、幂等；「设置 → 拨测」翻转开关后立即重跑）：开启时--缺失的矩阵行被创建（`source=system`、vantage `all`），漂移的行按配置刷新（module/target/options），被挂起的 system 行**复活**（矩阵由总开关管理，行级停用对 system 目标不生效），配置中已删除的 `source=system` 行连**结果历史**一起删除；关闭时--所有 system 目标挂起（停用、保留历史）。在 UI 里删除的行会在下次重启时重种；要永久移除某目标，请从 `groups` 里删掉它（或关闭 `probe.quality`）。
+
+**受限主机上的资源画像。** 每个拨测子系统都有开关与上限：质量矩阵种入约 10 个 system 目标（120s 周期）；autogen 默认关且有种群上限（`max_targets`，默认 100）；egress 默认关、每周期只对 ≤8 个回声源跑一轮；trace 只覆盖 `external`/`quality` 类目且并发 2。路由级 arm64 板（4×Cortex-A55、4 GB 内存，2026-12 实测）上以 center 为主负载、开满 quality + autogen（约 90 个 auto 目标）+ egress 回合 + 两个 */10 扫描任务 + 约 100 台设备：center 稳态 RSS ≈ 170 MB、平均 CPU ≈ 12%、拨测库落盘 ≈ 85 MB（`probe_ext` + `probe_history`；心跳库与资产库另占约 160 MB）、center 二进制 ≈ 31 MB。512 MB 级盒子建议保持 `autogen`/`egress` 关闭（或调低 `max_targets`）——center 自身基线（HTTP 服务、内嵌 UI、SQLite 页缓存）才是大头，这些开关只带来很小的边际成本。
 
 **示例**（与 `configs/config.example.yaml` 一致）：
 ```yaml

@@ -2078,6 +2078,12 @@
 		"Ports": "Ports",
 		"Services": "Services",
 		"Generate Draft": "Rule draft",
+		"AI Draft": "AI draft",
+		"AI Draft Title": "AI rule draft (advisory)",
+		"AI Compiled": "Compiled through the real fingerprint-rule loader",
+		"AI Not Compiled": "The draft failed loader compilation",
+		"AI Matched": "Fires on this device's evidence:",
+		"AI Advisory": "Advisory draft only — it never auto-applies. Review before submitting upstream.",
 		"Draft Title": "Fingerprint rule draft",
 		"Draft Device": "Generated for",
 		"Download": "Download YAML"
@@ -2092,12 +2098,7 @@
 		"title": "Probes",
 		"saved": "Probe settings saved — effective immediately",
 		"save": "Save probe settings",
-		"apply_note": "Switches override the config file via the settings center (no restart): the quality matrix reseeds now, autogen sweeps now",
-		"egress": {
-			"title": "Egress identity recording",
-			"desc": "Periodically record the public egress IP, ASN and local gateway from the center and agents for the network-center and path views",
-			"note": "Off by default; the next collection tick (~30s) starts producing data — no restart needed"
-		},
+		"apply_note": "Switches override the config file via the settings center (no restart): the quality matrix reseeds now, autogen sweeps now, egress rounds follow the switch",
 		"quality": {
 			"title": "Egress quality matrix",
 			"desc": "Built-in egress quality probing: the center and every agent periodically probe mainstream sites and public resolvers, producing a per-network egress verdict",
@@ -2107,6 +2108,11 @@
 			"title": "Auto-generated probes",
 			"desc": "Auto-create LAN probe targets from discovered services; targets follow their service's lifecycle automatically",
 			"params": "Current parameters: probe interval {interval}s · target cap {max} (tune in the probe.autogen config)"
+		},
+		"egress": {
+			"title": "Egress identity recorder",
+			"desc": "Periodically asks public echo sources which public IP the current egress presents (recording only — changes never alert), powering the Egress & Paths panel and the network-center egress cards",
+			"note": "Off by default on fresh configs; each round touches at most 8 public echo sources every 5 minutes. On memory-constrained boxes keep this off"
 		}
 	},
 	"security": {

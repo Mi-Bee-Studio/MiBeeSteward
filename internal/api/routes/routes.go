@@ -1014,6 +1014,9 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	// Recording only.
 	probeExtSvc := probeext.NewService(cfg.Probe, probeExtStore, db.New(probeDB), slog.Default())
 	probeExtSvc.SetCenterNetworkName(cfg.Network.Name)
+	if settingsSvc != nil {
+		probeExtSvc.SetSettings(settingsSvc)
+	}
 	probeExtSvc.Start(context.Background())
 	// Quality degradation episodes (#720): relative-baseline detection with
 	// cross-confirmation, attribution, impact-only alerting. Shares the
@@ -1279,7 +1282,7 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	// a pure computation (returns YAML text, persists nothing).
 	fingerprintSvc := service.NewFingerprintReportService(db.New(dbConn), dbConn)
 	fingerprintHandler := handler.NewFingerprintHandler(fingerprintSvc)
-	registerFingerprintRoutes(r, scopeResolver, fingerprintHandler)
+	registerFingerprintRoutes(r, scopeResolver, fingerprintHandler, copilotHandler)
 
 	// Dashboard routes
 	dashSvc := service.NewDashboardService(dbConn, cfg)

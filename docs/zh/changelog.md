@@ -9,6 +9,14 @@
 
 ### Added
 
+- **AI 指纹规则草拟（#788 Copilot 第二能力）**：指纹覆盖页的未识别设备在机械规则草稿旁新增 **AI 草拟** 动作。设备已采集的探测证据先投影为类型化白名单（IP/MAC/时间戳不出进程），并附机械草稿作格式基准；模型的 YAML 草稿必须连过三道确定性门——schema/取材校验（每个 `match.value` 逐字出现在设备证据中）、真实指纹规则加载器编译、以及要求草稿在本设备证据上实际命中身份的点火验证。响应携带验证结果（编译标记、规则数、命中身份、逐条错误）与显式 `ai_generated` 标记；草稿绝不自动应用——语料提交仍是人工 PR 通道。预算台账、并发/超时上限与审计与诊断解释同源；受同一默认关闭的 Copilot 开关（设置 → AI 与隐私）门控。`POST /api/v1/devices/{uuid}/fingerprint-drafts/ai`，OpenAPI + 双端客户端再生，en/zh 文档同步。
+- **出口身份记录器 Web 开关（#804）**：出口记录器是唯一没有设置中心开关的拨测子系统——质量矩阵与自动拨测都能在「设置 → 拨测」实时启停，唯独 egress 要改配置加重启。调度器现在每 tick 合并 `probe.egress` 覆盖层（ADR-035 用时合并模式）：开关在下一个 30s tick 生效、无需重启，损坏的覆盖行回退到启动配置（fail-closed）。默认值不变（裸配置=关）。`GET/PUT /api/v1/settings/probes` 新增 `egress` + `egress_source`；OpenAPI + 客户端、en/zh 文档与 UI 同步。
+
+## [0.10.1] - 2026-12-12
+
+### Added
+
+- **fnOS（飞牛）原生 .fpk 包**：center 现在可以作为飞牛原生应用发布——单静态二进制（内嵌 SPA + SQLite），NAS 上无需 Docker。`deploy/fnos/` 存放 fnpack 模板（manifest 含 `service_port=8080`、`run-as: package`，start/stop/status 的 `cmd/main` 首启生成 `${TRIM_PKGVAR}/config.yaml`（随机 jwt_secret + 浏览器首次运行建管理员密码流程），url 类型桌面入口，图标由产品 logo 生成）与 `deploy/fnos/build.sh`——它构建 SPA、把 SPA 内嵌交叉编译 linux/arm64（fnOS platform `arm`）或 linux/amd64（platform `x86`）并组装项目。发布工作流新增 `fnos-fpk` 作业（arm64 + amd64 矩阵，fnpack 1.2.3 SHA-256 固定，与 MiBee NVR 流水线同一固定值），打包并把 `mibee-steward_<ver>_{aarch64,x86}.fpk` 与 `SHA256SUMS.fnos` 附到每个 Release。
 - **网络唤醒（Wake-on-LAN）动作（#794）**：设备详情页手动「立即唤醒」+ cron 定时唤醒（5 段 cron、IANA 时区）。中心在目标位于其真实 LAN 接口的 on-link 网段时直接发送魔术包，否则通过快速通道把 `wake` 命令下发到该网络的采集器（独立于 60 秒主轮询，命令 TTL 90 秒）。发送方按自身接口表计算定向广播——绝不采信调用方传入的任意广播地址。能力证据闭环：`verified` 只有在发出数据包后**观察到**上线跃迁才置位；`failed` 只是未观察到跃迁，**不等于**网卡不支持 WoL。`sender=remote`（P2P 中继 + 手机 App）为预留付费能力：`wake.remote.enabled` 关闭时返回 403，当前构建无 remote provider 故返回 501。新增设备/尝试记录/定时计划 API、设备页与计划 UI、OpenAPI + 双生成客户端、en/zh 文档与 e2e smoke；`wake.enabled` 默认关闭。
 - **可信 Identity v1 治理与中心侧因果时间线（SCHEMA v13——升级需重建数据库）**：operator/admin 显式软合并并持久化撤销，人工批准 MAC 别名注册表，以及中心侧 DHCP 租约/ARP 缓存观测时间线。候选分数仍只作建议，绝不触发写入。合并来源行及全部历史在独立的 `identity_merged_into` 墓碑下保留；归档恢复、扫描器身份解析、清理与对账共同遵守该状态。请求体中的每个参与者都做范围/来源校验，撤销拒绝在册 IP 槽位冲突，撤销别名与撤销合并仍保留历史。身份页新增治理控件，设备身份视图新增因果时间线并明确 ARP 缓存注意事项。OpenAPI、sqlc 模型、双生成客户端与 en/zh 文档同步。**升级注记：SchemaVersion 12 → 13——备份 → 新库 → 重扫；治理/观测历史不迁移。**
 - **可选 AI Copilot 基座与诊断证据解释（#788，SCHEMA v12——升级需重建数据库）**：为云 OpenAI 与本地/私网 OpenAI-compatible 端点提供默认关闭的 Provider 抽象；关闭时无客户端、worker 或外网请求。首个功能只显式解释既有确定性诊断证据，无工具、无写路径。typed allowlist 去除直接标识符/自由文本，只发送请求内假名、计数、活性/时间桶、finding code 与 evidence kind；模型每个 finding/evidence 引用都对照确定性诊断校验。Provider 调用有总 deadline、并发/同设备 single-flight 限制，以及仅计数的持久化 UTC 日请求/token 账本；审计只记元数据/哈希，绝不记提示词/响应/密钥。管理员「设置 → AI 与隐私」不保存密钥（仅 YAML/env），operator 显式触发解释，Provider 故障/额度/超时不影响核心诊断 API。OpenAPI、双生成客户端与 en/zh 文档同步。**升级注记：SchemaVersion 11 → 12——备份 → 新库 → 重扫；AI 设置/用量不迁移。**

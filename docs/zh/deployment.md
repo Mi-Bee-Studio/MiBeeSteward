@@ -11,6 +11,7 @@ MiBee Steward 提供多种部署形态，请根据场景选择：
 | **单机二进制** | Linux 服务器、虚拟机 | 直接运行，systemd 管理，最简部署 |
 | **Docker** | 容器化环境、需要快速部署 | GHCR 预构建镜像或本地构建，多架构支持 |
 | **OpenWrt 路由器** | 路由器上直接运行 | 解锁 Tier-1 路由器专属发现信号（DHCP/conntrack/hostapd/dns_log），详见 [OpenWrt 部署](openwrt.md) |
+| **fnOS（飞牛）NAS** | 飞牛 NAS 上原生安装，无需 Docker | Release 页下载 `.fpk`：单静态二进制 + 内嵌 SPA，由飞牛应用中心托管生命周期；详见 [deploy/fnos/README.md](../../deploy/fnos/README.md) |
 | **分布式** | 多局域网/多站点 | 一个中心 + 多个采集器，跨网段统一管理，详见 [分布式部署](distributed.md) |
 
 如果只有一个局域网且设备数量可控，单机部署即可满足需求。
@@ -120,16 +121,20 @@ sudo systemctl start mibee-steward
 ## Docker 部署
 
 
-### 使用预构建镜像（GHCR）
+### 使用预构建镜像（GHCR / Docker Hub）
 
-从 v0.4.0 起，每个 release 自动发布多架构容器镜像到 GitHub Container Registry（amd64 / arm64）。镜像标签支持 `latest`、`:版本号`（如 `0.4.0`）、`:主.次版本`（如 `0.4`）与 `:commit-sha`：
+从 v0.4.0 起，每个 release 自动发布多架构容器镜像（amd64 / arm64）到 GitHub Container Registry，并同步镜像到 Docker Hub（`mibeestudio/mibee-steward`）。镜像标签支持 `latest`、`:版本号`（如 `0.4.0`）、`:主.次版本`（如 `0.4`）与 `:commit-sha`；稳定别名（`latest` / `主.次版本`）始终指向最新的稳定版，不会指向预发布版：
 
 ```bash
-# 拉取最新版
+# 拉取最新版 — GHCR
 docker pull ghcr.io/mi-bee-studio/mibeesteward:latest
 
-# 或锁定具体版本
+# 拉取最新版 — Docker Hub（同一镜像，匿名拉取）
+docker pull mibeestudio/mibee-steward:latest
+
+# 或锁定具体版本（任一仓库源）
 docker pull ghcr.io/mi-bee-studio/mibeesteward:0.10.0
+docker pull mibeestudio/mibee-steward:0.10.0
 ```
 
 预构建镜像是**非特权变体**（LLDP/eBPF 编译为 stub）。如需被动探测能力，用源码 + `make docker-build-priv` 自行构建。

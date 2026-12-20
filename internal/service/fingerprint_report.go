@@ -419,6 +419,15 @@ func newDraftRule(kind, field, value, service string, _ int, confidence float64)
 	return r
 }
 
+// ValidateFingerprintDraft compiles a fingerprint-rule YAML draft through the
+// REAL rule classifier (LoadFromDir on a scratch dir), so callers can gate
+// generated drafts on "the shipped loader accepts this". Exported for the AI
+// copilot's deterministic validation gate (#788: a draft that does not parse
+// and compile is never shown as applicable).
+func ValidateFingerprintDraft(yamlText string) error {
+	return validateDraft(yamlText)
+}
+
 // significantToken picks a stable, distinctive substring from raw evidence
 // text: trimmed, capped at maxLen, empty when too generic to be a rule value.
 func significantToken(s string, maxLen int) string {

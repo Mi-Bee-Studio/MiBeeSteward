@@ -228,6 +228,21 @@ func (e CopilotExplanationAiGenerated) Valid() bool {
 	}
 }
 
+// Defines values for CopilotFingerprintDraftAiGenerated.
+const (
+	CopilotFingerprintDraftAiGeneratedTrue CopilotFingerprintDraftAiGenerated = true
+)
+
+// Valid indicates whether the value is a known member of the CopilotFingerprintDraftAiGenerated enum.
+func (e CopilotFingerprintDraftAiGenerated) Valid() bool {
+	switch e {
+	case CopilotFingerprintDraftAiGeneratedTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CopilotSettingsPrivacySchemaVersion.
 const (
 	CopilotSettingsPrivacySchemaVersionN1 CopilotSettingsPrivacySchemaVersion = 1
@@ -1563,6 +1578,24 @@ func (e ProbeSettingsResponseAutogenSource) Valid() bool {
 	}
 }
 
+// Defines values for ProbeSettingsResponseEgressSource.
+const (
+	ProbeSettingsResponseEgressSourceConfig  ProbeSettingsResponseEgressSource = "config"
+	ProbeSettingsResponseEgressSourceOverlay ProbeSettingsResponseEgressSource = "overlay"
+)
+
+// Valid indicates whether the value is a known member of the ProbeSettingsResponseEgressSource enum.
+func (e ProbeSettingsResponseEgressSource) Valid() bool {
+	switch e {
+	case ProbeSettingsResponseEgressSourceConfig:
+		return true
+	case ProbeSettingsResponseEgressSourceOverlay:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProbeSettingsResponseQualitySource.
 const (
 	ProbeSettingsResponseQualitySourceConfig  ProbeSettingsResponseQualitySource = "config"
@@ -2484,6 +2517,17 @@ type ChangeLogEntry struct {
 // ChangeLogEntryChangeType defines model for ChangeLogEntry.ChangeType.
 type ChangeLogEntryChangeType string
 
+// CopilotDraftValidation Deterministic gate result for a generated fingerprint-rule draft
+type CopilotDraftValidation struct {
+	// Compiled Parsed and compiled through the real fingerprint-rule loader
+	Compiled bool      `json:"compiled"`
+	Errors   *[]string `json:"errors,omitempty"`
+
+	// Matched Identities the draft fires on this device's own evidence
+	Matched []string `json:"matched"`
+	Rules   int      `json:"rules"`
+}
+
 // CopilotExplanation Ephemeral AI-generated advice; deterministic diagnosis remains authoritative
 type CopilotExplanation struct {
 	AiGenerated CopilotExplanationAiGenerated `json:"ai_generated"`
@@ -2509,6 +2553,28 @@ type CopilotFindingExplanation struct {
 	// FindingIndex Index into the deterministic diagnosis findings array
 	FindingIndex int `json:"finding_index"`
 }
+
+// CopilotFingerprintDraft Ephemeral AI-generated community-draft suggestion; never auto-applied
+type CopilotFingerprintDraft struct {
+	AiGenerated CopilotFingerprintDraftAiGenerated `json:"ai_generated"`
+
+	// EvidenceHash SHA-256 of the allowlisted provider input
+	EvidenceHash string    `json:"evidence_hash"`
+	GeneratedAt  time.Time `json:"generated_at"`
+	Model        string    `json:"model"`
+	Provider     string    `json:"provider"`
+
+	// RuleYaml The drafted rule file (version 1 YAML)
+	RuleYaml  string            `json:"rule_yaml"`
+	Truncated bool              `json:"truncated"`
+	Usage     CopilotTokenUsage `json:"usage"`
+
+	// Validation Deterministic gate result for a generated fingerprint-rule draft
+	Validation CopilotDraftValidation `json:"validation"`
+}
+
+// CopilotFingerprintDraftAiGenerated defines model for CopilotFingerprintDraft.AiGenerated.
+type CopilotFingerprintDraftAiGenerated bool
 
 // CopilotSettings defines model for CopilotSettings.
 type CopilotSettings struct {
@@ -3577,6 +3643,11 @@ type ProbeEgressIP struct {
 	Sources *[]string `json:"sources,omitempty"`
 }
 
+// ProbeEgressPolicy Web-editable slice of probe.egress (recording switch only; sources/cadence stay config-managed)
+type ProbeEgressPolicy struct {
+	Enabled bool `json:"enabled"`
+}
+
 // ProbeEgressReport Current egress identity per vantage (#718): the latest echo round's per-source results, the distinct public IPs observed in the window (with origin ASN), and the local default-route gateway. Recording only - changes never notify (#716).
 type ProbeEgressReport struct {
 	Vantages []ProbeEgressVantage `json:"vantages"`
@@ -4071,7 +4142,11 @@ type ProbeSettingsResponse struct {
 		MaxTargets      int  `json:"max_targets"`
 	} `json:"autogen"`
 	AutogenSource ProbeSettingsResponseAutogenSource `json:"autogen_source"`
-	Quality       struct {
+	Egress        struct {
+		Enabled bool `json:"enabled"`
+	} `json:"egress"`
+	EgressSource ProbeSettingsResponseEgressSource `json:"egress_source"`
+	Quality      struct {
 		Enabled bool `json:"enabled"`
 	} `json:"quality"`
 	QualitySource ProbeSettingsResponseQualitySource `json:"quality_source"`
@@ -4079,6 +4154,9 @@ type ProbeSettingsResponse struct {
 
 // ProbeSettingsResponseAutogenSource defines model for ProbeSettingsResponse.AutogenSource.
 type ProbeSettingsResponseAutogenSource string
+
+// ProbeSettingsResponseEgressSource defines model for ProbeSettingsResponse.EgressSource.
+type ProbeSettingsResponseEgressSource string
 
 // ProbeSettingsResponseQualitySource defines model for ProbeSettingsResponse.QualitySource.
 type ProbeSettingsResponseQualitySource string
@@ -4853,6 +4931,12 @@ type PostAuth2faVerifyJSONBody struct {
 	Code string `json:"code"`
 }
 
+// PostAuthGatewayExchangeJSONBody defines parameters for PostAuthGatewayExchange.
+type PostAuthGatewayExchangeJSONBody struct {
+	// Code One-time code minted by the fnOS gateway launch redirect
+	Code string `json:"code"`
+}
+
 // PostAuthLoginJSONBody defines parameters for PostAuthLogin.
 type PostAuthLoginJSONBody struct {
 	Password string `json:"password"`
@@ -5244,6 +5328,9 @@ type PutSettingsProbesJSONBody struct {
 	// Autogen Web-editable slice of probe.autogen
 	Autogen *ProbeAutogenPolicy `json:"autogen,omitempty"`
 
+	// Egress Web-editable slice of probe.egress (recording switch only; sources/cadence stay config-managed)
+	Egress *ProbeEgressPolicy `json:"egress,omitempty"`
+
 	// Quality Web-editable slice of probe.quality (the settings overlay row carries only the switch)
 	Quality *ProbeQualityPolicy `json:"quality,omitempty"`
 }
@@ -5319,6 +5406,9 @@ type PostAgentsPathReportJSONRequestBody PostAgentsPathReportJSONBody
 
 // PostAuth2faVerifyJSONRequestBody defines body for PostAuth2faVerify for application/json ContentType.
 type PostAuth2faVerifyJSONRequestBody PostAuth2faVerifyJSONBody
+
+// PostAuthGatewayExchangeJSONRequestBody defines body for PostAuthGatewayExchange for application/json ContentType.
+type PostAuthGatewayExchangeJSONRequestBody PostAuthGatewayExchangeJSONBody
 
 // PostAuthLoginJSONRequestBody defines body for PostAuthLogin for application/json ContentType.
 type PostAuthLoginJSONRequestBody PostAuthLoginJSONBody
@@ -6106,6 +6196,20 @@ type ClientInterface interface {
 	// Corresponds with PUT /auth/force-password (the `PutAuthForcePassword` operationId).
 	PutAuthForcePassword(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PostAuthGatewayExchangeWithBody Exchange the fnOS gateway SSO one-time code for a session (public, login rate limit)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/gateway-exchange (the `PostAuthGatewayExchange` operationId).
+	PostAuthGatewayExchangeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostAuthGatewayExchange Exchange the fnOS gateway SSO one-time code for a session (public, login rate limit)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /auth/gateway-exchange (the `PostAuthGatewayExchange` operationId).
+	PostAuthGatewayExchange(ctx context.Context, body PostAuthGatewayExchangeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostAuthLoginWithBody Login (public, 10 req/min)
 	//
 	// Takes any type of body and a specified content type.
@@ -6516,6 +6620,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /devices/{uuid}/fingerprint-draft (the `PostDevicesUuidFingerprintDraft` operationId).
 	PostDevicesUuidFingerprintDraft(ctx context.Context, uuid string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostDevicesUuidFingerprintDraftsAi AI-draft fingerprint rules for an unidentified device (#788 second capability)
+	//
+	// Copilot-gated, default-off. The device's raw probe evidence is projected into a typed allowlist (no IPs/MACs/timestamps), the model's YAML draft must compile through the REAL fingerprint-rule loader and must actually classify the device's evidence before it is offered. The draft is advisory and never auto-applies; submission to the corpus stays a human review path. Failures are deterministic: ungrounded values, loader-rejected YAML and non-firing drafts are rejected with 422 and no draft is returned as usable.
+	//
+	// Corresponds with POST /devices/{uuid}/fingerprint-drafts/ai (the `PostDevicesUuidFingerprintDraftsAi` operationId).
+	PostDevicesUuidFingerprintDraftsAi(ctx context.Context, uuid string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDiscoveryStatus Passive discovery source health + recent-event ring stats
 	//
@@ -7058,19 +7169,19 @@ type ClientInterface interface {
 	// Corresponds with PUT /settings/copilot (the `PutSettingsCopilot` operationId).
 	PutSettingsCopilot(ctx context.Context, body PutSettingsCopilotJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetSettingsProbes Effective probe policy switches (egress-quality matrix + autogen; DB overlay > YAML, absent quality key defaults ON)
+	// GetSettingsProbes Effective probe policy switches (egress-quality matrix + autogen + egress recorder; DB overlay > YAML, absent quality key defaults ON)
 	//
 	// Corresponds with GET /settings/probes (the `GetSettingsProbes` operationId).
 	GetSettingsProbes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PutSettingsProbesWithBody Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+	// PutSettingsProbesWithBody Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /settings/probes (the `PutSettingsProbes` operationId).
 	PutSettingsProbesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PutSettingsProbes Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+	// PutSettingsProbes Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7761,6 +7872,40 @@ func (c *Client) PostAuth2faVerify(ctx context.Context, body PostAuth2faVerifyJS
 // Corresponds with PUT /auth/force-password (the `PutAuthForcePassword` operationId).
 func (c *Client) PutAuthForcePassword(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutAuthForcePasswordRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostAuthGatewayExchangeWithBody Exchange the fnOS gateway SSO one-time code for a session (public, login rate limit)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/gateway-exchange (the `PostAuthGatewayExchange` operationId).
+func (c *Client) PostAuthGatewayExchangeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostAuthGatewayExchangeRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostAuthGatewayExchange Exchange the fnOS gateway SSO one-time code for a session (public, login rate limit)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /auth/gateway-exchange (the `PostAuthGatewayExchange` operationId).
+func (c *Client) PostAuthGatewayExchange(ctx context.Context, body PostAuthGatewayExchangeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostAuthGatewayExchangeRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8902,6 +9047,23 @@ func (c *Client) PutDevicesIdWakeConfig(ctx context.Context, id Id, body PutDevi
 // Corresponds with POST /devices/{uuid}/fingerprint-draft (the `PostDevicesUuidFingerprintDraft` operationId).
 func (c *Client) PostDevicesUuidFingerprintDraft(ctx context.Context, uuid string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostDevicesUuidFingerprintDraftRequest(c.Server, uuid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostDevicesUuidFingerprintDraftsAi AI-draft fingerprint rules for an unidentified device (#788 second capability)
+//
+// Copilot-gated, default-off. The device's raw probe evidence is projected into a typed allowlist (no IPs/MACs/timestamps), the model's YAML draft must compile through the REAL fingerprint-rule loader and must actually classify the device's evidence before it is offered. The draft is advisory and never auto-applies; submission to the corpus stays a human review path. Failures are deterministic: ungrounded values, loader-rejected YAML and non-firing drafts are rejected with 422 and no draft is returned as usable.
+//
+// Corresponds with POST /devices/{uuid}/fingerprint-drafts/ai (the `PostDevicesUuidFingerprintDraftsAi` operationId).
+func (c *Client) PostDevicesUuidFingerprintDraftsAi(ctx context.Context, uuid string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostDevicesUuidFingerprintDraftsAiRequest(c.Server, uuid)
 	if err != nil {
 		return nil, err
 	}
@@ -10443,7 +10605,7 @@ func (c *Client) PutSettingsCopilot(ctx context.Context, body PutSettingsCopilot
 	return c.Client.Do(req)
 }
 
-// GetSettingsProbes Effective probe policy switches (egress-quality matrix + autogen; DB overlay > YAML, absent quality key defaults ON)
+// GetSettingsProbes Effective probe policy switches (egress-quality matrix + autogen + egress recorder; DB overlay > YAML, absent quality key defaults ON)
 //
 // Corresponds with GET /settings/probes (the `GetSettingsProbes` operationId).
 func (c *Client) GetSettingsProbes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -10458,7 +10620,7 @@ func (c *Client) GetSettingsProbes(ctx context.Context, reqEditors ...RequestEdi
 	return c.Client.Do(req)
 }
 
-// PutSettingsProbesWithBody Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+// PutSettingsProbesWithBody Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 //
 // Takes any type of body and a specified content type.
 //
@@ -10475,7 +10637,7 @@ func (c *Client) PutSettingsProbesWithBody(ctx context.Context, contentType stri
 	return c.Client.Do(req)
 }
 
-// PutSettingsProbes Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+// PutSettingsProbes Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12150,6 +12312,46 @@ func NewPutAuthForcePasswordRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewPostAuthGatewayExchangeRequest calls the generic PostAuthGatewayExchange builder with application/json body
+func NewPostAuthGatewayExchangeRequest(server string, body PostAuthGatewayExchangeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostAuthGatewayExchangeRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostAuthGatewayExchangeRequestWithBody constructs an http.Request for the PostAuthGatewayExchange method, with any body, and a specified content type
+func NewPostAuthGatewayExchangeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/auth/gateway-exchange")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -14997,6 +15199,40 @@ func NewPostDevicesUuidFingerprintDraftRequest(server string, uuid string) (*htt
 	}
 
 	operationPath := fmt.Sprintf("/devices/%s/fingerprint-draft", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostDevicesUuidFingerprintDraftsAiRequest constructs an http.Request for the PostDevicesUuidFingerprintDraftsAi method
+func NewPostDevicesUuidFingerprintDraftsAiRequest(server string, uuid string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "uuid", uuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/devices/%s/fingerprint-drafts/ai", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -20472,6 +20708,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /auth/force-password (the `PutAuthForcePassword` operationId).
 	PutAuthForcePasswordWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PutAuthForcePasswordResponse, error)
 
+	// PostAuthGatewayExchangeWithBodyWithResponse Exchange the fnOS gateway SSO one-time code for a session (public, login rate limit)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/gateway-exchange (the `PostAuthGatewayExchange` operationId).
+	PostAuthGatewayExchangeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostAuthGatewayExchangeResponse, error)
+
+	// PostAuthGatewayExchangeWithResponse Exchange the fnOS gateway SSO one-time code for a session (public, login rate limit)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/gateway-exchange (the `PostAuthGatewayExchange` operationId).
+	PostAuthGatewayExchangeWithResponse(ctx context.Context, body PostAuthGatewayExchangeJSONRequestBody, reqEditors ...RequestEditorFn) (*PostAuthGatewayExchangeResponse, error)
+
 	// PostAuthLoginWithBodyWithResponse Login (public, 10 req/min)
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -20996,6 +21246,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /devices/{uuid}/fingerprint-draft (the `PostDevicesUuidFingerprintDraft` operationId).
 	PostDevicesUuidFingerprintDraftWithResponse(ctx context.Context, uuid string, reqEditors ...RequestEditorFn) (*PostDevicesUuidFingerprintDraftResponse, error)
+
+	// PostDevicesUuidFingerprintDraftsAiWithResponse AI-draft fingerprint rules for an unidentified device (#788 second capability)
+	//
+	// Copilot-gated, default-off. The device's raw probe evidence is projected into a typed allowlist (no IPs/MACs/timestamps), the model's YAML draft must compile through the REAL fingerprint-rule loader and must actually classify the device's evidence before it is offered. The draft is advisory and never auto-applies; submission to the corpus stays a human review path. Failures are deterministic: ungrounded values, loader-rejected YAML and non-firing drafts are rejected with 422 and no draft is returned as usable.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /devices/{uuid}/fingerprint-drafts/ai (the `PostDevicesUuidFingerprintDraftsAi` operationId).
+	PostDevicesUuidFingerprintDraftsAiWithResponse(ctx context.Context, uuid string, reqEditors ...RequestEditorFn) (*PostDevicesUuidFingerprintDraftsAiResponse, error)
 
 	// GetDiscoveryStatusWithResponse Passive discovery source health + recent-event ring stats
 	//
@@ -21710,21 +21969,21 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /settings/copilot (the `PutSettingsCopilot` operationId).
 	PutSettingsCopilotWithResponse(ctx context.Context, body PutSettingsCopilotJSONRequestBody, reqEditors ...RequestEditorFn) (*PutSettingsCopilotResponse, error)
 
-	// GetSettingsProbesWithResponse Effective probe policy switches (egress-quality matrix + autogen; DB overlay > YAML, absent quality key defaults ON)
+	// GetSettingsProbesWithResponse Effective probe policy switches (egress-quality matrix + autogen + egress recorder; DB overlay > YAML, absent quality key defaults ON)
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /settings/probes (the `GetSettingsProbes` operationId).
 	GetSettingsProbesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSettingsProbesResponse, error)
 
-	// PutSettingsProbesWithBodyWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+	// PutSettingsProbesWithBodyWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /settings/probes (the `PutSettingsProbes` operationId).
 	PutSettingsProbesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutSettingsProbesResponse, error)
 
-	// PutSettingsProbesWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+	// PutSettingsProbesWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -23004,6 +23263,68 @@ func (r PutAuthForcePasswordResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PutAuthForcePasswordResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostAuthGatewayExchangeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LoginResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostAuthGatewayExchangeResponse) GetJSON200() *LoginResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostAuthGatewayExchangeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostAuthGatewayExchangeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PostAuthGatewayExchangeResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r PostAuthGatewayExchangeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostAuthGatewayExchangeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostAuthGatewayExchangeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostAuthGatewayExchangeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25848,6 +26169,110 @@ func (r PostDevicesUuidFingerprintDraftResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostDevicesUuidFingerprintDraftResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostDevicesUuidFingerprintDraftsAiResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CopilotFingerprintDraft
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostDevicesUuidFingerprintDraftsAiResponse) GetJSON200() *CopilotFingerprintDraft {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostDevicesUuidFingerprintDraftsAiResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostDevicesUuidFingerprintDraftsAiResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostDevicesUuidFingerprintDraftsAiResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostDevicesUuidFingerprintDraftsAiResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r PostDevicesUuidFingerprintDraftsAiResponse) GetJSON422() *Error {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PostDevicesUuidFingerprintDraftsAiResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r PostDevicesUuidFingerprintDraftsAiResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PostDevicesUuidFingerprintDraftsAiResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r PostDevicesUuidFingerprintDraftsAiResponse) GetJSON504() *Error {
+	return r.JSON504
+}
+
+// GetBody returns the raw response body bytes
+func (r PostDevicesUuidFingerprintDraftsAiResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostDevicesUuidFingerprintDraftsAiResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostDevicesUuidFingerprintDraftsAiResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostDevicesUuidFingerprintDraftsAiResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -31643,6 +32068,32 @@ func (c *ClientWithResponses) PutAuthForcePasswordWithResponse(ctx context.Conte
 	return ParsePutAuthForcePasswordResponse(rsp)
 }
 
+// PostAuthGatewayExchangeWithBodyWithResponse Exchange the fnOS gateway SSO one-time code for a session (public, login rate limit)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/gateway-exchange (the `PostAuthGatewayExchange` operationId).
+func (c *ClientWithResponses) PostAuthGatewayExchangeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostAuthGatewayExchangeResponse, error) {
+	rsp, err := c.PostAuthGatewayExchangeWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostAuthGatewayExchangeResponse(rsp)
+}
+
+// PostAuthGatewayExchangeWithResponse Exchange the fnOS gateway SSO one-time code for a session (public, login rate limit)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/gateway-exchange (the `PostAuthGatewayExchange` operationId).
+func (c *ClientWithResponses) PostAuthGatewayExchangeWithResponse(ctx context.Context, body PostAuthGatewayExchangeJSONRequestBody, reqEditors ...RequestEditorFn) (*PostAuthGatewayExchangeResponse, error) {
+	rsp, err := c.PostAuthGatewayExchange(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostAuthGatewayExchangeResponse(rsp)
+}
+
 // PostAuthLoginWithBodyWithResponse Login (public, 10 req/min)
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -32604,6 +33055,21 @@ func (c *ClientWithResponses) PostDevicesUuidFingerprintDraftWithResponse(ctx co
 		return nil, err
 	}
 	return ParsePostDevicesUuidFingerprintDraftResponse(rsp)
+}
+
+// PostDevicesUuidFingerprintDraftsAiWithResponse AI-draft fingerprint rules for an unidentified device (#788 second capability)
+//
+// Copilot-gated, default-off. The device's raw probe evidence is projected into a typed allowlist (no IPs/MACs/timestamps), the model's YAML draft must compile through the REAL fingerprint-rule loader and must actually classify the device's evidence before it is offered. The draft is advisory and never auto-applies; submission to the corpus stays a human review path. Failures are deterministic: ungrounded values, loader-rejected YAML and non-firing drafts are rejected with 422 and no draft is returned as usable.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /devices/{uuid}/fingerprint-drafts/ai (the `PostDevicesUuidFingerprintDraftsAi` operationId).
+func (c *ClientWithResponses) PostDevicesUuidFingerprintDraftsAiWithResponse(ctx context.Context, uuid string, reqEditors ...RequestEditorFn) (*PostDevicesUuidFingerprintDraftsAiResponse, error) {
+	rsp, err := c.PostDevicesUuidFingerprintDraftsAi(ctx, uuid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostDevicesUuidFingerprintDraftsAiResponse(rsp)
 }
 
 // GetDiscoveryStatusWithResponse Passive discovery source health + recent-event ring stats
@@ -33913,7 +34379,7 @@ func (c *ClientWithResponses) PutSettingsCopilotWithResponse(ctx context.Context
 	return ParsePutSettingsCopilotResponse(rsp)
 }
 
-// GetSettingsProbesWithResponse Effective probe policy switches (egress-quality matrix + autogen; DB overlay > YAML, absent quality key defaults ON)
+// GetSettingsProbesWithResponse Effective probe policy switches (egress-quality matrix + autogen + egress recorder; DB overlay > YAML, absent quality key defaults ON)
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -33926,7 +34392,7 @@ func (c *ClientWithResponses) GetSettingsProbesWithResponse(ctx context.Context,
 	return ParseGetSettingsProbesResponse(rsp)
 }
 
-// PutSettingsProbesWithBodyWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+// PutSettingsProbesWithBodyWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33939,7 +34405,7 @@ func (c *ClientWithResponses) PutSettingsProbesWithBodyWithResponse(ctx context.
 	return ParsePutSettingsProbesResponse(rsp)
 }
 
-// PutSettingsProbesWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps)
+// PutSettingsProbesWithResponse Update probe policy switches (takes effect immediately — the matrix reseeds, autogen sweeps, egress rounds follow the switch)
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -35040,6 +35506,53 @@ func ParsePutAuthForcePasswordResponse(rsp *http.Response) (*PutAuthForcePasswor
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostAuthGatewayExchangeResponse parses an HTTP response from a PostAuthGatewayExchangeWithResponse call
+func ParsePostAuthGatewayExchangeResponse(rsp *http.Response) (*PostAuthGatewayExchangeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostAuthGatewayExchangeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LoginResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	}
 
@@ -36875,6 +37388,95 @@ func ParsePostDevicesUuidFingerprintDraftResponse(rsp *http.Response) (*PostDevi
 	response := &PostDevicesUuidFingerprintDraftResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParsePostDevicesUuidFingerprintDraftsAiResponse parses an HTTP response from a PostDevicesUuidFingerprintDraftsAiWithResponse call
+func ParsePostDevicesUuidFingerprintDraftsAiResponse(rsp *http.Response) (*PostDevicesUuidFingerprintDraftsAiResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostDevicesUuidFingerprintDraftsAiResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CopilotFingerprintDraft
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	return response, nil
