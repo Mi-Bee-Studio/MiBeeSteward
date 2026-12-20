@@ -31,6 +31,8 @@ const (
 	// startup config at the point of use.
 	SettingProbeQuality = "probe.quality"
 	SettingProbeAutogen = "probe.autogen"
+	// ProbeEgress (出口身份/ASN/本地网关记录) 的可 web 编辑开关。
+	SettingProbeEgress = "probe.egress"
 	// ProbeNAT (设置 → 拨测 → STUN 服务器, #750): the gateway-profile
 	// policy + server list, config.ProbeNATConfig shape. Unlike the two
 	// switches above this overlay IS the source of truth (the shipped

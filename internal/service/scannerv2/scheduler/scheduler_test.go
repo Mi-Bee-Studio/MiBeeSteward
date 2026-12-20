@@ -210,11 +210,16 @@ func TestConcurrentAddRemove_JobCountConsistent(t *testing.T) {
 	require.LessOrEqual(t, s.JobCount(), 1, "single taskID → at most 1 job")
 }
 
-// TestCleanupStaleRuns_MarksOldRunningAsFailed seeds a scan_task_run whose
-// started_at is older than the 1h stale threshold, then calls the private
-// cleanupStaleRuns directly (same package) and asserts the row flips to
-// 'failed'. This is the recovery path that prevents a hung singleton-reschedule
-// job from silently dropping every subsequent trigger forever.
+// TestCleanupStaleRuns_MarksOldRunningAsFailed seeds scan_task_runs in three
+// shapes and calls the private cleanupStaleRuns directly (same package):
+//   - a run that started 2h ago (hung before boot) → failed;
+//   - a run that started 12 minutes before boot, stored WITH a UTC offset
+//     (the shape the driver actually writes at +08:00) → failed as
+//     "interrupted by restart" immediately, not after the old 1h wait;
+//   - a run that is genuinely in flight in THIS process → left running.
+//
+// The offset row is the regression guard for the old SQL string comparison,
+// which never matched in non-UTC timezones.
 func TestCleanupStaleRuns_MarksOldRunningAsFailed(t *testing.T) {
 	s, _, conn := newTestScheduler(t, nil)
 	const taskID = int64(1)
@@ -229,16 +234,24 @@ func TestCleanupStaleRuns_MarksOldRunningAsFailed(t *testing.T) {
 	)
 	require.NoError(t, err)
 
-	// A recent 'running' run (12 min ago) must be LEFT alone, only >1h is stale.
-	const freshRunID = 2
-	_, err = conn.Exec(
-		`INSERT INTO scan_task_runs (id, task_id, status, started_at)
-		 VALUES (?, ?, 'running', datetime('now','-12 minutes'))`,
-		freshRunID, taskID,
+	// A run started before this scheduler booted, written RFC3339 with the
+	// local offset (modernc binds time.Time this way).
+	interruptedAt := time.Now().Add(-12 * time.Minute).Format(time.RFC3339)
+	res, err := conn.Exec(
+		`INSERT INTO scan_task_runs (task_id, status, started_at) VALUES (?, 'running', ?)`,
+		taskID, interruptedAt,
 	)
 	require.NoError(t, err)
+	interruptedRunID, _ := res.LastInsertId()
 
-	// Call cleanup on the SAME scheduler (it shares conn with the seeded rows).
+	// A run genuinely in flight in this process: started now, after bootAt.
+	res, err = conn.Exec(
+		`INSERT INTO scan_task_runs (task_id, status, started_at) VALUES (?, 'running', ?)`,
+		taskID, time.Now().Format(time.RFC3339Nano),
+	)
+	require.NoError(t, err)
+	inFlightRunID, _ := res.LastInsertId()
+
 	s.cleanupStaleRuns(context.Background())
 
 	var staleStatus string
@@ -249,12 +262,20 @@ func TestCleanupStaleRuns_MarksOldRunningAsFailed(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "failed", staleStatus, "stale run (>1h) must be marked failed")
 
-	var freshStatus string
+	var interruptedStatus, interruptedReason string
 	err = conn.QueryRow(
-		`SELECT status FROM scan_task_runs WHERE id=?`, freshRunID,
-	).Scan(&freshStatus)
+		`SELECT status, error_message FROM scan_task_runs WHERE id=?`, interruptedRunID,
+	).Scan(&interruptedStatus, &interruptedReason)
 	require.NoError(t, err)
-	require.Equal(t, "running", freshStatus, "recent run (<1h) must be left running")
+	require.Equal(t, "failed", interruptedStatus, "pre-boot run cannot still be executing")
+	require.Equal(t, "interrupted by restart", interruptedReason)
+
+	var inFlightStatus string
+	err = conn.QueryRow(
+		`SELECT status FROM scan_task_runs WHERE id=?`, inFlightRunID,
+	).Scan(&inFlightStatus)
+	require.NoError(t, err)
+	require.Equal(t, "running", inFlightStatus, "a run started after boot is left alone")
 }
 
 // TestTriggerNow_PassesNetworkID pins the ScanFunc contract for agent-network
@@ -290,4 +311,13 @@ func TestTriggerNow_PassesNetworkID(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("ScanFunc was not invoked")
 	}
+}
+
+// TestTriggerNow_AlreadyRunning: a manual trigger while the task's job is
+// executing returns ErrScanAlreadyRunning (the API maps it to 409) instead of
+// gocron silently rescheduling/dropping it.
+func TestTriggerNow_AlreadyRunning(t *testing.T) {
+	s, _, _ := newTestScheduler(t, nil)
+	s.cancelFuncs[1] = func() {}
+	require.ErrorIs(t, s.TriggerNow(1), ErrScanAlreadyRunning)
 }

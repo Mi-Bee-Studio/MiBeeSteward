@@ -130,6 +130,16 @@ func TestApply_ParkHolder_EndToEnd(t *testing.T) {
 	require.Equal(t, "waterheater-demo", hName)
 	require.Equal(t, "vendor-demo", hBrand)
 
+	// A parked row has no address, so it must not stay online (it would inflate
+	// the dashboard count and be probed at the "#park:" sentinel).
+	var hStatus string
+	var hOfflineSince sql.NullString
+	require.NoError(t, conn.QueryRow(
+		`SELECT status, offline_since FROM devices WHERE id = ?`, holder).
+		Scan(&hStatus, &hOfflineSince))
+	require.Equal(t, "offline", hStatus, "holder must be demoted offline when parked")
+	require.True(t, hOfflineSince.Valid, "offline_since must be stamped")
+
 	// new row owns the slot
 	var nMAC string
 	require.NoError(t, conn.QueryRow(

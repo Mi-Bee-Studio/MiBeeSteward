@@ -39,6 +39,12 @@ type batchUpdateStatusRequest struct {
 	Status string  `json:"status"`
 }
 
+// batchUpdateNetworkRequest moves selected devices to one logical network.
+type batchUpdateNetworkRequest struct {
+	IDs       []int64 `json:"ids"`
+	NetworkID int64   `json:"network_id"`
+}
+
 // BatchDeleteDevices handles POST /api/v1/devices/batch-delete
 func (h *BatchHandler) BatchDeleteDevices(w http.ResponseWriter, r *http.Request) {
 	var req batchIDsRequest
@@ -131,6 +137,49 @@ func (h *BatchHandler) BatchUpdateDeviceStatus(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	Success(w, map[string]int64{"updated": updated})
+}
+
+// BatchUpdateDeviceNetwork handles POST /api/v1/devices/batch-update-network
+func (h *BatchHandler) BatchUpdateDeviceNetwork(w http.ResponseWriter, r *http.Request) {
+	var req batchUpdateNetworkRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if len(req.IDs) == 0 {
+		Error(w, http.StatusBadRequest, "ids is required and must not be empty")
+		return
+	}
+	for _, id := range req.IDs {
+		if id <= 0 {
+			Error(w, http.StatusBadRequest, "all IDs must be positive integers")
+			return
+		}
+	}
+	if req.NetworkID <= 0 {
+		Error(w, http.StatusBadRequest, "network_id is required")
+		return
+	}
+	userID, _, ok := middleware.GetUserFromContext(r)
+	if !ok {
+		Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	updated, err := h.svc.UpdateDeviceNetworks(r.Context(), req.IDs, req.NetworkID, userID)
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrBatchEmptyIDs):
+			Error(w, http.StatusBadRequest, "no IDs provided")
+		case errors.Is(err, service.ErrBatchInvalidNetwork):
+			Error(w, http.StatusBadRequest, "unknown network")
+		case errors.Is(err, service.ErrRemoteManagedDevice):
+			Error(w, http.StatusForbidden, "batch contains agent/peer-managed devices; they are read-only")
+		default:
+			Error(w, http.StatusInternalServerError, "failed to update device networks")
+		}
+		return
+	}
 	Success(w, map[string]int64{"updated": updated})
 }
 

@@ -25,6 +25,22 @@ import (
 // The real Tracer's loopback behaviour is kernel-dependent (a dev box answers
 // in one TTL; CI runners under -coverpkg instrumentation walk to max_ttl), so
 // any test that asserts the reached sample must inject this.
+// TestVantageDisplayName_CenterUsesConfiguredNetwork pins the generic
+// attribution rule: center vantage follows config network.name, agent
+// vantages follow their bound network, explicit names always win.
+func TestVantageDisplayName_CenterUsesConfiguredNetwork(t *testing.T) {
+	names := map[string]string{"7": "lan-63"}
+	if got := vantageDisplayName("center", "", "lan-62", names); got != "lan-62" {
+		t.Fatalf("center vantage = %q, want lan-62", got)
+	}
+	if got := vantageDisplayName("agent:7", "", "lan-62", names); got != "lan-63" {
+		t.Fatalf("agent vantage = %q, want lan-63", got)
+	}
+	if got := vantageDisplayName("center", "kept", "lan-62", names); got != "kept" {
+		t.Fatalf("explicit name = %q, want kept", got)
+	}
+}
+
 func stubReachedTrace(svc *Service) *Service {
 	svc.SetTraceHost(func(_ context.Context, host string, _ int, _ string) TraceResult {
 		return TraceResult{

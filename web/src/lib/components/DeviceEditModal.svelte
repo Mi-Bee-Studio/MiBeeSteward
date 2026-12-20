@@ -54,6 +54,10 @@
 	let formOwner = $state('');
 	let formAssetNo = $state('');
 	let formTags = $state('');
+	// Logical network ownership (#network-ownership): editable so operators can
+	// reassign devices without touching the database or the scanner state.
+	let formNetworkId = $state(0);
+	let networks = $state<{ id: number; name: string }[]>([]);
 	// Tag dictionary chips (#665): the device's dictionary-tag set, synced
 	// through its own endpoint after save. The legacy free-text tags string
 	// stays in the main payload (schema validation expects it).
@@ -75,7 +79,7 @@
 		return JSON.stringify([formName, formType, formBrand, formModel, formLocation,
 			formPurpose, formIpAddress, formMacAddress, formSerialNumber,
 			formPurchaseDate, formWarrantyExpiry, formLifecycle, formOwner, formAssetNo,
-			formTags]);
+			formTags, formNetworkId]);
 	}
 	const formDirty = $derived(open && snapshotForm() !== formSnapshot);
 
@@ -95,6 +99,7 @@
 		formOwner = '';
 		formAssetNo = '';
 		formTags = '';
+		formNetworkId = 0;
 		selectedTagIds = [];
 		formError = '';
 		fieldErrors = {};
@@ -107,6 +112,10 @@
 	// $effect.pre so the form is ready before the modal body renders.
 	$effect(() => {
 		if (open) {
+			// Network list for the ownership select (best-effort).
+			api.get<{ networks: { id: number; name: string }[] }>('/networks')
+				.then((resp) => { networks = resp.networks ?? []; })
+				.catch(() => {});
 			// Load the tag dictionary once per mount (best-effort; chips render
 			// empty and stay clickable-off on failure).
 			if (tagDictionary.length === 0) {
@@ -136,6 +145,7 @@
 				formOwner = device.owner || '';
 				formAssetNo = device.asset_no || '';
 				formTags = device.tags || '';
+				formNetworkId = device.network_id ?? 0;
 				selectedTagIds = ((device as Device & { dictionary_tags?: { id: number }[] })
 					.dictionary_tags ?? []).map((t) => t.id);
 				formError = '';
@@ -182,7 +192,9 @@
 			lifecycle_state: formLifecycle,
 			owner: formOwner,
 			asset_no: formAssetNo,
-			tags: formTags
+			tags: formTags,
+			// Only editing moves ownership; creation keeps the scanner's stamp.
+			...(editing ? { network_id: formNetworkId } : {})
 		};
 
 		const validation = validateForm(deviceSchema, body);
@@ -241,6 +253,19 @@
 				<p class="text-xs text-error mt-1">{fieldErrors.name}</p>
 			{/if}
 		</div>
+
+		<!-- Network ownership -->
+		{#if editing}
+			<div class="col-span-2">
+				<label class="block text-xs text-muted mb-1">{m['devices.Network']()}</label>
+				<select bind:value={formNetworkId} class="input">
+					<option value={0}>{m['devices.Network Unassigned']()}</option>
+					{#each networks as net (net.id)}
+						<option value={net.id}>{net.name}</option>
+					{/each}
+				</select>
+			</div>
+		{/if}
 
 		<!-- Type -->
 		<div>

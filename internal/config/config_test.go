@@ -157,6 +157,26 @@ func TestValidateAllowsEmptyAdminPasswordAndRealSecrets(t *testing.T) {
 	}
 }
 
+// TestValidateFrameAncestors pins that frame_ancestors entries are single CSP
+// sources: a semicolon would terminate the frame-ancestors directive and
+// inject arbitrary CSP directives into the header.
+func TestValidateFrameAncestors(t *testing.T) {
+	valid := &Config{Auth: AuthConfig{JWTSecret: "k7Qv9mR2xL8pN4cT6yW1zB5sH0dF3gJ7"}}
+	valid.Server.FrameAncestors = []string{"http://{host}:*", "https://{host}:*"}
+	if err := Validate(valid); err != nil {
+		t.Fatalf("Validate rejected valid frame_ancestors: %v", err)
+	}
+
+	for _, bad := range []string{"", "http://x; script-src *", "http://x y"} {
+		cfg := &Config{Auth: AuthConfig{JWTSecret: "k7Qv9mR2xL8pN4cT6yW1zB5sH0dF3gJ7"}}
+		cfg.Server.FrameAncestors = []string{bad}
+		err := Validate(cfg)
+		if err == nil || !strings.Contains(err.Error(), "server.frame_ancestors") {
+			t.Errorf("Validate(frame_ancestors=%q) = %v, want server.frame_ancestors error", bad, err)
+		}
+	}
+}
+
 // TestPasswordPolicyDefaults pins the auth.password_policy semantics: absent
 // block → documented defaults (length-only, min 8); partial block → only the
 // named keys change, the rest keep the defaults (koanf merge, not zero-fill).

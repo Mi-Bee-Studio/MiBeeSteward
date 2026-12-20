@@ -234,6 +234,14 @@ func (h *DeviceHandler) Update(w http.ResponseWriter, r *http.Request) {
 			Error(w, http.StatusConflict, err.Error())
 			return
 		}
+		if errors.Is(err, service.ErrNetworkNotFound) {
+			Error(w, http.StatusBadRequest, "unknown network")
+			return
+		}
+		if errors.Is(err, service.ErrDeviceNetworkConflict) {
+			Error(w, http.StatusConflict, err.Error())
+			return
+		}
 		Error(w, http.StatusInternalServerError, "failed to update device")
 		return
 	}

@@ -336,16 +336,25 @@ func (rn *Runner) Run(ctx context.Context, taskID int64, targets string, timeout
 	runNet := rn.networkID
 	// list ("" spec).
 	portSpec := ""
+	// A task whose pipeline runs neither port_scan nor service_detect observes
+	// no services at all: the bridge must preserve the stored service columns
+	// instead of overwriting them with an empty set.
+	servicesObserved := true
 	if task, err := rn.queries.GetScanTask(ctx, taskID); err == nil {
 		var pipeline struct {
 			PortScan struct {
 				Enabled bool   `json:"enabled"`
 				Ports   string `json:"ports"`
 			} `json:"port_scan"`
+			ServiceDetect struct {
+				Enabled bool `json:"enabled"`
+			} `json:"service_detect"`
 		}
-		if json.Unmarshal([]byte(task.PipelineConfig), &pipeline) == nil &&
-			pipeline.PortScan.Enabled && pipeline.PortScan.Ports != "" {
-			portSpec = pipeline.PortScan.Ports
+		if json.Unmarshal([]byte(task.PipelineConfig), &pipeline) == nil {
+			if pipeline.PortScan.Enabled && pipeline.PortScan.Ports != "" {
+				portSpec = pipeline.PortScan.Ports
+			}
+			servicesObserved = pipeline.PortScan.Enabled || pipeline.ServiceDetect.Enabled
 		}
 		if task.NetworkID != nil && *task.NetworkID > 0 {
 			runNet = sql.NullInt64{Int64: *task.NetworkID, Valid: true}
@@ -389,12 +398,57 @@ func (rn *Runner) Run(ctx context.Context, taskID int64, targets string, timeout
 	// 2. Execute the engine. The engine's per-host timeout + concurrency are
 	//    applied via a transient reconfiguration; we just pass targets through.
 	rn.engine.Orchestrator.SetTimeouts(timeout, concurrentHosts)
-	reports, err := rn.engine.ScanTargetsWithPorts(ctx, targets, portSpec, false, credentialID)
+	// The engine runs in a goroutine so the task's timeout is enforced even if a
+	// probe ignores its own deadline (field-seen: a run stuck >300s held the
+	// singleton limiter and silently dropped every later trigger). A timed-out
+	// run is finalized on a FRESH context so the failure write itself is not
+	// cancelled by the expired scan context.
+	type scanOutcome struct {
+		reports []scannerv2.HostReport
+		err     error
+	}
+	outCh := make(chan scanOutcome, 1)
+	go func() {
+		reps, serr := rn.engine.ScanTargetsWithPorts(ctx, targets, portSpec, false, credentialID)
+		outCh <- scanOutcome{reports: reps, err: serr}
+	}()
+	var reports []scannerv2.HostReport
+	select {
+	case out := <-outCh:
+		reports, err = out.reports, out.err
+	case <-ctx.Done():
+		rn.failRun(context.Background(), runID, taskID, time.Since(start),
+			fmt.Sprintf("scan timed out: %v", ctx.Err()))
+		return
+	}
 	duration := time.Since(start)
 
 	if err != nil {
-		rn.failRun(ctx, runID, taskID, duration, fmt.Sprintf("scan failed: %v", err))
+		rn.failRun(context.Background(), runID, taskID, duration, fmt.Sprintf("scan failed: %v", err))
 		return
+	}
+
+	// Proxy-ARP identity guard (same rule as the agent report path): a MAC
+	// repeated across many hosts in one local scan is the router's proxy ARP,
+	// not a device identity. Strip it before the bridge, or one row would be
+	// roamed onto every IP and the online set churns (field-found 2026-12-14
+	// on the dual-arm soft router: one locally-administered MAC answered for
+	// 15+ lan-62 addresses, producing a roam-failure storm).
+	// Shared-MAC aliasing first: one owner MAC answering several live addresses
+	// (proxy ARP from a VM host / subnet router). Keep the identity at the
+	// owner's address; the rest become their own IP-identified rows. Running
+	// before the >4 guard matters: the owner address must keep its MAC even
+	// when the proxy answers many addresses.
+	if !servicesObserved {
+		for i := range reports {
+			reports[i].NoServiceData = true
+		}
+	}
+	if n := rn.stripSharedMACs(ctx, reports); n > 0 {
+		rn.logger.Warn("scan runner: stripped owner MAC from proxied addresses", "hosts", n)
+	}
+	if n := stripProxyMACs(reports); n > 0 {
+		rn.logger.Warn("scan runner: stripped proxy-arp MACs from batch", "hosts", n)
 	}
 
 	// 3. Persist per-host results + apply the device bridge, tallying stats.
@@ -457,6 +511,13 @@ func (rn *Runner) Run(ctx context.Context, taskID int64, targets string, timeout
 	rn.DeriveTopologyEdges(context.Background(), runNet)
 	rn.recordSubnets(context.Background(), runNet)
 	rn.recordVLANs(context.Background(), runNet, reports)
+
+	// Post-scan type reconciliation: the identity writer can force a proxy
+	// host's heuristic type (e.g. "server" from an SSH banner) over the
+	// protocol verdict the row already carries (camera / embedded). The stored
+	// scan_attributes.inferred_type + source are the authoritative protocol
+	// evidence; make devices.type agree with them before the run finalizes.
+	rn.reconcileProtocolTypes(ctx)
 
 	// 4. Finalize the run.
 	finish := time.Now()
@@ -628,3 +689,39 @@ func boolToInt(b bool) int64 {
 }
 
 func strPtr(s string) *string { return &s }
+
+// reconcileProtocolTypes aligns devices.type with the protocol-grade verdict
+// stored in scan_attributes. Only rows whose stored inferred type/source say
+// "protocol" are touched; a PC with a camera SERVICE but a pc verdict stays pc.
+func (rn *Runner) reconcileProtocolTypes(ctx context.Context) {
+	if rn.dbConn == nil {
+		return
+	}
+	now := scannerv2.DBTime(time.Now())
+	res, err := rn.dbConn.ExecContext(ctx, `
+		UPDATE devices SET type = 'camera', updated_at = ?
+		WHERE type IN ('', 'unknown', 'other', 'pc', 'server')
+		  AND archived_at IS NULL AND identity_merged_into IS NULL
+		  -- MAC-less rows are proxied shadows; a MAC-bearing host classified as
+		  -- camera from a relayed service must keep its own type (the proxy host).
+		  AND mac_address = ''
+		  AND json_extract(scan_attributes, '$.inferred_type') = 'camera'
+		  AND COALESCE(json_extract(scan_attributes, '$.inferred_type_source'), '') = 'protocol'`, now)
+	if err != nil {
+		rn.logger.Warn("scan runner: camera type reconcile failed", "error", err)
+	} else if n, _ := res.RowsAffected(); n > 0 {
+		rn.logger.Info("scan runner: reconciled camera device types", "rows", n)
+	}
+	res, err = rn.dbConn.ExecContext(ctx, `
+		UPDATE devices SET type = 'embedded', updated_at = ?
+		WHERE type IN ('', 'unknown', 'other', 'pc', 'server')
+		  AND archived_at IS NULL AND identity_merged_into IS NULL
+		  AND mac_address = ''
+		  AND json_extract(scan_attributes, '$.inferred_type') = 'embedded'
+		  AND COALESCE(json_extract(scan_attributes, '$.inferred_type_source'), '') = 'protocol'`, now)
+	if err != nil {
+		rn.logger.Warn("scan runner: embedded type reconcile failed", "error", err)
+	} else if n, _ := res.RowsAffected(); n > 0 {
+		rn.logger.Info("scan runner: reconciled embedded device types", "rows", n)
+	}
+}

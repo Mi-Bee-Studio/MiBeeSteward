@@ -36,6 +36,7 @@ var (
 	ErrScanNotRunning        = errors.New("scan is not running")
 	ErrScanTaskDisabled      = errors.New("scan task is disabled")
 	ErrSchedulerNotAvailable = errors.New("scheduler not available")
+	ErrScanAlreadyRunning    = errors.New("a scan is already running for this task")
 )
 
 // ValidationError marks field-validation failures (bad targets / pipeline
@@ -471,6 +472,9 @@ func (s *Service) TriggerTask(ctx context.Context, id int64) (domain.ScanRunResp
 		return domain.ScanRunResponse{}, ErrSchedulerNotAvailable
 	}
 	if err := s.scheduler.TriggerNow(id); err != nil {
+		if errors.Is(err, scheduler.ErrScanAlreadyRunning) {
+			return domain.ScanRunResponse{}, ErrScanAlreadyRunning
+		}
 		// Distinguish "task has no registered cron job" (e.g. scheduler never
 		// started, or job registration failed at create time) from other errors.
 		return domain.ScanRunResponse{}, fmt.Errorf("trigger scan: %w", err)

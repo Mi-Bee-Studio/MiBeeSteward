@@ -210,3 +210,130 @@ func TestIngestGatewayProbe_EmptyAndRoutless(t *testing.T) {
 	require.NoError(t, rawConn.QueryRowContext(ctx, `SELECT COUNT(*) FROM devices`).Scan(&count))
 	require.Zero(t, count, "ingest must not create devices")
 }
+
+// seedGatewayRouter inserts one router row in the fixture network. The IP is
+// the identity under test (gateway selection reads it), so the caller passes
+// an explicit one.
+func seedGatewayRouter(t *testing.T, conn *sql.DB, networkID int64, name, ip, status string) int64 {
+	t.Helper()
+	res, err := conn.ExecContext(context.Background(),
+		`INSERT INTO devices (device_uuid, name, ip_address, type, network_id, status) VALUES (?, ?, ?, 'router', ?, ?)`,
+		"uuid-"+name, name, ip, networkID, status)
+	require.NoError(t, err)
+	id, err := res.LastInsertId()
+	require.NoError(t, err)
+	return id
+}
+
+func writeGatewayProfile(t *testing.T, queries *db.Queries, devID int64, mapping, checkedAt string) {
+	t.Helper()
+	attrs := domain.ScanAttributes{Vendor: "keep-me", Gateway: &domain.GatewayProfile{
+		CheckedAt: checkedAt, NATMapping: mapping, PublicIP: "203.0.113.7", StunServersSeen: 3,
+	}}
+	marshaled, err := domain.MarshalScanAttributes(attrs)
+	require.NoError(t, err)
+	require.NoError(t, queries.UpdateScanAttributes(context.Background(), db.UpdateScanAttributesParams{
+		ScanAttributes: marshaled, ID: devID,
+	}))
+}
+
+func readGatewayProfile(t *testing.T, queries *db.Queries, devID int64) *domain.GatewayProfile {
+	t.Helper()
+	dev, err := queries.GetDevice(context.Background(), devID)
+	require.NoError(t, err)
+	attrs, err := domain.UnmarshalScanAttributes(dev.ScanAttributes)
+	require.NoError(t, err)
+	return attrs.Gateway
+}
+
+// TestAttachGatewayProfile_PrefersRealGatewayOverParkedAndAP pins the selection
+// rule: a parked identity placeholder (#park:N) never receives the profile,
+// and among live routers the conventional gateway address (.1) beats a mesh AP
+// even when the AP has the lower row id.
+func TestAttachGatewayProfile_PrefersRealGatewayOverParkedAndAP(t *testing.T) {
+	conn, err := testutil.SetupTestDBFromSchema()
+	require.NoError(t, err)
+	t.Cleanup(func() { conn.Close() })
+	queries := db.New(conn)
+	svc := NewAgentCommandService(queries, false, false)
+	ctx := context.Background()
+
+	cidr := "192.168.62.0/24"
+	net, err := queries.CreateNetwork(ctx, db.CreateNetworkParams{Name: "lan-b", Cidr: &cidr})
+	require.NoError(t, err)
+
+	// Insertion order = row id order: parked first, then the AP, gateway last.
+	parked := seedGatewayRouter(t, conn, net.ID, "OpenWrt", "#park:19", "offline")
+	ap := seedGatewayRouter(t, conn, net.ID, "MIWIFI SERVER CERT", "192.168.62.244", "online")
+	gw := seedGatewayRouter(t, conn, net.ID, "R68S", "192.168.62.1", "online")
+
+	require.NoError(t, svc.AttachGatewayProfile(ctx, net.ID, GatewayProfileInput{NATMapping: "edm", PublicIP: "116.23.186.199"}))
+	require.Nil(t, readGatewayProfile(t, queries, parked), "parked placeholder must never own the profile")
+	require.Nil(t, readGatewayProfile(t, queries, ap), "mesh AP is not the gateway")
+	got := readGatewayProfile(t, queries, gw)
+	require.NotNil(t, got)
+	require.Equal(t, "edm", got.NATMapping)
+}
+
+// TestReconcileGatewayProfiles_MovesStrayOntoGateway covers the upgrade path:
+// evidence written by the old first-router-by-id rule (on the AP) moves onto
+// the real gateway row, keeping the freshest profile and clearing the copy.
+func TestReconcileGatewayProfiles_MovesStrayOntoGateway(t *testing.T) {
+	conn, err := testutil.SetupTestDBFromSchema()
+	require.NoError(t, err)
+	t.Cleanup(func() { conn.Close() })
+	queries := db.New(conn)
+	svc := NewAgentCommandService(queries, false, false)
+	ctx := context.Background()
+
+	cidr := "192.168.62.0/24"
+	net, err := queries.CreateNetwork(ctx, db.CreateNetworkParams{Name: "lan-c", Cidr: &cidr})
+	require.NoError(t, err)
+	parked := seedGatewayRouter(t, conn, net.ID, "OpenWrt", "#park:19", "offline")
+	gw := seedGatewayRouter(t, conn, net.ID, "R68S", "192.168.62.1", "online")
+	ap := seedGatewayRouter(t, conn, net.ID, "MIWIFI SERVER CERT", "192.168.62.244", "online")
+
+	writeGatewayProfile(t, queries, parked, "eim", "2026-12-13T07:00:00Z")
+	writeGatewayProfile(t, queries, ap, "edm", "2026-12-14T07:00:00Z")
+
+	require.NoError(t, svc.ReconcileGatewayProfiles(ctx, net.ID))
+	require.Nil(t, readGatewayProfile(t, queries, parked))
+	require.Nil(t, readGatewayProfile(t, queries, ap))
+	got := readGatewayProfile(t, queries, gw)
+	require.NotNil(t, got, "freshest evidence moved onto the gateway")
+	require.Equal(t, "edm", got.NATMapping)
+	// Clearing the stray section must preserve the source's other attributes.
+	dev, err := queries.GetDevice(ctx, ap)
+	require.NoError(t, err)
+	attrs, err := domain.UnmarshalScanAttributes(dev.ScanAttributes)
+	require.NoError(t, err)
+	require.Equal(t, "keep-me", attrs.Vendor)
+	require.Nil(t, attrs.Gateway)
+}
+
+// TestReconcileGatewayProfiles_KeepsGatewayCopyAndClearsDuplicate: when the
+// gateway already owns a profile, a duplicate elsewhere is cleared and the
+// gateway's own verdict is untouched.
+func TestReconcileGatewayProfiles_KeepsGatewayCopyAndClearsDuplicate(t *testing.T) {
+	conn, err := testutil.SetupTestDBFromSchema()
+	require.NoError(t, err)
+	t.Cleanup(func() { conn.Close() })
+	queries := db.New(conn)
+	svc := NewAgentCommandService(queries, false, false)
+	ctx := context.Background()
+
+	cidr := "192.168.63.0/24"
+	net, err := queries.CreateNetwork(ctx, db.CreateNetworkParams{Name: "lan-d", Cidr: &cidr})
+	require.NoError(t, err)
+	gw := seedGatewayRouter(t, conn, net.ID, "console.gl-inet.com", "192.168.63.1", "online")
+	ap := seedGatewayRouter(t, conn, net.ID, "secondary", "192.168.63.2", "online")
+
+	writeGatewayProfile(t, queries, gw, "eim", "2026-12-14T06:00:00Z")
+	writeGatewayProfile(t, queries, ap, "edm", "2026-12-14T07:00:00Z")
+
+	require.NoError(t, svc.ReconcileGatewayProfiles(ctx, net.ID))
+	require.Nil(t, readGatewayProfile(t, queries, ap))
+	got := readGatewayProfile(t, queries, gw)
+	require.NotNil(t, got)
+	require.Equal(t, "eim", got.NATMapping, "gateway's own copy wins")
+}

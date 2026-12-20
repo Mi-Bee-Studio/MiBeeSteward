@@ -26,6 +26,7 @@ package scheduler
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -48,6 +49,11 @@ import (
 // path, the agent IS the scanner there).
 type ScanFunc func(ctx context.Context, taskID int64, targets string, timeout time.Duration, concurrentHosts int, credentialID int64, networkID *int64)
 
+// ErrScanAlreadyRunning is returned when a manual trigger arrives while the
+// task's job is still executing. The API maps it to 409; without it gocron's
+// singleton mode silently reschedules/drops the trigger.
+var ErrScanAlreadyRunning = errors.New("a scan is already running for this task")
+
 // Scheduler manages cron-driven scan tasks.
 type Scheduler struct {
 	scheduler          gocron.Scheduler
@@ -61,6 +67,7 @@ type Scheduler struct {
 	started            bool
 	stopCh             chan struct{} // closed by Stop to terminate the stale-run sweeper
 	staleSweepInterval time.Duration
+	bootAt             time.Time // process start: runs older than this cannot be ours
 }
 
 // New constructs a Scheduler. scanFunc is invoked per cron tick.
@@ -85,6 +92,7 @@ func New(queries *db.Queries, dbConn *sql.DB, scanFn ScanFunc, logger *slog.Logg
 		cancelFuncs:        make(map[int64]context.CancelFunc),
 		stopCh:             make(chan struct{}),
 		staleSweepInterval: 10 * time.Minute,
+		bootAt:             time.Now(),
 	}, nil
 }
 
@@ -186,6 +194,9 @@ func (s *Scheduler) UpdateJob(taskID int64, cronExpr, targets string) error {
 func (s *Scheduler) TriggerNow(taskID int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if _, running := s.cancelFuncs[taskID]; running {
+		return ErrScanAlreadyRunning
+	}
 	j, ok := s.jobMap[taskID]
 	if !ok {
 		return fmt.Errorf("no job registered for task %d", taskID)
@@ -256,16 +267,25 @@ func (s *Scheduler) removeJobLocked(taskID int64) {
 // load is a no-op (the task hadn't started yet), and one that arrives after is
 // honored by scanFunc.
 func (s *Scheduler) executeScan(taskID int64, targets string) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	// Load the task to read its timeout/concurrency tuning. Done BEFORE
-	// registering the cancelFunc (see the comment above for the race rationale).
-	task, err := s.queries.GetScanTask(ctx, taskID)
+	// Load the task with a short bounded context; the scan itself gets the
+	// task's timeout below. A hung load must not pin the job forever.
+	loadCtx, loadCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	task, err := s.queries.GetScanTask(loadCtx, taskID)
+	loadCancel()
 	if err != nil {
 		s.logger.Error("scheduler: load task failed", "task_id", taskID, "error", err)
 		return
 	}
+	timeout := time.Duration(task.Timeout) * time.Second
+	if timeout <= 0 {
+		timeout = 300 * time.Second
+	}
+	// The scan context carries the task's timeout. Without this the run row
+	// could stay 'running' indefinitely when a probe ignores its own deadline,
+	// and the singleton limiter silently dropped every later trigger
+	// (field-seen 2026-12-14: 21:40 runs stuck past 300s).
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
 	s.mu.Lock()
 	s.cancelFuncs[taskID] = cancel
 	s.mu.Unlock()
@@ -277,10 +297,7 @@ func (s *Scheduler) executeScan(taskID int64, targets string) {
 			s.logger.Error("scheduler: scan panic recovered", "task_id", taskID, "panic", r)
 		}
 	}()
-	timeout := time.Duration(task.Timeout) * time.Second
-	if timeout <= 0 {
-		timeout = 300 * time.Second
-	}
+
 	concurrent := int(task.ConcurrentHosts)
 	if concurrent <= 0 {
 		concurrent = 50
@@ -299,23 +316,93 @@ func (s *Scheduler) executeScan(taskID int64, targets string) {
 	s.logger.Info("scan job completed", "task_id", taskID, "duration", time.Since(start))
 }
 
-// cleanupStaleRuns marks "running" runs older than 1h as failed (server crashed
-// mid-scan). Caller holds s.mu via Start.
+// cleanupStaleRuns fails run rows that this process cannot still be executing:
+// a run that started before the scheduler booted (a restart mid-scan) is
+// marked "interrupted by restart" IMMEDIATELY instead of holding the task's
+// singleton limiter for an hour; a run older than an hour is treated as a
+// hung/stale run regardless. The comparison is done in Go because started_at
+// carries a UTC offset ("...+08:00") while SQLite's datetime('now') is UTC
+// without one — a string compare in SQL silently never matched in non-UTC
+// timezones (the previous -1 hour sweep was effectively dead at +08:00).
 func (s *Scheduler) cleanupStaleRuns(ctx context.Context) {
 	if s.dbConn == nil {
 		return
 	}
-	res, err := s.dbConn.ExecContext(ctx,
-		`UPDATE scan_task_runs SET status='failed', finished_at=datetime('now'),
-		 error_message='stale run cleaned up on startup'
-		 WHERE status='running' AND started_at < datetime('now','-1 hour')`)
+	rows, err := s.dbConn.QueryContext(ctx,
+		`SELECT id, started_at FROM scan_task_runs WHERE status='running'`)
 	if err != nil {
-		s.logger.Warn("scheduler: stale-run cleanup failed", "error", err)
+		s.logger.Warn("scheduler: stale-run select failed", "error", err)
 		return
 	}
-	if n, _ := res.RowsAffected(); n > 0 {
-		s.logger.Info("scheduler: cleaned up stale runs", "count", n)
+	type runningRun struct {
+		id      int64
+		started string
 	}
+	runs := make([]runningRun, 0, 4)
+	for rows.Next() {
+		var r runningRun
+		if err := rows.Scan(&r.id, &r.started); err != nil {
+			rows.Close()
+			s.logger.Warn("scheduler: stale-run scan failed", "error", err)
+			return
+		}
+		runs = append(runs, r)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		s.logger.Warn("scheduler: stale-run rows failed", "error", err)
+		return
+	}
+
+	now := time.Now()
+	hungBefore := now.Add(-time.Hour)
+	interruptBefore := s.bootAt.Add(-2 * time.Minute)
+	interrupted, stale := 0, 0
+	for _, r := range runs {
+		started, ok := parseScanRunTime(r.started)
+		if !ok {
+			continue
+		}
+		reason := ""
+		switch {
+		case !s.bootAt.IsZero() && started.Before(interruptBefore):
+			reason = "interrupted by restart"
+		case started.Before(hungBefore):
+			reason = "stale run cleaned up on startup"
+		default:
+			continue
+		}
+		if _, uerr := s.dbConn.ExecContext(ctx,
+			`UPDATE scan_task_runs SET status='failed', finished_at=?, error_message=?
+			 WHERE id=? AND status='running'`,
+			now.UTC(), reason, r.id); uerr != nil {
+			s.logger.Warn("scheduler: stale-run update failed", "run_id", r.id, "error", uerr)
+			continue
+		}
+		if reason == "interrupted by restart" {
+			interrupted++
+		} else {
+			stale++
+		}
+	}
+	if interrupted > 0 {
+		s.logger.Info("scheduler: marked runs interrupted by restart", "count", interrupted)
+	}
+	if stale > 0 {
+		s.logger.Info("scheduler: cleaned up stale runs", "count", stale)
+	}
+}
+
+// parseScanRunTime accepts the shapes the run writer/driver produce: RFC3339
+// with an offset (modernc time.Time binding) and SQLite's own UTC layout.
+func parseScanRunTime(v string) (time.Time, bool) {
+	for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02 15:04:05"} {
+		if t, err := time.Parse(layout, v); err == nil {
+			return t, true
+		}
+	}
+	return time.Time{}, false
 }
 
 // staleRunLoop periodically re-runs cleanupStaleRuns while the scheduler is

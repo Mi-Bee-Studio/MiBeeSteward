@@ -4265,7 +4265,10 @@ type ScanAttributes struct {
 	// OuiVendor NIC silicon vendor
 	OuiVendor  *string         `json:"oui_vendor,omitempty"`
 	Prometheus *PrometheusInfo `json:"prometheus,omitempty"`
-	ScanSource *string         `json:"scan_source,omitempty"`
+
+	// ProxyServices Services observed through a shared/proxy MAC; may belong to the device behind the proxy.
+	ProxyServices *bool   `json:"proxy_services,omitempty"`
+	ScanSource    *string `json:"scan_source,omitempty"`
 
 	// Snmp Parsed SNMP sysObject query (mirrors domain.SNMPDiscovery)
 	Snmp          *SNMPDiscovery `json:"snmp,omitempty"`
@@ -5260,6 +5263,11 @@ type PostSettingsProbesStunServersTestJSONBody struct {
 	Endpoint string `json:"endpoint"`
 }
 
+// GetSettingsSystemLogParams defines parameters for GetSettingsSystemLog.
+type GetSettingsSystemLogParams struct {
+	Lines *int `form:"lines,omitempty" json:"lines,omitempty"`
+}
+
 // GetSnmpCredentialsParams defines parameters for GetSnmpCredentials.
 type GetSnmpCredentialsParams struct {
 	// Limit Page size (absent/0 → endpoint default; malformed or negative → 400; over-max clamps)
@@ -5585,6 +5593,14 @@ func (a *ScanAttributes) UnmarshalJSON(b []byte) error {
 		delete(object, "prometheus")
 	}
 
+	if raw, found := object["proxy_services"]; found {
+		err = json.Unmarshal(raw, &a.ProxyServices)
+		if err != nil {
+			return fmt.Errorf("error reading 'proxy_services': %w", err)
+		}
+		delete(object, "proxy_services")
+	}
+
 	if raw, found := object["scan_source"]; found {
 		err = json.Unmarshal(raw, &a.ScanSource)
 		if err != nil {
@@ -5795,6 +5811,13 @@ func (a ScanAttributes) MarshalJSON() ([]byte, error) {
 		object["prometheus"], err = json.Marshal(a.Prometheus)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'prometheus': %w", err)
+		}
+	}
+
+	if a.ProxyServices != nil {
+		object["proxy_services"], err = json.Marshal(a.ProxyServices)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'proxy_services': %w", err)
 		}
 	}
 
@@ -6201,6 +6224,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /devices/batch-delete (the `PostDevicesBatchDelete` operationId).
 	PostDevicesBatchDelete(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostDevicesBatchUpdateNetwork Bulk network reassignment (move selected devices to one network)
+	//
+	// Corresponds with POST /devices/batch-update-network (the `PostDevicesBatchUpdateNetwork` operationId).
+	PostDevicesBatchUpdateNetwork(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostDevicesBatchUpdateStatus Bulk status change
 	//
@@ -7081,6 +7109,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /settings/probes/stun-servers/test (the `PostSettingsProbesStunServersTest` operationId).
 	PostSettingsProbesStunServersTest(ctx context.Context, body PostSettingsProbesStunServersTestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSettingsSystemLog Tail the process log next to the SQLite database (admin support diagnostics; 404 when no log file)
+	//
+	// Corresponds with GET /settings/system-log (the `GetSettingsSystemLog` operationId).
+	GetSettingsSystemLog(ctx context.Context, params *GetSettingsSystemLogParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSnmpCredentials SNMP credentials (masked, passphrases never echoed)
 	//
@@ -8077,6 +8110,21 @@ func (c *Client) PostDevices(ctx context.Context, reqEditors ...RequestEditorFn)
 // Corresponds with POST /devices/batch-delete (the `PostDevicesBatchDelete` operationId).
 func (c *Client) PostDevicesBatchDelete(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostDevicesBatchDeleteRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostDevicesBatchUpdateNetwork Bulk network reassignment (move selected devices to one network)
+//
+// Corresponds with POST /devices/batch-update-network (the `PostDevicesBatchUpdateNetwork` operationId).
+func (c *Client) PostDevicesBatchUpdateNetwork(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostDevicesBatchUpdateNetworkRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -10517,6 +10565,21 @@ func (c *Client) PostSettingsProbesStunServersTestWithBody(ctx context.Context, 
 // Corresponds with POST /settings/probes/stun-servers/test (the `PostSettingsProbesStunServersTest` operationId).
 func (c *Client) PostSettingsProbesStunServersTest(ctx context.Context, body PostSettingsProbesStunServersTestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostSettingsProbesStunServersTestRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSettingsSystemLog Tail the process log next to the SQLite database (admin support diagnostics; 404 when no log file)
+//
+// Corresponds with GET /settings/system-log (the `GetSettingsSystemLog` operationId).
+func (c *Client) GetSettingsSystemLog(ctx context.Context, params *GetSettingsSystemLogParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSettingsSystemLogRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -12999,6 +13062,33 @@ func NewPostDevicesBatchDeleteRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := fmt.Sprintf("/devices/batch-delete")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostDevicesBatchUpdateNetworkRequest constructs an http.Request for the PostDevicesBatchUpdateNetwork method
+func NewPostDevicesBatchUpdateNetworkRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/devices/batch-update-network")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -18935,6 +19025,60 @@ func NewPostSettingsProbesStunServersTestRequestWithBody(server string, contentT
 	return req, nil
 }
 
+// NewGetSettingsSystemLogRequest constructs an http.Request for the GetSettingsSystemLog method
+func NewGetSettingsSystemLogRequest(server string, params *GetSettingsSystemLogParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/settings/system-log")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Lines != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "lines", *params.Lines, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetSnmpCredentialsRequest constructs an http.Request for the GetSnmpCredentials method
 func NewGetSnmpCredentialsRequest(server string, params *GetSnmpCredentialsParams) (*http.Request, error) {
 	var err error
@@ -20489,6 +20633,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /devices/batch-delete (the `PostDevicesBatchDelete` operationId).
 	PostDevicesBatchDeleteWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PostDevicesBatchDeleteResponse, error)
 
+	// PostDevicesBatchUpdateNetworkWithResponse Bulk network reassignment (move selected devices to one network)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /devices/batch-update-network (the `PostDevicesBatchUpdateNetwork` operationId).
+	PostDevicesBatchUpdateNetworkWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PostDevicesBatchUpdateNetworkResponse, error)
+
 	// PostDevicesBatchUpdateStatusWithResponse Bulk status change
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -21614,6 +21765,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /settings/probes/stun-servers/test (the `PostSettingsProbesStunServersTest` operationId).
 	PostSettingsProbesStunServersTestWithResponse(ctx context.Context, body PostSettingsProbesStunServersTestJSONRequestBody, reqEditors ...RequestEditorFn) (*PostSettingsProbesStunServersTestResponse, error)
+
+	// GetSettingsSystemLogWithResponse Tail the process log next to the SQLite database (admin support diagnostics; 404 when no log file)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /settings/system-log (the `GetSettingsSystemLog` operationId).
+	GetSettingsSystemLogWithResponse(ctx context.Context, params *GetSettingsSystemLogParams, reqEditors ...RequestEditorFn) (*GetSettingsSystemLogResponse, error)
 
 	// GetSnmpCredentialsWithResponse SNMP credentials (masked, passphrases never echoed)
 	//
@@ -23752,6 +23910,47 @@ func (r PostDevicesBatchDeleteResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostDevicesBatchDeleteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostDevicesBatchUpdateNetworkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OK
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostDevicesBatchUpdateNetworkResponse) GetJSON200() *OK {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r PostDevicesBatchUpdateNetworkResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostDevicesBatchUpdateNetworkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostDevicesBatchUpdateNetworkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostDevicesBatchUpdateNetworkResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -29769,6 +29968,59 @@ func (r PostSettingsProbesStunServersTestResponse) ContentType() string {
 	return ""
 }
 
+type GetSettingsSystemLogResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Data *struct {
+			LineCount *int      `json:"line_count,omitempty"`
+			Lines     *[]string `json:"lines,omitempty"`
+			Path      *string   `json:"path,omitempty"`
+		} `json:"data,omitempty"`
+	}
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSettingsSystemLogResponse) GetJSON200() *struct {
+	Data *struct {
+		LineCount *int      `json:"line_count,omitempty"`
+		Lines     *[]string `json:"lines,omitempty"`
+		Path      *string   `json:"path,omitempty"`
+	} `json:"data,omitempty"`
+} {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSettingsSystemLogResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSettingsSystemLogResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSettingsSystemLogResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSettingsSystemLogResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetSnmpCredentialsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31688,6 +31940,19 @@ func (c *ClientWithResponses) PostDevicesBatchDeleteWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParsePostDevicesBatchDeleteResponse(rsp)
+}
+
+// PostDevicesBatchUpdateNetworkWithResponse Bulk network reassignment (move selected devices to one network)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /devices/batch-update-network (the `PostDevicesBatchUpdateNetwork` operationId).
+func (c *ClientWithResponses) PostDevicesBatchUpdateNetworkWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PostDevicesBatchUpdateNetworkResponse, error) {
+	rsp, err := c.PostDevicesBatchUpdateNetwork(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostDevicesBatchUpdateNetworkResponse(rsp)
 }
 
 // PostDevicesBatchUpdateStatusWithResponse Bulk status change
@@ -33752,6 +34017,19 @@ func (c *ClientWithResponses) PostSettingsProbesStunServersTestWithResponse(ctx 
 	return ParsePostSettingsProbesStunServersTestResponse(rsp)
 }
 
+// GetSettingsSystemLogWithResponse Tail the process log next to the SQLite database (admin support diagnostics; 404 when no log file)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /settings/system-log (the `GetSettingsSystemLog` operationId).
+func (c *ClientWithResponses) GetSettingsSystemLogWithResponse(ctx context.Context, params *GetSettingsSystemLogParams, reqEditors ...RequestEditorFn) (*GetSettingsSystemLogResponse, error) {
+	rsp, err := c.GetSettingsSystemLog(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSettingsSystemLogResponse(rsp)
+}
+
 // GetSnmpCredentialsWithResponse SNMP credentials (masked, passphrases never echoed)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -35310,6 +35588,32 @@ func ParsePostDevicesBatchDeleteResponse(rsp *http.Response) (*PostDevicesBatchD
 	}
 
 	response := &PostDevicesBatchDeleteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OK
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostDevicesBatchUpdateNetworkResponse parses an HTTP response from a PostDevicesBatchUpdateNetworkWithResponse call
+func ParsePostDevicesBatchUpdateNetworkResponse(rsp *http.Response) (*PostDevicesBatchUpdateNetworkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostDevicesBatchUpdateNetworkResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -39116,6 +39420,41 @@ func ParsePostSettingsProbesStunServersTestResponse(rsp *http.Response) (*PostSe
 		response.JSON200 = &dest
 
 	case rsp.StatusCode == 400:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseGetSettingsSystemLogResponse parses an HTTP response from a GetSettingsSystemLogWithResponse call
+func ParseGetSettingsSystemLogResponse(rsp *http.Response) (*GetSettingsSystemLogResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSettingsSystemLogResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Data *struct {
+				LineCount *int      `json:"line_count,omitempty"`
+				Lines     *[]string `json:"lines,omitempty"`
+				Path      *string   `json:"path,omitempty"`
+			} `json:"data,omitempty"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
 		break // No content-type
 
 	}

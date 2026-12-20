@@ -82,6 +82,9 @@ func registerSettingsRoutes(r chi.Router, settingsHandler *handler.SettingsHandl
 		// YAML/environment and are never accepted by this endpoint.
 		r.Get("/copilot", copilotHandler.GetSettings)
 		r.Put("/copilot", copilotHandler.UpdateSettings)
+		// Support diagnostics: tail the process log next to the DB (fnOS
+		// writes <appdata>/info.log). Admin-only; no SSH needed.
+		r.Get("/system-log", settingsHandler.GetLogTail)
 	})
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.RequireAuth)

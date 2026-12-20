@@ -15,6 +15,8 @@ func setupBatchTestDB(t *testing.T) *sql.DB {
 	t.Helper()
 	d, err := sql.Open("sqlite", ":memory:")
 	require.NoError(t, err)
+	// One connection: every :memory: connection is a separate database.
+	d.SetMaxOpenConns(1)
 
 	_, err = d.ExecContext(context.Background(), batchSchemaSQL)
 	require.NoError(t, err)
@@ -24,6 +26,16 @@ func setupBatchTestDB(t *testing.T) *sql.DB {
 
 // batchSchemaSQL contains a minimal schema for batch operation tests.
 const batchSchemaSQL = `
+CREATE TABLE IF NOT EXISTS networks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL DEFAULT '',
+    cidr TEXT NOT NULL DEFAULT '',
+    site TEXT NOT NULL DEFAULT '',
+    agent_id TEXT,
+    metadata TEXT NOT NULL DEFAULT '{}',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS devices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     device_uuid TEXT NOT NULL DEFAULT '',

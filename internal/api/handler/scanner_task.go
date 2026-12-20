@@ -162,6 +162,10 @@ func (h *ScannerTaskHandler) TriggerTask(w http.ResponseWriter, r *http.Request)
 			Error(w, http.StatusServiceUnavailable, "scanner scheduler is not available")
 			return
 		}
+		if errors.Is(err, taskservice.ErrScanAlreadyRunning) {
+			Error(w, http.StatusConflict, "a scan is already running for this task; wait for it to finish or cancel it")
+			return
+		}
 		// Return the real cause (e.g. "no job registered for task N") instead
 		// of a generic 500 string so operators can diagnose engine wiring failures.
 		Error(w, http.StatusInternalServerError, err.Error())

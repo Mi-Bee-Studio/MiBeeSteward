@@ -108,9 +108,11 @@ type ScannerConfig struct {
 	// (so they get change-detection + heartbeat seeding). See DiscoveryConfig.
 	Discovery DiscoveryConfig `koanf:"discovery"`
 	// AgentLeaseTTL is how long an agent-managed device's snapshot may stay
-	// stale (no agent report refreshing it) before the lease sweeper declares
-	// it lost. Go duration string (e.g. "5m"). Default "5m", ~10 missed
-	// reports at the agent's 30s cadence, absorbing agent restarts/splits.
+	// stale (no host-carrying report refreshing it) before the lease sweeper
+	// declares it lost. Go duration string. Default "20m": the scan cadence is
+	// typically 10m and only scan-origin reports refresh leases, so a shorter
+	// TTL flaps every device offline between scans. Two missed scans (20m) is
+	// the offline threshold; an explicit value overrides.
 	AgentLeaseTTL string `koanf:"agent_lease_ttl"`
 	// LeaseSweepInterval is how often the background lease sweeper runs the
 	// expiration pass over agent-managed networks. Go duration string. Default

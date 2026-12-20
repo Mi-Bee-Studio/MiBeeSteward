@@ -240,4 +240,27 @@ describe('Login page', () => {
 		authMock.state.user = null;
 		authMock.state.token = null;
 	});
+
+	// fnOS desktop SSO: the gateway launch redirects to /login#sso=<code>.
+	// The page must redeem the code immediately, store the session like a
+	// password login, and clear the fragment so the code does not linger.
+	it('redeems a gateway SSO code from the URL fragment', async () => {
+		vi.mocked(api.post).mockClear();
+		vi.mocked(goto).mockClear();
+		vi.mocked(authMock.auth.login).mockClear();
+		window.history.replaceState(null, '', '/login#sso=one-time-code');
+		vi.mocked(api.post).mockResolvedValue({
+			token: 'gw-token',
+			user: { id: 1, username: 'admin', email: 'a@b.c', role: 'admin', must_change_password: false }
+		});
+
+		render(Login);
+
+		await waitFor(() => {
+			expect(api.post).toHaveBeenCalledWith('/auth/gateway-exchange', { code: 'one-time-code' });
+			expect(authMock.auth.login).toHaveBeenCalled();
+			expect(goto).toHaveBeenCalledWith('/dashboard');
+		});
+		expect(window.location.hash).toBe('');
+	});
 });

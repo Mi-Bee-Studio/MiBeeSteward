@@ -194,6 +194,21 @@ func (p ProbeQualityPolicy) Apply(cfg ProbeQualityConfig) ProbeQualityConfig {
 	return cfg
 }
 
+// ProbeEgressPolicy is the web-editable slice of ProbeEgressConfig. The
+// YAML key probe.egress.enabled defaults false, so an overlay switch is the
+// only way to turn on egress identity recording on an installed instance.
+type ProbeEgressPolicy struct {
+	Enabled *bool `json:"enabled,omitempty"`
+}
+
+// Apply merges the policy onto a config copy (nil = no-op).
+func (p ProbeEgressPolicy) Apply(cfg ProbeEgressConfig) ProbeEgressConfig {
+	if p.Enabled != nil {
+		cfg.Enabled = *p.Enabled
+	}
+	return cfg
+}
+
 // ProbeAutogenPolicy is the web-editable slice of ProbeAutogenConfig.
 type ProbeAutogenPolicy struct {
 	Enabled *bool `json:"enabled,omitempty"`

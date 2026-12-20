@@ -250,6 +250,8 @@ func postPlain(t *testing.T, url, body string) (int, string) {
 // populated the networks page's 观测网段 section. The agent's DETECTED
 // on-link subnets (meta.self_interfaces) must land in the subnets table —
 // keyed (network_id, cidr), refreshed (not duplicated) by later reports.
+// Only segments inside the network's cidr survive: an agent's wg0/zt/pppoe
+// interfaces are not part of the LAN it reports (2026-12-13 pollution fix).
 func TestAgentReport_RecordsDetectedSubnets(t *testing.T) {
 	dbConn, err := testutil.SetupTestDBFromSchema()
 	require.NoError(t, err)
@@ -295,7 +297,7 @@ func TestAgentReport_RecordsDetectedSubnets(t *testing.T) {
 	var n int
 	require.NoError(t, dbConn.QueryRow(
 		`SELECT COUNT(*) FROM subnets WHERE network_id = ?`, networkID).Scan(&n))
-	require.Equal(t, 2, n, "both detected subnets recorded")
+	require.Equal(t, 1, n, "only the in-network segment is recorded; the wg0 tunnel is foreign")
 
 	// A later report refreshes, never duplicates.
 	postReport(t, srv, plaintext, domain.AgentReport{
@@ -306,5 +308,5 @@ func TestAgentReport_RecordsDetectedSubnets(t *testing.T) {
 	})
 	require.NoError(t, dbConn.QueryRow(
 		`SELECT COUNT(*) FROM subnets WHERE network_id = ?`, networkID).Scan(&n))
-	require.Equal(t, 2, n, "no duplicate rows on refresh")
+	require.Equal(t, 1, n, "no duplicate rows on refresh")
 }

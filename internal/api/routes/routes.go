@@ -117,6 +117,42 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	probeDB := dbopen.WrapBusyRetry(dbConn, "probe")
 	notifyDB := dbopen.WrapBusyRetry(dbConn, "notification")
 
+	// Subnet hygiene: drop observed-subnet rows that cannot describe a segment
+	// of their network (host routes, foreign interfaces from multi-homed
+	// agents). Ingest filters new rows; this heals databases written before
+	// the filter existed. Idempotent.
+	if n := PruneInvalidSubnets(context.Background(), dbConn, slog.Default()); n > 0 {
+		slog.Info("subnet hygiene: pruned invalid observed subnets", "rows", n)
+	}
+	// Device hygiene: migrate legacy un-attributed (no-cidr "default" pool)
+	// devices into the network whose cidr contains their address, archiving the
+	// MAC-less agent twin that occupies the slot. Runtime adoption handles live
+	// reports; this heals rows that are offline at upgrade time.
+	if moved, merged := ReconcileUnattributedDevices(context.Background(), dbConn, slog.Default()); moved > 0 {
+		slog.Info("device hygiene: migrated unattributed devices", "moved", moved, "placeholders_merged", merged)
+	}
+	if n := EnsureICMPHeartbeats(context.Background(), dbConn, slog.Default()); n > 0 {
+		slog.Info("device hygiene: added missing ICMP heartbeat configs", "rows", n)
+	}
+	if n := HealProtocolDeviceTypes(context.Background(), dbConn, slog.Default()); n > 0 {
+		slog.Info("device hygiene: promoted protocol-evidenced device types", "rows", n)
+	}
+	if n := HealStaleMACIdentity(context.Background(), dbConn, slog.Default()); n > 0 {
+		slog.Info("device hygiene: healed stale MAC-derived identity", "rows", n)
+	}
+	if n := DemoteParkedDevices(context.Background(), dbConn, slog.Default()); n > 0 {
+		slog.Info("device hygiene: demoted parked devices to offline", "rows", n)
+	}
+	if n := PruneSupersededParkedDevices(context.Background(), dbConn, slog.Default()); n > 0 {
+		slog.Info("device hygiene: archived superseded parked devices", "rows", n)
+	}
+	if n := PruneHistoricalJunk(context.Background(), dbConn, slog.Default()); n > 0 {
+		slog.Info("device hygiene: archived historical scan artifacts", "rows", n)
+	}
+	if n := PruneStaleAgentStatus(context.Background(), dbConn, slog.Default()); n > 0 {
+		slog.Info("fleet hygiene: pruned stale agent status rows", "rows", n)
+	}
+
 	auditRepo := service.NewAuditRepository(auditDB)
 
 	userHandler := handler.NewUserHandler(userSvc, cfg, auditRepo, tokenBlacklist)
@@ -164,7 +200,7 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	r.Use(middleware.Metrics)
 	r.Use(chimw.Recoverer)
 	r.Use(middleware.CORS(cfg.CORS.AllowedOrigins))
-	r.Use(middleware.SecurityHeaders)
+	r.Use(middleware.SecurityHeaders(cfg.Server.FrameAncestors))
 	r.Use(middleware.CSRF)
 	r.Use(globalLimiter.Middleware)
 
@@ -202,6 +238,13 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	}
 
 	registerAuthRoutes(r, loginLimiter, userHandler, totpHandler)
+
+	// fnOS desktop entry (see UserHandler.GatewayLaunch): the NAS gateway
+	// forwards /app/mibee-steward here. Registered before the SPA catch-all;
+	// on the TCP listener there is no gateway identity, so it just redirects
+	// to /login.
+	r.Get("/app/mibee-steward", userHandler.GatewayLaunch)
+	r.Get("/app/mibee-steward/*", userHandler.GatewayLaunch)
 
 	// Object-level network scope resolver (#138 Phase 2). Resolves a user's
 	// granted network set (closed mode) or Global (admin / open mode). Consumed
@@ -408,7 +451,14 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	// (networks.agent_id non-empty), the center's own network keeps using
 	// the local-scan DetectLost path + heartbeat. Stopped in the cleanup
 	// closure below before db.Close().
-	leaseTTL := parseDurationOrDefault(cfg.Scanner.AgentLeaseTTL, 5*time.Minute)
+	// The lease TTL must cover the scan cadence, not the agent's 30s status
+	// heartbeat: a scan-origin report is the only batch that refreshes leases,
+	// and the default cadence is 10m. A 5m TTL marked every agent-managed
+	// device offline between scans (field-found 2026-12-14: lan-62 oscillated
+	// 27 online → 0 → 47 every cycle, and the network-center looked broken).
+	// 20m tolerates two missed scans; an explicit
+	// scanner.agent_lease_ttl still wins.
+	leaseTTL := parseDurationOrDefault(cfg.Scanner.AgentLeaseTTL, 20*time.Minute)
 	leaseSweepInterval := parseDurationOrDefault(cfg.Scanner.LeaseSweepInterval, 60*time.Second)
 	leaseSweepCtx, leaseSweepCancel := context.WithCancel(context.Background())
 	leaseSweeper := scannerv2runner.NewLeaseSweeper(scanRunner, leaseSweepInterval, leaseTTL, slog.Default())
@@ -963,6 +1013,7 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	// store opened above the engine (center-side egress rounds + path tracer).
 	// Recording only.
 	probeExtSvc := probeext.NewService(cfg.Probe, probeExtStore, db.New(probeDB), slog.Default())
+	probeExtSvc.SetCenterNetworkName(cfg.Network.Name)
 	probeExtSvc.Start(context.Background())
 	// Quality degradation episodes (#720): relative-baseline detection with
 	// cross-confirmation, attribution, impact-only alerting. Shares the
@@ -992,6 +1043,14 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 				slog.Warn("probe quality: reseed after settings change failed", "error", err)
 			}
 		})
+		settingsSvc.SetSubscriber(service.SettingProbeEgress, func(raw json.RawMessage) {
+			var p config.ProbeEgressPolicy
+			if err := json.Unmarshal(raw, &p); err != nil {
+				slog.Warn("probe egress: settings decode failed", "error", err)
+				return
+			}
+			probeExtSvc.ApplyEgressPolicy(p)
+		})
 		settingsSvc.SetSubscriber(service.SettingProbeAutogen, func(json.RawMessage) {
 			created, enabled, disabled, err := probeAutogenSvc.Sweep(context.Background())
 			if err != nil {
@@ -1007,17 +1066,17 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 		// agent carrying the EFFECTIVE enabled list (public + user nodes).
 		// The completion ingest lands evidence in scan_attributes.gateway.
 		settingsSvc.SetSubscriber(service.SettingProbeNat, func(raw json.RawMessage) {
-			var cfg config.ProbeNATConfig
-			if err := json.Unmarshal(raw, &cfg); err != nil {
+			var natCfg config.ProbeNATConfig
+			if err := json.Unmarshal(raw, &natCfg); err != nil {
 				slog.Warn("probe nat: settings change decode failed", "error", err)
 				return
 			}
-			if !cfg.EffectiveEnabled() {
-				slog.Info("probe nat: disabled, no dispatch", "servers", len(cfg.Servers))
+			if !natCfg.EffectiveEnabled() {
+				slog.Info("probe nat: disabled, no dispatch", "servers", len(natCfg.Servers))
 				return
 			}
-			servers := make([]string, 0, len(cfg.Servers))
-			for _, srv := range cfg.Servers {
+			servers := make([]string, 0, len(natCfg.Servers))
+			for _, srv := range natCfg.Servers {
 				if srv.Enabled {
 					servers = append(servers, srv.Endpoint)
 				}
@@ -1033,12 +1092,16 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 					agents = append(agents, strings.TrimSpace(*n.AgentID))
 				}
 			}
-			sent, derr := agentCmdSvc.DispatchGatewayProbe(context.Background(), agents, servers, cfg.BurstTimeoutMS)
+			sent, derr := agentCmdSvc.DispatchGatewayProbe(context.Background(), agents, servers, natCfg.BurstTimeoutMS)
 			if derr != nil {
 				slog.Warn("probe nat: dispatch failed", "error", derr)
 				return
 			}
 			slog.Info("probe nat: gateway probe dispatched", "agents", sent, "servers", len(servers))
+			// Center-managed networks (agent_id empty) cannot receive the agent
+			// command, but the center is a collector too: run the same STUN
+			// mapping test locally and attach the profile to their gateway.
+			go runCenterGatewayProbes(cfg, settingsSvc, scanQueries, agentCmdSvc, slog.Default())
 		})
 	}
 
@@ -1279,6 +1342,17 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	deviceMetricsCtx, deviceMetricsCancel := context.WithCancel(context.Background())
 	go handler.StartDeviceMetricsRefresher(deviceMetricsCtx, dbConn, 60*time.Second)
 	// SPA handler, serves embedded frontend
+	// Existing gateway evidence must sit on the gateway row even when the
+	// probe itself is off: startup repairs placement left by older selection.
+	go runGatewayProfileReconcile(scanQueries, agentCmdSvc, slog.Default())
+	// Refresh agent-fed gateway profiles on startup too (the settings
+	// subscriber only fires on change).
+	go runStartupAgentGatewayProbes(settingsSvc, scanQueries, agentCmdSvc, slog.Default())
+
+	// Gateway profiles for center-managed networks: the agent command channel
+	// cannot probe a network with no agent, but the center is a collector too.
+	go runCenterGatewayProbes(cfg, settingsSvc, scanQueries, agentCmdSvc, slog.Default())
+
 	spaHandler := handler.NewSPAHandler()
 	r.Mount("/", spaHandler)
 

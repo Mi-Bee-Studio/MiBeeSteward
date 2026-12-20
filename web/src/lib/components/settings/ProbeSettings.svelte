@@ -25,6 +25,8 @@
 		quality_source: string;
 		autogen: { enabled: boolean; max_targets: number; interval_seconds: number };
 		autogen_source: string;
+		egress: { enabled: boolean };
+		egress_source: string;
 	}
 
 	let loading = $state(true);
@@ -36,6 +38,8 @@
 	let autogenSource = $state('config');
 	let autogenMax = $state(100);
 	let autogenInterval = $state(300);
+	let egressEnabled = $state(false);
+	let egressSource = $state('config');
 
 	let isAdmin = $derived($auth.user?.role === 'admin');
 
@@ -48,6 +52,8 @@
 			autogenSource = s.autogen_source;
 			autogenMax = s.autogen.max_targets;
 			autogenInterval = s.autogen.interval_seconds;
+			egressEnabled = s.egress.enabled;
+			egressSource = s.egress_source;
 		} catch (err: unknown) {
 			loadError = getErrorMessage(err);
 		} finally {
@@ -64,12 +70,15 @@
 					enabled: autogenEnabled,
 					max_targets: Number(autogenMax),
 					interval_seconds: Number(autogenInterval)
-				}
+				},
+				egress: { enabled: egressEnabled }
 			});
 			qualityEnabled = s.quality.enabled;
 			qualitySource = s.quality_source;
 			autogenEnabled = s.autogen.enabled;
 			autogenSource = s.autogen_source;
+			egressEnabled = s.egress.enabled;
+			egressSource = s.egress_source;
 			addToast('success', m['probeSettings.saved']());
 		} catch (err: unknown) {
 			addToast('error', getErrorMessage(err));
@@ -119,6 +128,30 @@
 				<span class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform {qualityEnabled ? 'translate-x-4.5' : 'translate-x-0.5'}"></span>
 			</button>
 			<p class="mt-2 text-xs text-muted">{m['probeSettings.quality.note']()}</p>
+		</div>
+
+		<!-- Egress identity recorder switch -->
+		<div class="bg-surface border border-border rounded-xl p-6 mb-6">
+			<div class="flex items-center justify-between mb-2">
+				<h2 class="text-lg font-semibold text-text flex items-center gap-2">
+					<Radar class="w-5 h-5 text-muted" />
+					{m['probeSettings.egress.title']()}
+				</h2>
+				<span class="text-xs px-2 py-1 rounded-full {egressSource === 'overlay' ? 'bg-primary/10 text-primary' : 'bg-bg text-muted'}">
+					{sourceBadge(egressSource)}
+				</span>
+			</div>
+			<p class="text-sm text-muted mb-4">{m['probeSettings.egress.desc']()}</p>
+			<button
+				type="button"
+				onclick={() => (egressEnabled = !egressEnabled)}
+				role="switch"
+				aria-checked={egressEnabled}
+				class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors {egressEnabled ? 'bg-success' : 'bg-border'}"
+			>
+				<span class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform {egressEnabled ? 'translate-x-4.5' : 'translate-x-0.5'}"></span>
+			</button>
+			<p class="mt-2 text-xs text-muted">{m['probeSettings.egress.note']()}</p>
 		</div>
 
 		<!-- Discover-then-probe autogen switch -->

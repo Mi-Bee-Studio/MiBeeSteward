@@ -720,6 +720,12 @@ paths:
       summary: Bulk status change
       responses:
         "200": {$ref: "#/components/responses/OK"}
+  /devices/batch-update-network:
+    post:
+      tags: [Devices]
+      summary: Bulk network reassignment (move selected devices to one network)
+      responses:
+        "200": {$ref: "#/components/responses/OK"}
   /devices/{id}/systems:
     get:
       tags: [Devices]
@@ -2458,6 +2464,29 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/CopilotStatus"}
+  /settings/system-log:
+    get:
+      tags: [Settings]
+      summary: Tail the process log next to the SQLite database (admin support diagnostics; 404 when no log file)
+      parameters:
+        - name: lines
+          in: query
+          schema: {type: integer, default: 200, minimum: 1, maximum: 2000}
+      responses:
+        "200":
+          description: Log tail (path + lines)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      path: {type: string}
+                      lines: {type: array, items: {type: string}}
+                      line_count: {type: integer}
+        "404": {description: No log file next to the database}
   /settings/probes:
     get:
       tags: [Settings]
@@ -2782,6 +2811,7 @@ components:
         snmp: {$ref: "#/components/schemas/SNMPDiscovery"}
         open_ports: {type: array, items: {$ref: "#/components/schemas/OpenPortEntry"}}
         detected_services: {type: array, items: {$ref: "#/components/schemas/ServiceEntry"}}
+        proxy_services: {type: boolean, description: Services observed through a shared/proxy MAC; may belong to the device behind the proxy.}
         prometheus: {$ref: "#/components/schemas/PrometheusInfo"}
         extras: {type: object, additionalProperties: {type: string}, description: Namespaced probe overflow (mdns.*, ssdp.*, ...)}
 

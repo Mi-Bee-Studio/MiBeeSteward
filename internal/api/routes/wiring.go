@@ -171,8 +171,65 @@ func resolveNetworkID(dbConn *sql.DB, cfg *config.Config) int64 {
 		return id
 	}
 
+	// Legacy "default" placeholder cleanup: the installer seeds a network named
+	// "default" (the pre-config own LAN). Once config network.name points at a
+	// real row, that empty placeholder is dead weight in the network list. It is
+	// removed only when nothing references it (devices/subnets/tasks/grants/
+	// tokens/snapshots/presences and no agent), so a populated default is never
+	// touched.
+	if name != "default" {
+		removeEmptyDefaultNetwork(dbConn, id)
+	}
+
 	slog.Info("network identity resolved", "id", id, "name", name, "cidr", cfg.Network.CIDR)
 	return id
+}
+
+// removeEmptyDefaultNetwork deletes the legacy "default" network row when the
+// configured instance network is a different row and the default has no
+// references. It is a no-op for a populated default, a default row that is the
+// configured row, or a default bound to an agent.
+func removeEmptyDefaultNetwork(dbConn *sql.DB, keepID int64) {
+	var defID int64
+	var agent sql.NullString
+	if err := dbConn.QueryRow(`SELECT id, agent_id FROM networks WHERE name = 'default'`).Scan(&defID, &agent); err != nil {
+		return
+	}
+	if defID == keepID {
+		return
+	}
+	if agent.Valid && strings.TrimSpace(agent.String) != "" {
+		return
+	}
+	checks := []string{
+		`SELECT COUNT(*) FROM devices WHERE network_id = ?`,
+		`SELECT COUNT(*) FROM subnets WHERE network_id = ?`,
+		`SELECT COUNT(*) FROM scan_tasks WHERE network_id = ?`,
+		`SELECT COUNT(*) FROM network_grants WHERE network_id = ?`,
+		`SELECT COUNT(*) FROM agent_tokens WHERE network_id = ?`,
+		`SELECT COUNT(*) FROM scan_snapshots WHERE network_id = ?`,
+		`SELECT COUNT(*) FROM device_presences WHERE network_id = ?`,
+		`SELECT COUNT(*) FROM vlans WHERE network_id = ?`,
+	}
+	for _, q := range checks {
+		var n int
+		if err := dbConn.QueryRow(q, defID).Scan(&n); err != nil {
+			// A table absent from an older schema carries no reference; any
+			// other lookup error means we cannot prove emptiness, so keep it.
+			if strings.Contains(err.Error(), "no such table") {
+				continue
+			}
+			return
+		}
+		if n > 0 {
+			return
+		}
+	}
+	if _, err := dbConn.Exec(`DELETE FROM networks WHERE id = ? AND name = 'default'`, defID); err != nil {
+		slog.Warn("network identity resolved; empty default cleanup failed", "id", defID, "error", err)
+		return
+	}
+	slog.Info("network identity resolved; removed empty legacy default network", "id", defID)
 }
 
 // agentForNetwork returns the agent_id bound to the given network ("" when

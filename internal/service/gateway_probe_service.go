@@ -12,7 +12,9 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"mibee-steward/internal/db"
@@ -101,22 +103,8 @@ func (s *AgentCommandService) IngestGatewayProbe(ctx context.Context, commandID 
 		slog.Debug("gateway probe: no network for agent", "agent_id", cmd.AgentID)
 		return nil
 	}
-	gw, err := s.queries.GetGatewayDeviceForNetwork(ctx, &net.ID)
-	if err != nil {
-		slog.Debug("gateway probe: no router device in network", "network_id", net.ID)
-		return nil
-	}
-
-	var attrs domain.ScanAttributes
-	if gw.ScanAttributes != "" {
-		attrs, _ = domain.UnmarshalScanAttributes(gw.ScanAttributes)
-	}
-	checked := report.CheckedAt
-	if checked == "" {
-		checked = time.Now().UTC().Format(time.RFC3339)
-	}
-	attrs.Gateway = &domain.GatewayProfile{
-		CheckedAt:       checked,
+	if aerr := s.AttachGatewayProfile(ctx, net.ID, GatewayProfileInput{
+		CheckedAt:       report.CheckedAt,
 		UpnpAvailable:   report.UpnpAvailable,
 		UpnpServer:      report.UpnpServer,
 		WanIP:           report.WanIP,
@@ -126,20 +114,164 @@ func (s *AgentCommandService) IngestGatewayProbe(ctx context.Context, commandID 
 		StunServersSeen: report.StunServersSeen,
 		HolePunchViable: report.HolePunchViable,
 		Note:            report.Note,
+	}); aerr != nil {
+		slog.Debug("gateway probe: attach failed", "network_id", net.ID, "error", aerr)
+		return nil
+	}
+	slog.Info("gateway probe: profile recorded", "agent_id", cmd.AgentID, "network_id", net.ID,
+		"nat_mapping", report.NATMapping, "upnp", report.UpnpAvailable)
+	return nil
+}
+
+// GatewayProfileInput is the profile payload shared by the agent command
+// ingest and the center's own (agent-less) gateway probe.
+type GatewayProfileInput struct {
+	CheckedAt       string
+	UpnpAvailable   bool
+	UpnpServer      string
+	WanIP           string
+	PortMappingOK   bool
+	NATMapping      string
+	PublicIP        string
+	StunServersSeen int
+	HolePunchViable bool
+	Note            string
+}
+
+// AttachGatewayProfile writes one gateway profile onto the network's gateway
+// device under scan_attributes.gateway, preserving every other attribute
+// section. Used by the agent command ingest and by the center-local probe, so
+// a center-managed network gets the same NAT verdict as an agent-fed one.
+func (s *AgentCommandService) AttachGatewayProfile(ctx context.Context, networkID int64, in GatewayProfileInput) error {
+	gw, err := s.queries.GetGatewayDeviceForNetwork(ctx, &networkID)
+	if err != nil {
+		return fmt.Errorf("no gateway device in network %d: %w", networkID, err)
+	}
+	var attrs domain.ScanAttributes
+	if gw.ScanAttributes != "" {
+		attrs, _ = domain.UnmarshalScanAttributes(gw.ScanAttributes)
+	}
+	checked := in.CheckedAt
+	if checked == "" {
+		checked = time.Now().UTC().Format(time.RFC3339)
+	}
+	attrs.Gateway = &domain.GatewayProfile{
+		CheckedAt:       checked,
+		UpnpAvailable:   in.UpnpAvailable,
+		UpnpServer:      in.UpnpServer,
+		WanIP:           in.WanIP,
+		PortMappingOK:   in.PortMappingOK,
+		NATMapping:      in.NATMapping,
+		PublicIP:        in.PublicIP,
+		StunServersSeen: in.StunServersSeen,
+		HolePunchViable: in.HolePunchViable,
+		Note:            in.Note,
 	}
 	marshaled, err := domain.MarshalScanAttributes(attrs)
 	if err != nil {
-		slog.Warn("gateway probe: attribute marshal failed", "device_id", gw.ID, "error", err)
-		return nil
+		return fmt.Errorf("marshal gateway profile: %w", err)
 	}
 	if err := s.queries.UpdateScanAttributes(ctx, db.UpdateScanAttributesParams{
 		ScanAttributes: marshaled,
 		ID:             gw.ID,
 	}); err != nil {
-		slog.Warn("gateway probe: attribute write failed", "device_id", gw.ID, "error", err)
+		return fmt.Errorf("write gateway profile: %w", err)
+	}
+	// One profile per network: clear the section from any other row. A stale
+	// copy left by an earlier mis-selected target (a parked placeholder or a
+	// mesh AP) would otherwise sit next to the fresh verdict as a second,
+	// contradictory one.
+	if err := s.clearStrayGatewayProfiles(ctx, networkID, gw.ID); err != nil {
+		slog.Warn("gateway probe: stray profile cleanup failed", "network_id", networkID, "error", err)
+	}
+	return nil
+}
+
+// ReconcileGatewayProfiles moves a network's gateway evidence onto the row
+// that actually owns it (the network's gateway device) and clears duplicates.
+// It deliberately never invents a profile: a network with no evidence keeps
+// showing "not observed" rather than a guessed NAT type. Startup runs this to
+// repair rows written while gateway selection ignored parked placeholders and
+// secondary routers.
+func (s *AgentCommandService) ReconcileGatewayProfiles(ctx context.Context, networkID int64) error {
+	gw, err := s.queries.GetGatewayDeviceForNetwork(ctx, &networkID)
+	if err != nil {
+		return nil // no gateway row: there is nothing that may own the profile
+	}
+	rows, err := s.queries.ListGatewayProfileRows(ctx, &networkID)
+	if err != nil {
+		return fmt.Errorf("list gateway profiles: %w", err)
+	}
+	onGateway := false
+	for _, row := range rows {
+		if row.ID == gw.ID {
+			onGateway = true
+		}
+	}
+	if onGateway {
+		return s.clearStrayGatewayProfiles(ctx, networkID, gw.ID)
+	}
+	// No profile on the gateway row yet: move the freshest stray one over.
+	// AttachGatewayProfile writes it and clears every remaining copy.
+	var freshest *domain.GatewayProfile
+	var freshestAt time.Time
+	for _, row := range rows {
+		attrs, uerr := domain.UnmarshalScanAttributes(row.ScanAttributes)
+		if uerr != nil || attrs.Gateway == nil {
+			continue
+		}
+		at, perr := time.Parse(time.RFC3339, attrs.Gateway.CheckedAt)
+		if perr != nil {
+			at = time.Time{}
+		}
+		if freshest == nil || at.After(freshestAt) {
+			freshest = attrs.Gateway
+			freshestAt = at
+		}
+	}
+	if freshest == nil {
 		return nil
 	}
-	slog.Info("gateway probe: profile recorded", "agent_id", cmd.AgentID, "device_id", gw.ID,
-		"nat_mapping", report.NATMapping, "upnp", report.UpnpAvailable)
+	return s.AttachGatewayProfile(ctx, networkID, GatewayProfileInput{
+		CheckedAt:       freshest.CheckedAt,
+		UpnpAvailable:   freshest.UpnpAvailable,
+		UpnpServer:      freshest.UpnpServer,
+		WanIP:           freshest.WanIP,
+		PortMappingOK:   freshest.PortMappingOK,
+		NATMapping:      freshest.NATMapping,
+		PublicIP:        freshest.PublicIP,
+		StunServersSeen: freshest.StunServersSeen,
+		HolePunchViable: freshest.HolePunchViable,
+		Note:            freshest.Note,
+	})
+}
+
+// clearStrayGatewayProfiles removes scan_attributes.gateway from every row of
+// the network except keepID, preserving all other attribute sections.
+func (s *AgentCommandService) clearStrayGatewayProfiles(ctx context.Context, networkID, keepID int64) error {
+	rows, err := s.queries.ListGatewayProfileRows(ctx, &networkID)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		if row.ID == keepID || strings.TrimSpace(row.ScanAttributes) == "" {
+			continue
+		}
+		attrs, uerr := domain.UnmarshalScanAttributes(row.ScanAttributes)
+		if uerr != nil || attrs.Gateway == nil {
+			continue
+		}
+		attrs.Gateway = nil
+		marshaled, merr := domain.MarshalScanAttributes(attrs)
+		if merr != nil {
+			return merr
+		}
+		if uerr := s.queries.UpdateScanAttributes(ctx, db.UpdateScanAttributesParams{
+			ScanAttributes: marshaled,
+			ID:             row.ID,
+		}); uerr != nil {
+			return uerr
+		}
+	}
 	return nil
 }

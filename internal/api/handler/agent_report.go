@@ -196,6 +196,9 @@ func (h *AgentReportHandler) Report(w http.ResponseWriter, r *http.Request) {
 			if si.CIDR == "" || strings.HasPrefix(si.CIDR, "127.") {
 				continue
 			}
+			if !h.subnetBelongsToNetwork(r.Context(), *networkID, si.CIDR) {
+				continue
+			}
 			if _, err := h.queries.GetSubnetByCIDR(r.Context(), db.GetSubnetByCIDRParams{
 				NetworkID: *networkID, Cidr: si.CIDR,
 			}); err == nil {
@@ -255,7 +258,11 @@ func (h *AgentReportHandler) Report(w http.ResponseWriter, r *http.Request) {
 			// bridge for exactly those hosts. Steady state costs one indexed
 			// SELECT per report; the bridge only runs for actual mismatches,
 			// and once healed the row stops matching.
-			reconciled := h.reconcileWipedServices(r.Context(), *networkID, nid, agentID, hostsForLease)
+			reconciled := h.reconcileWipedServices(r.Context(), *networkID, nid, agentID, hostsForLease, rep.Origin == "passive")
+			// Row-presence/status heal: the hash only covers the alive IP set, so
+			// a missing, parked or offline row behind an unchanged set would stay
+			// wrong forever. Bridge only those hosts.
+			healed := h.reconcileStaleRows(r.Context(), *networkID, nid, agentID, hostsForLease, rep.Origin == "passive")
 			// Close the pending dispatch-run with real numbers (#390): the
 			// stable path adds/updates nothing by design (bridge skipped), but
 			// the reported host count IS the run's alive set.
@@ -264,7 +271,7 @@ func (h *AgentReportHandler) Report(w http.ResponseWriter, r *http.Request) {
 			}
 			slog.Debug("agent report: stable network, skipped device bridge",
 				"agent_id", rep.AgentID, "network_id", *networkID, "hosts", len(rep.Hosts),
-				"reconciled", reconciled)
+				"reconciled", reconciled, "healed", healed)
 			Success(w, reportAck{Accepted: 0, Stable: true, OutOfNetwork: oon, Reconciled: reconciled})
 			return
 		}
@@ -303,6 +310,67 @@ func (h *AgentReportHandler) Report(w http.ResponseWriter, r *http.Request) {
 			macIPs[m][host.IP] = true
 		}
 	}
+	// Owner-anchored shared-MAC aliasing (same rule as the local scan runner):
+	// a MAC reported at several addresses keeps its identity at the address
+	// where a live row already owns it; the rest are proxied occupants and get
+	// identified by address. Running this BEFORE the >4 guard matters: the
+	// owner address must keep the MAC even when the proxy answers many hosts.
+	proxiedIPs := make(map[string]bool)
+	if rows, rerr := h.queries.ListNetworkDevicePresenceState(r.Context(), networkID); rerr == nil {
+		if strip := sharedMACStripIPs(rows, inNetwork); len(strip) > 0 {
+			proxiedIPs = strip
+			stripped := 0
+			for i := range inNetwork {
+				if strip[inNetwork[i].IP] {
+					inNetwork[i].MAC = ""
+					stripped++
+				}
+			}
+			// Rebuild the MAC index from what survived, so the >4 guard below
+			// evaluates the proxied owner separately from its aliases.
+			macIPs = make(map[string]map[string]bool, len(inNetwork))
+			for _, host := range inNetwork {
+				if m := store.NormalizeMAC(host.MAC); m != "" && host.IP != "" {
+					if macIPs[m] == nil {
+						macIPs[m] = map[string]bool{}
+					}
+					macIPs[m][host.IP] = true
+				}
+			}
+			if stripped > 0 {
+				slog.Warn("agent report: stripped owner MAC from proxied addresses",
+					"agent_id", rep.AgentID, "network_id", *networkID, "hosts", stripped)
+			}
+		}
+	}
+
+	// Proxy-ARP / broken-ARP identity guard: a MAC that answers for MANY
+	// distinct addresses in one batch is not a device identity. Routers with
+	// proxy ARP (or an agent reading the wrong interface's neighbour table)
+	// replay one locally-administered MAC for every scanned host; treating it
+	// as MAC-primary identity parked the real holders and churned rows across
+	// IPs (field-found 2026-12-14: f2:b4:…:33 / 2a:6c:…:cd answered for 10+
+	// hosts on lan-62, leaving 13 ping-alive devices offline). Strip such MACs
+	// before the bridge: identity falls back to (ip, network), which is stable.
+	const maxIPsPerMAC = 4
+	badMAC := make(map[string]bool)
+	for m, ips := range macIPs {
+		if len(ips) > maxIPsPerMAC {
+			badMAC[m] = true
+		}
+	}
+	if len(badMAC) > 0 {
+		stripped := 0
+		for i := range inNetwork {
+			if m := store.NormalizeMAC(inNetwork[i].MAC); m != "" && badMAC[m] {
+				inNetwork[i].MAC = ""
+				stripped++
+			}
+		}
+		slog.Warn("agent report: stripped proxy-arp MACs from batch",
+			"agent_id", rep.AgentID, "network_id", *networkID,
+			"macs", len(badMAC), "hosts", stripped)
+	}
 	for _, host := range inNetwork {
 		hr := runner.ReportedHostToReport(host)
 		// Passive batches assert liveness/identity only: the bridge must not
@@ -311,6 +379,9 @@ func (h *AgentReportHandler) Report(w http.ResponseWriter, r *http.Request) {
 		// restart; without the flag that one batch cleared the scanned-in
 		// services of the entire network (observed 33/33 → 0/33 on lan-63).
 		hr.Passive = rep.Origin == "passive"
+		// A proxied address must replace the row's identity, not merge into the
+		// proxy host's stale name/brand/attributes.
+		hr.Proxied = proxiedIPs[host.IP]
 		var aliases []string
 		if m := store.NormalizeMAC(host.MAC); m != "" {
 			for ip := range macIPs[m] {
@@ -450,13 +521,14 @@ func (h *AgentReportHandler) backfillAgentRunStats(ctx context.Context, networkI
 	}
 	var (
 		runID     int64
+		taskID    int64
 		startedAt time.Time
 	)
 	err := h.dbConn.QueryRowContext(ctx, `
-		SELECT r.id, r.started_at FROM scan_task_runs r
+		SELECT r.id, r.task_id, r.started_at FROM scan_task_runs r
 		JOIN scan_tasks t ON t.id = r.task_id
 		WHERE t.network_id = ? AND r.status = 'running'
-		ORDER BY r.started_at LIMIT 1`, networkID).Scan(&runID, &startedAt)
+		ORDER BY r.started_at LIMIT 1`, networkID).Scan(&runID, &taskID, &startedAt)
 	if err != nil {
 		return // no pending run for this network: nothing to backfill
 	}
@@ -472,6 +544,23 @@ func (h *AgentReportHandler) backfillAgentRunStats(ctx context.Context, networkI
 		ID:           runID,
 	}); uerr != nil {
 		slog.Warn("agent report: run stats backfill failed", "run_id", runID, "error", uerr)
+	}
+	// The task row carries its own last_run_status, written as "running" at
+	// dispatch and previously never cleared for agent runs — the task list
+	// showed "running" forever after the first agent scan. Only the LATEST run
+	// may stamp the task: a late report for a superseded run must not overwrite
+	// the newer dispatch's state.
+	var newer int64
+	if qerr := h.dbConn.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM scan_task_runs WHERE task_id = ? AND id > ?`, taskID, runID).Scan(&newer); qerr == nil && newer == 0 {
+		status := "completed"
+		if uerr := h.queries.UpdateScanTaskStatus(ctx, db.UpdateScanTaskStatusParams{
+			LastRunAt:     &now,
+			LastRunStatus: &status,
+			ID:            taskID,
+		}); uerr != nil {
+			slog.Warn("agent report: task status backfill failed", "task_id", taskID, "error", uerr)
+		}
 	}
 }
 
@@ -579,6 +668,27 @@ func (h *AgentReportHandler) maybeBackfillNetworkCIDR(ctx context.Context, netwo
 		"network_id", networkID, "network_name", netRow.Name, "cidr", reported)
 }
 
+// subnetBelongsToNetwork reports whether a self-reported interface subnet is a
+// real segment of the network it is being filed under. Agent meta carries every
+// interface the host owns (ZeroTier 192.168.193.0/24, PPPoE 10.10.1.1/32, the
+// other arm's LAN), and storing those under the reporting network polluted the
+// observed-subnets view (field-found 2026-12-13: 10 subnet rows for 2 networks).
+// Host routes are addresses, not segments, and are always dropped.
+func (h *AgentReportHandler) subnetBelongsToNetwork(ctx context.Context, networkID int64, cidr string) bool {
+	parsed, err := cidrutil.ParseNetwork(cidr)
+	if err != nil || parsed == nil || parsed.IP == nil {
+		return false
+	}
+	if ones, bits := parsed.Mask.Size(); ones >= bits {
+		return false // /32 or /128: a host route, not a segment
+	}
+	boundary := h.resolveNetworkCIDR(ctx, networkID)
+	if boundary == nil {
+		return true // no configured geometry: accept any real segment
+	}
+	return boundary.Contains(parsed.IP)
+}
+
 // filterInNetwork returns the subset of hosts that are (a) alive with a non-empty
 // IP and (b) inside the network's CIDR. The second return is the count of hosts
 // dropped solely by the CIDR check (dead/empty-IP hosts are neither in the
@@ -637,7 +747,191 @@ type reportAck struct {
 // fast path says "nothing changed", and it didn't: the wipe happened center-
 // side, out-of-band). Returns the number of hosts healed; failures degrade
 // to a debug log, the reconcile must never fail the report.
-func (h *AgentReportHandler) reconcileWipedServices(ctx context.Context, networkID int64, nid sql.NullInt64, agentID string, hosts []domain.ReportedHost) int {
+func sharedMACStripIPs(rows []db.ListNetworkDevicePresenceStateRow, hosts []domain.ReportedHost) map[string]bool {
+	hostByIP := make(map[string]string, len(hosts))
+	ipsByMAC := make(map[string]map[string]bool, len(hosts))
+	for _, host := range hosts {
+		if host.IP == "" {
+			continue
+		}
+		if h := strings.TrimSpace(host.Hostname); h != "" {
+			hostByIP[host.IP] = h
+		}
+		m := store.NormalizeMAC(host.MAC)
+		if m == "" {
+			continue
+		}
+		if ipsByMAC[m] == nil {
+			ipsByMAC[m] = map[string]bool{}
+		}
+		ipsByMAC[m][host.IP] = true
+	}
+	rowsByMAC := make(map[string][]db.ListNetworkDevicePresenceStateRow, len(rows))
+	for _, row := range rows {
+		m := store.NormalizeMAC(row.MacAddress)
+		if m == "" {
+			continue
+		}
+		rowsByMAC[m] = append(rowsByMAC[m], row)
+	}
+	strip := make(map[string]bool)
+	for m, ips := range ipsByMAC {
+		rowsForMAC := rowsByMAC[m]
+		if len(rowsForMAC) == 0 {
+			continue // unknown MAC: let the bridge create/roam normally
+		}
+		owner := chooseMACOwner(rowsForMAC, ips)
+		primary := ""
+		if ips[owner.IpAddress] {
+			primary = owner.IpAddress
+		} else {
+			// The owner sits elsewhere: keep the reported address that carries
+			// the same device identity (a roam), if one does. Everything else
+			// with this MAC is a proxied occupant.
+			for ip := range ips {
+				if hostMatchesRow(hostByIP[ip], owner) {
+					primary = ip
+					break
+				}
+			}
+		}
+		if primary == "" {
+			for ip := range ips {
+				strip[ip] = true
+			}
+			continue
+		}
+		for ip := range ips {
+			if ip != primary {
+				strip[ip] = true
+			}
+		}
+	}
+	return strip
+}
+
+// chooseMACOwner prefers an online row inside the batch, then any batch row,
+// then an online real-address row, then any real-address row, and finally a
+// parked identity placeholder (whose device is waiting to be re-seen).
+func chooseMACOwner(rows []db.ListNetworkDevicePresenceStateRow, ips map[string]bool) db.ListNetworkDevicePresenceStateRow {
+	best := rows[0]
+	bestScore := -1
+	for _, row := range rows {
+		score := 1
+		switch {
+		case ips[row.IpAddress] && row.Status == "online":
+			score = 5
+		case ips[row.IpAddress]:
+			score = 4
+		case row.Status == "online" && row.IpAddress != "" && !strings.HasPrefix(row.IpAddress, "#park:"):
+			score = 3
+		case row.IpAddress != "" && !strings.HasPrefix(row.IpAddress, "#park:"):
+			score = 2
+		}
+		if score > bestScore {
+			best = row
+			bestScore = score
+		}
+	}
+	return best
+}
+
+// hostMatchesRow reports whether the reported hostname belongs to the owner
+// row. An owner with no recorded hostname cannot contradict a roam, so it
+// matches; an IP-shaped row name is not an identity and is ignored.
+func hostMatchesRow(reported string, owner db.ListNetworkDevicePresenceStateRow) bool {
+	identity := strings.TrimSpace(owner.Hostname)
+	if identity == "" {
+		if n := strings.TrimSpace(owner.Name); n != "" && net.ParseIP(n) == nil {
+			identity = n
+		}
+	}
+	if identity == "" {
+		return true
+	}
+	if strings.TrimSpace(reported) == "" {
+		return false
+	}
+	return sameHostName(reported, identity)
+}
+
+// sameHostName matches equal names or a short label against its FQDN
+// ("nanopim3" vs "nanopim3.tail1a481.ts.net").
+func sameHostName(a, b string) bool {
+	a = strings.ToLower(strings.TrimSpace(a))
+	b = strings.ToLower(strings.TrimSpace(b))
+	if a == "" || b == "" {
+		return false
+	}
+	return a == b || strings.HasPrefix(a, b+".") || strings.HasPrefix(b, a+".")
+}
+
+// reconcileStaleRows heals the anti-entropy fast path's blind spot: when the
+// alive IP set is unchanged the handler skips the bridge, so a row that is
+// missing, parked or offline behind that stable set would stay wrong forever
+// (field-found 2026-12-14: three lan-62 devices alive in every scan but absent
+// from the inventory). It bridges only the hosts whose center row is not a
+// live online row at that address.
+func (h *AgentReportHandler) reconcileStaleRows(ctx context.Context, networkID int64, nid sql.NullInt64, agentID string, hosts []domain.ReportedHost, passive bool) int {
+	rows, err := h.queries.ListNetworkDevicePresenceState(ctx, &networkID)
+	if err != nil {
+		slog.Debug("agent report: stale-row reconcile read failed", "network_id", networkID, "error", err)
+		return 0
+	}
+	byIP := make(map[string]db.ListNetworkDevicePresenceStateRow, len(rows))
+	for _, row := range rows {
+		if row.IpAddress == "" || strings.HasPrefix(row.IpAddress, "#park:") {
+			continue
+		}
+		byIP[row.IpAddress] = row
+	}
+	strip := sharedMACStripIPs(rows, hosts)
+	macIPs := make(map[string]map[string]bool, len(hosts))
+	for _, host := range hosts {
+		if m := store.NormalizeMAC(host.MAC); m != "" && host.IP != "" {
+			if macIPs[m] == nil {
+				macIPs[m] = map[string]bool{}
+			}
+			macIPs[m][host.IP] = true
+		}
+	}
+	healed := 0
+	for _, host := range hosts {
+		row, ok := byIP[host.IP]
+		if ok && row.Status == "online" && !strip[host.IP] {
+			continue
+		}
+		trimmed := host
+		if strip[host.IP] {
+			trimmed.MAC = ""
+		}
+		var aliases []string
+		if m := store.NormalizeMAC(trimmed.MAC); m != "" {
+			for ip := range macIPs[m] {
+				if ip != trimmed.IP {
+					aliases = append(aliases, ip)
+				}
+			}
+		}
+		hr := runner.ReportedHostToReport(trimmed)
+		// A passive batch asserts liveness/identity only; never let a heal
+		// wipe the service columns with empty probe fields (#612).
+		hr.Passive = passive
+		hr.Proxied = strip[host.IP]
+		if _, _, aerr := h.runner.ApplyReport(ctx, hr, nid, agentID, aliases...); aerr != nil {
+			slog.Debug("agent report: stale-row reconcile apply failed",
+				"ip", host.IP, "error", aerr)
+			continue
+		}
+		healed++
+	}
+	if healed > 0 {
+		slog.Info("agent report: stable-path row reconcile healed gaps",
+			"network_id", networkID, "healed", healed)
+	}
+	return healed
+}
+func (h *AgentReportHandler) reconcileWipedServices(ctx context.Context, networkID int64, nid sql.NullInt64, agentID string, hosts []domain.ReportedHost, passive bool) int {
 	carriers := make([]domain.ReportedHost, 0, len(hosts))
 	for _, host := range hosts {
 		carries := len(host.Services) > 0 ||
@@ -668,8 +962,9 @@ func (h *AgentReportHandler) reconcileWipedServices(ctx context.Context, network
 			continue // no device row, or the row already carries services
 		}
 		hr := runner.ReportedHostToReport(host)
-		// A scan batch (the only kind that reaches the fast path): the
-		// bridge writes the services authoritatively.
+		// A scan batch writes services authoritatively; a passive batch must
+		// not clear them (same doctrine as the main loop).
+		hr.Passive = passive
 		if _, _, err := h.runner.ApplyReport(ctx, hr, nid, agentID); err != nil {
 			slog.Debug("agent report: service-state reconcile apply failed",
 				"ip", host.IP, "error", err)

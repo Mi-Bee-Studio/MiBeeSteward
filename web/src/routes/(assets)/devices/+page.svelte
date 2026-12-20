@@ -185,6 +185,11 @@ interface AddDevicesResponse {
 	let batchDeleteOpen = $state(false);
 	let batchStatusOpen = $state(false);
 	let batchStatusValue = $state('online');
+	// Batch network move (#network-ownership): pick a destination network,
+	// then confirm before touching the selected devices.
+	let batchNetworkOpen = $state(false);
+	let batchNetworkId = $state(0);
+	let batchNetworkBusy = $state(false);
 	// Batch status confirmation: the dropdown no longer fires the mutation
 	// directly: it stages the chosen status here, then a ConfirmDialog gates
 	// the actual API call. Prevents an accidental click from bulk-flipping
@@ -583,6 +588,24 @@ interface AddDevicesResponse {
 			batchStatusOpen = false;
 			batchStatusConfirmOpen = false;
 			pendingBatchStatus = null;
+		}
+	}
+
+	async function confirmBatchNetwork() {
+		if (selectedIds.size === 0 || !batchNetworkId) return;
+		batchNetworkBusy = true;
+		try {
+			const resp = await api.post<{ updated: number }>('/devices/batch-update-network', {
+				ids: Array.from(selectedIds), network_id: batchNetworkId
+			});
+			addToast('success', m['devices.Batch Network Success']({ count: resp.updated ?? selectedIds.size }));
+			selectedIds = new Set();
+			fetchDevices();
+		} catch (err: unknown) {
+			addToast('error', getErrorMessage(err));
+		} finally {
+			batchNetworkBusy = false;
+			batchNetworkOpen = false;
 		}
 	}
 
@@ -1516,6 +1539,12 @@ interface AddDevicesResponse {
 			>
 				{m['devices.Batch Delete']()}
 			</button>
+			<button
+				onclick={() => { batchNetworkId = networks[0]?.id ?? 0; batchNetworkOpen = true; }}
+				class="btn btn-secondary text-xs py-1.5"
+			>
+				{m['devices.Batch Update Network']()}
+			</button>
 			<div class="relative">
 				<button
 					onclick={() => (batchStatusOpen = !batchStatusOpen)}
@@ -1743,6 +1772,24 @@ interface AddDevicesResponse {
 			<button class="btn btn-primary" disabled={batchTagBusy || !batchTagID} onclick={confirmBatchTag}>
 				{m['common.Confirm']()}
 			</button>
+		</div>
+	</div>
+</Modal>
+
+<!-- Batch network move: choose the destination network explicitly. -->
+<Modal bind:open={batchNetworkOpen} title={m['devices.Batch Update Network']()} maxWidth="28rem">
+	<div class="space-y-4">
+		<div>
+			<label class="block text-xs text-muted mb-1">{m['devices.Network']()}</label>
+			<select bind:value={batchNetworkId} class="input">
+				{#each networks as net (net.id)}
+					<option value={net.id}>{net.name}</option>
+				{/each}
+			</select>
+		</div>
+		<div class="flex justify-end gap-2">
+			<button class="btn btn-secondary" onclick={() => (batchNetworkOpen = false)}>{m['common.Cancel']()}</button>
+			<LoadingButton loading={batchNetworkBusy} label={m['common.Confirm']()} onclick={confirmBatchNetwork} />
 		</div>
 	</div>
 </Modal>

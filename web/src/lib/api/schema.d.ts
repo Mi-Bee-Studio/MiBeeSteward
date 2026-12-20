@@ -1890,6 +1890,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/devices/batch-update-network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bulk network reassignment (move selected devices to one network) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["OK"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/{id}/systems": {
         parameters: {
             query?: never;
@@ -7150,6 +7178,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/system-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tail the process log next to the SQLite database (admin support diagnostics; 404 when no log file) */
+        get: {
+            parameters: {
+                query?: {
+                    lines?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Log tail (path + lines) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: {
+                                path?: string;
+                                lines?: string[];
+                                line_count?: number;
+                            };
+                        };
+                    };
+                };
+                /** @description No log file next to the database */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/probes": {
         parameters: {
             query?: never;
@@ -7638,6 +7717,8 @@ export interface components {
             snmp?: components["schemas"]["SNMPDiscovery"];
             open_ports?: components["schemas"]["OpenPortEntry"][];
             detected_services?: components["schemas"]["ServiceEntry"][];
+            /** @description Services observed through a shared/proxy MAC; may belong to the device behind the proxy. */
+            proxy_services?: boolean;
             prometheus?: components["schemas"]["PrometheusInfo"];
             /** @description Namespaced probe overflow (mdns.* */
             extras?: {

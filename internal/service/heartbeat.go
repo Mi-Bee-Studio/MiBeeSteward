@@ -301,7 +301,8 @@ FROM heartbeat_configs hc
 JOIN devices d ON d.id = hc.device_id
 LEFT JOIN networks n ON n.id = d.network_id
 WHERE hc.enabled = 1
-  AND (n.agent_id IS NULL OR n.agent_id = '')`
+  AND (n.agent_id IS NULL OR n.agent_id = '')
+  AND d.ip_address <> '' AND d.ip_address NOT LIKE '#park:%'`
 
 // probeConfig wraps a heartbeat config row with the device's CURRENT ip_address
 // (resolved fresh every tick from the devices table), so the prober targets the

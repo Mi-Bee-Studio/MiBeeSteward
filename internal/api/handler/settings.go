@@ -11,8 +11,12 @@ package handler
 
 import (
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -158,6 +162,12 @@ type probeSettingsResponse struct {
 	QualitySrc string               `json:"quality_source"`
 	Autogen    probeAutogenSettings `json:"autogen"`
 	AutogenSrc string               `json:"autogen_source"`
+	Egress     probeEgressSettings  `json:"egress"`
+	EgressSrc  string               `json:"egress_source"`
+}
+
+type probeEgressSettings struct {
+	Enabled bool `json:"enabled"`
 }
 
 type probeQualitySettings struct {
@@ -183,6 +193,10 @@ func (h *SettingsHandler) GetProbes(w http.ResponseWriter, _ *http.Request) {
 			IntervalSeconds: h.cfg.Probe.Autogen.IntervalSeconds,
 		},
 		AutogenSrc: "config",
+		Egress: probeEgressSettings{
+			Enabled: h.cfg.Probe.Egress.Enabled,
+		},
+		EgressSrc: "config",
 	}
 	if h.settings != nil {
 		if h.settings.Has(service.SettingProbeQuality) {
@@ -207,6 +221,13 @@ func (h *SettingsHandler) GetProbes(w http.ResponseWriter, _ *http.Request) {
 				resp.AutogenSrc = "overlay"
 			}
 		}
+		if h.settings.Has(service.SettingProbeEgress) {
+			var p config.ProbeEgressPolicy
+			if h.settings.Get(service.SettingProbeEgress, &p) && p.Enabled != nil {
+				resp.Egress.Enabled = *p.Enabled
+				resp.EgressSrc = "overlay"
+			}
+		}
 	}
 	Success(w, resp)
 }
@@ -217,6 +238,7 @@ func (h *SettingsHandler) GetProbes(w http.ResponseWriter, _ *http.Request) {
 type updateProbesRequest struct {
 	Quality *config.ProbeQualityPolicy `json:"quality,omitempty"`
 	Autogen *config.ProbeAutogenPolicy `json:"autogen,omitempty"`
+	Egress  *config.ProbeEgressPolicy  `json:"egress,omitempty"`
 }
 
 // UpdateProbes handles PUT /api/v1/settings/probes (admin). Writes land in
@@ -233,8 +255,12 @@ func (h *SettingsHandler) UpdateProbes(w http.ResponseWriter, r *http.Request) {
 		Error(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if req.Quality == nil && req.Autogen == nil {
-		Error(w, http.StatusBadRequest, "nothing to update: quality or autogen is required")
+	if req.Quality == nil && req.Autogen == nil && req.Egress == nil {
+		Error(w, http.StatusBadRequest, "nothing to update: quality, autogen or egress is required")
+		return
+	}
+	if req.Egress != nil && req.Egress.Enabled == nil {
+		Error(w, http.StatusBadRequest, "egress.enabled is required")
 		return
 	}
 	if req.Quality != nil && req.Quality.Enabled == nil {
@@ -266,6 +292,13 @@ func (h *SettingsHandler) UpdateProbes(w http.ResponseWriter, r *http.Request) {
 		if err := h.settings.Set(r.Context(), service.SettingProbeAutogen, *req.Autogen); err != nil {
 			slog.Error("settings: failed to persist probe autogen policy", "error", err)
 			Error(w, http.StatusInternalServerError, "failed to save probe autogen policy")
+			return
+		}
+	}
+	if req.Egress != nil {
+		if err := h.settings.Set(r.Context(), service.SettingProbeEgress, *req.Egress); err != nil {
+			slog.Error("settings: failed to persist probe egress policy", "error", err)
+			Error(w, http.StatusInternalServerError, "failed to save probe egress policy")
 			return
 		}
 	}
@@ -476,6 +509,51 @@ func (h *SettingsHandler) TestSTUNServer(w http.ResponseWriter, r *http.Request)
 }
 
 // GetSystem handles GET /api/v1/system, read-only instance facts.
+// GetLogTail handles GET /api/v1/settings/system-log?lines=200 (admin-only).
+// Returns the tail of the process log file that sits next to the SQLite DB:
+// the fnOS start script writes <appdata>/info.log, and the generic center
+// writes to its service manager, so a missing file is a normal 404. This is
+// the support path for device-bridge/scan diagnostics on environments with no
+// SSH — the log carries request/scan outcome lines, never credentials.
+func (h *SettingsHandler) GetLogTail(w http.ResponseWriter, r *http.Request) {
+	lines := 200
+	if v := r.URL.Query().Get("lines"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 2000 {
+			lines = n
+		}
+	}
+	dbPath := h.cfg.Database.SQLite.Path
+	if dbPath == "" {
+		dbPath = "./data/mibee.db"
+	}
+	logPath := filepath.Join(filepath.Dir(dbPath), "info.log")
+	f, err := os.Open(logPath)
+	if err != nil {
+		Error(w, http.StatusNotFound, "log file not found: "+logPath)
+		return
+	}
+	defer f.Close()
+	const maxBytes = 4 << 20 // last 4 MiB is plenty for a diagnostics tail
+	var data []byte
+	if st, serr := f.Stat(); serr == nil && st.Size() > maxBytes {
+		_, _ = f.Seek(st.Size()-maxBytes, io.SeekStart)
+	}
+	data, err = io.ReadAll(f)
+	if err != nil {
+		Error(w, http.StatusInternalServerError, "read log failed: "+err.Error())
+		return
+	}
+	all := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
+	if len(all) > lines {
+		all = all[len(all)-lines:]
+	}
+	Success(w, map[string]any{
+		"path":       logPath,
+		"lines":      all,
+		"line_count": len(all),
+	})
+}
+
 func (h *SettingsHandler) GetSystem(w http.ResponseWriter, _ *http.Request) {
 	Success(w, map[string]any{
 		"version": version.Version,
