@@ -184,7 +184,7 @@ jobs:
         with:
           # golangci-lint v2 requires golangci-lint-action v7+.
           # Pin to an explicit version — the action rejects ranges like 'v2.x'.
-          version: v2.12.2
+          version: v2.16.0
       # Coverage ratchet gate: cross-package profile (excludes sqlc/oapi-codegen
       # generated code — those have their own drift jobs) + a floor in
       # scripts/coverage-floor.txt that only moves up (`make coverage-bump`).
