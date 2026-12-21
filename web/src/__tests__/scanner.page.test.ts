@@ -9,7 +9,7 @@ import { render } from '@testing-library/svelte';
 
 // render-only: mock external-behavior modules so the page loads under jsdom.
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$lib/api/client', () => ({
+vi.mock('#lib/api/client.ts', () => ({
 	api: {
 		// onMount fetches the SNMP credential list for the dropdown.
 		get: vi.fn((url: string) => {

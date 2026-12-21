@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { defaultRange, presetWindowMs, toLocalDateInput, toLocalDateTimeInput } from '$lib/utils/dateRange';
+import { defaultRange, presetWindowMs, toLocalDateInput, toLocalDateTimeInput } from '#lib/utils/dateRange.ts';
 
 describe('toLocalDateInput / toLocalDateTimeInput', () => {
 	it('formats with zero padding on the local timezone', () => {

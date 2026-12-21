@@ -12,7 +12,7 @@ import type {
 	IdentityMerge,
 	IdentityMergeList,
 	IdentityTimeline
-} from '$lib/types';
+} from '#lib/types/index.ts';
 
 const mocks = vi.hoisted(() => ({
 	authState: {
@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
 	post: vi.fn()
 }));
 
-vi.mock('$lib/stores/auth', () => ({
+vi.mock('#lib/stores/auth.ts', () => ({
 	auth: {
 		subscribe: (callback: (value: typeof mocks.authState) => void) => {
 			callback(mocks.authState);
@@ -32,7 +32,7 @@ vi.mock('$lib/stores/auth', () => ({
 	}
 }));
 
-vi.mock('$lib/api/client', () => ({
+vi.mock('#lib/api/client.ts', () => ({
 	api: { get: mocks.get, post: mocks.post },
 	ApiError: class ApiError extends Error {},
 	SessionExpiredError: class SessionExpiredError extends Error {}
@@ -40,7 +40,7 @@ vi.mock('$lib/api/client', () => ({
 
 // Read the source catalog directly so this focused test does not need to
 // regenerate src/paraglide (which is outside the component change set).
-vi.mock('$lib/i18n-paraglide', async () => {
+vi.mock('#lib/i18n-paraglide.ts', async () => {
 	const { default: messages } = await import('../../messages/en.json');
 	function lookup(key: string): unknown {
 		let current: unknown = messages;
@@ -62,7 +62,7 @@ vi.mock('$lib/i18n-paraglide', async () => {
 	};
 });
 
-import IdentityGovernancePanel from '$lib/components/IdentityGovernancePanel.svelte';
+import IdentityGovernancePanel from '#lib/components/IdentityGovernancePanel.svelte';
 
 function merge(overrides: Partial<IdentityMerge> = {}): IdentityMerge {
 	return {

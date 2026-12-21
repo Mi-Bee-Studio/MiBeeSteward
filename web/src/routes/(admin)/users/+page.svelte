@@ -9,22 +9,22 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { auth } from '$lib/stores/auth';
-	import { m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { auth } from '#lib/stores/auth.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount } from 'svelte';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { html, formatDateTime as formatTime } from '$lib/utils/index';
-	import { addToast } from '$lib/stores/toast';
-	import { userSchema, resetPasswordSchema, validateField, validateForm } from '$lib/utils/validation';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { html, formatDateTime as formatTime } from '#lib/utils/index.ts';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { userSchema, resetPasswordSchema, validateField, validateForm } from '#lib/utils/validation.ts';
 
-	import Modal from '$lib/components/Modal.svelte';
-	import LoadingButton from '$lib/components/LoadingButton.svelte';
-	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import DataTable from '$lib/components/DataTable.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import LoadingButton from '#lib/components/LoadingButton.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import DataTable from '#lib/components/DataTable.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { Users as UsersIcon, X } from '@lucide/svelte';
 
 	interface User {

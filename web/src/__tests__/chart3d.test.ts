@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { buildPie3d, buildVBar3d, buildHBar3d, mixColor } from '$lib/charts/chart3d';
+import { buildPie3d, buildVBar3d, buildHBar3d, mixColor } from '#lib/charts/chart3d.ts';
 
 describe('mixColor', () => {
 	it('mixes toward white and black by ratio', () => {

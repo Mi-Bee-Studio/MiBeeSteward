@@ -19,7 +19,7 @@ const h = vi.hoisted(() => ({
 
 // Mock external-behavior modules so the page loads under jsdom.
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$lib/api/client', () => ({
+vi.mock('#lib/api/client.ts', () => ({
 	api: {
 		// Mount fires devices + stats + networks (+ tag dictionary); the
 		// compact filter bar's applyFilters re-fires /devices.
@@ -39,7 +39,7 @@ vi.mock('$lib/api/client', () => ({
 	SessionExpiredError: class SessionExpiredError extends Error {}
 }));
 
-import { api } from '$lib/api/client';
+import { api } from '#lib/api/client.ts';
 import Devices from '../routes/(assets)/devices/+page.svelte';
 
 describe('Devices page', () => {

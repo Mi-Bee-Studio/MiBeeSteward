@@ -11,10 +11,10 @@
 <script lang="ts">
 	import Chart from './Chart.svelte';
 	import EmptyState from './EmptyState.svelte';
-	import type { EChartsOption } from '$lib/charts/echarts';
-	import { m } from '$lib/i18n-paraglide';
+	import type { EChartsOption } from '#lib/charts/echarts.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { GripVertical, Pencil, Trash2, Inbox } from '@lucide/svelte';
-	import type { DashboardListItem, DashboardWidgetConfig } from '$lib/types';
+	import type { DashboardListItem, DashboardWidgetConfig } from '#lib/types/index.ts';
 
 	// Extends the shared API shape with runtime-only UI state (the ECharts
 	// option + a loading flag). Was a full re-declaration of the 10 API fields

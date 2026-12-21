@@ -9,25 +9,25 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { auth } from '$lib/stores/auth';
-	import { m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { auth } from '#lib/stores/auth.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount, onDestroy } from 'svelte';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { html, formatDateTime as formatTime } from '$lib/utils/index';
-	import { agentTokenSchema, validateField, validateForm, validateScanTarget } from '$lib/utils/validation';
-	import { addToast } from '$lib/stores/toast';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { html, formatDateTime as formatTime } from '#lib/utils/index.ts';
+	import { agentTokenSchema, validateField, validateForm, validateScanTarget } from '#lib/utils/validation.ts';
+	import { addToast } from '#lib/stores/toast.ts';
 
-	import Modal from '$lib/components/Modal.svelte';
-	import LoadingButton from '$lib/components/LoadingButton.svelte';
-	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import DataTable from '$lib/components/DataTable.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import LoadingButton from '#lib/components/LoadingButton.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import DataTable from '#lib/components/DataTable.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
 	import { Bot as BotIcon } from '@lucide/svelte';
 
-	import type { AgentToken, AgentTokenCreated, AgentCommand, Network } from '$lib/types';
+	import type { AgentToken, AgentTokenCreated, AgentCommand, Network } from '#lib/types/index.ts';
 
 	// --- State ---
 	let tokens = $state<AgentToken[]>([]);

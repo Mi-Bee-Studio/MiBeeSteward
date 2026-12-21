@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { buildDiff, isDiffMap, tryParse } from '$lib/changesDiff';
+import { buildDiff, isDiffMap, tryParse } from '#lib/changesDiff.ts';
 
 // The snapshot fixtures below MUST mirror the backend contract: full
 // DeviceSnapshot JSON in both before_data and after_data for device_changed

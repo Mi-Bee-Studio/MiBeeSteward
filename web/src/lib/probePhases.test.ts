@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ProbePhaseRow } from '$lib/types';
+import type { ProbePhaseRow } from '#lib/types/index.ts';
 import {
 	PHASE_STAGES,
 	hasPhaseData,
@@ -8,7 +8,7 @@ import {
 	stageData,
 	stageMs,
 	ttlData
-} from '$lib/probePhases';
+} from '#lib/probePhases.ts';
 
 const row = (over: Partial<ProbePhaseRow>): ProbePhaseRow =>
 	({

@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: npm
           cache-dependency-path: web/package-lock.json
       - working-directory: web
@@ -184,7 +184,7 @@ jobs:
         with:
           # golangci-lint v2 requires golangci-lint-action v7+.
           # Pin to an explicit version — the action rejects ranges like 'v2.x'.
-          version: v2.12.2
+          version: v2.16.0
       # Coverage ratchet gate: cross-package profile (excludes sqlc/oapi-codegen
       # generated code — those have their own drift jobs) + a floor in
       # scripts/coverage-floor.txt that only moves up (`make coverage-bump`).
@@ -230,7 +230,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: API client types drift check (#274)
@@ -351,6 +351,21 @@ jobs:
           echo "health check timed out" >&2
           docker logs mibee-ci
           exit 1
+      # Security gate equivalent to the release one: fail on fixable
+      # CRITICAL/HIGH CVEs in the image just built, so a vulnerable base or
+      # dependency cannot reach a v* tag unnoticed.
+      - name: Scan image (Trivy, gate on fixable CRITICAL/HIGH)
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.77.0 image \
+            --image-src docker \
+            --scanners vuln \
+            --severity CRITICAL,HIGH \
+            --ignore-unfixed \
+            --exit-code 1 \
+            --no-progress \
+            mibee-steward:ci
 
   # OpenWrt packaging gate (#358): the router-form sources (LuCI controller +
   # templates, installer, packaging scripts) are invisible to go test, yet the
@@ -370,7 +385,7 @@ jobs:
           cache: true
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: npm
           cache-dependency-path: web/package-lock.json
       # OpenWrt 24.10's LuCI Lua runtime is 5.1 — syntax-check against it.
@@ -434,7 +449,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
       - name: markdownlint (MD040 fenced-code-language)
         run: npx -y markdownlint-cli2@0.23.2 "**/*.md"
       - name: Changelog docs sync check

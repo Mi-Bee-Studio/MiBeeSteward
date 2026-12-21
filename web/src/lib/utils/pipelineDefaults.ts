@@ -9,7 +9,7 @@
  * LICENSE-COMMERCIAL.md.
  */
 
-import type { PipelineConfig } from '$lib/types';
+import type { PipelineConfig } from '#lib/types/index.ts';
 
 // The backend's DefaultPipelineConfig (internal/domain/scanner.go), the one
 // source of truth for what a task with an omitted pipeline_config runs. The

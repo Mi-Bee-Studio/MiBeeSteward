@@ -4,7 +4,7 @@
 // 24h timeline strip, and the health stacked bar. UI-framework free so the
 // layout math is unit-testable.
 
-import type { ProbePathSample, ProbeQualityEpisode } from '$lib/types';
+import type { ProbePathSample, ProbeQualityEpisode } from '#lib/types/index.ts';
 
 // --- Paths: 39-row table → one row per target ------------------------------
 

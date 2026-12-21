@@ -9,9 +9,9 @@
  * for use cases the AGPL does not accommodate; see LICENSE-COMMERCIAL.md.
  */
 
-import { m } from '$lib/i18n-paraglide';
-import type { DeviceTypeBucket, TopoLayer } from '$lib/utils/topologyGraph';
-import type { TopoNode } from '$lib/types';
+import { m } from '#lib/i18n-paraglide.ts';
+import type { DeviceTypeBucket, TopoLayer } from '#lib/utils/topologyGraph.ts';
+import type { TopoNode } from '#lib/types/index.ts';
 
 /**
  * i18n-dependent label/format helpers for the topology view family (#635

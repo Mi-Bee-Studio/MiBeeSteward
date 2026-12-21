@@ -11,17 +11,17 @@
 
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { api } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
-	import { addToast } from '$lib/stores/toast';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { formatDateTime } from '$lib/utils';
-	import type { WakeSchedule, WakeScheduleListResponse, Device } from '$lib/types';
-	import Modal from '$lib/components/Modal.svelte';
-	import LoadingButton from '$lib/components/LoadingButton.svelte';
-	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
+	import { api } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { formatDateTime } from '#lib/utils/index.ts';
+	import type { WakeSchedule, WakeScheduleListResponse, Device } from '#lib/types/index.ts';
+	import Modal from '#lib/components/Modal.svelte';
+	import LoadingButton from '#lib/components/LoadingButton.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
 	import { Clock, Power, Plus, Pencil, Trash2 } from '@lucide/svelte';
 
 	let schedules = $state<WakeSchedule[]>([]);

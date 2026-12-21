@@ -18,7 +18,7 @@
 	 * selection UI + persistence. Bind `selected` for two-way binding.
 	 */
 
-	import { m } from '$lib/i18n-paraglide';
+	import { m } from '#lib/i18n-paraglide.ts';
 
 	interface OptionalColumn {
 		/** Stable key persisted to localStorage. Never rename (breaks storage). */

@@ -16,7 +16,7 @@ import { render, waitFor, fireEvent } from '@testing-library/svelte';
 // the task dropdown, the results list, and the run-history list. Assertions
 // are data-driven (IPs / service names / run IDs), never localized strings.
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$lib/api/client', () => ({
+vi.mock('#lib/api/client.ts', () => ({
 	api: {
 		get: vi.fn((url: string) => {
 			if (url.startsWith('/scanner/tasks')) {

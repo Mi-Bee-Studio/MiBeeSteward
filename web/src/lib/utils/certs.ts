@@ -9,7 +9,7 @@
  * for use cases the AGPL does not accommodate; see LICENSE-COMMERCIAL.md.
  */
 
-import type { TLSPortCerts } from '$lib/types';
+import type { TLSPortCerts } from '#lib/types/index.ts';
 
 export type CertStatus = 'expired' | 'expiring' | 'valid' | 'error';
 

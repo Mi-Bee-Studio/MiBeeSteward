@@ -44,7 +44,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$lib/stores/auth', () => ({
+vi.mock('#lib/stores/auth.ts', () => ({
 	auth: {
 		subscribe: (fn: (s: typeof mocks.authState) => void) => {
 			fn(mocks.authState);
@@ -55,8 +55,8 @@ vi.mock('$lib/stores/auth', () => ({
 		setUser: vi.fn()
 	}
 }));
-vi.mock('$lib/stores/toast', () => ({ addToast: vi.fn() }));
-vi.mock('$lib/api/client', () => ({
+vi.mock('#lib/stores/toast.ts', () => ({ addToast: vi.fn() }));
+vi.mock('#lib/api/client.ts', () => ({
 	api: {
 		get: vi.fn((url: string) => {
 			if (url === '/auth/profile')

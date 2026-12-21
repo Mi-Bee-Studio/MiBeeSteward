@@ -5,7 +5,7 @@
 // configs/ is not served to the browser; adding a template is a one-entry
 // change here plus the two locale files.
 
-import { m } from '$lib/i18n-paraglide';
+import { m } from '#lib/i18n-paraglide.ts';
 
 export interface PortTemplate {
 	/** localized label (a function so the active locale renders live) */

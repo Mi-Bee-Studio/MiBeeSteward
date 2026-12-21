@@ -36,13 +36,13 @@
 
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { m } from '$lib/i18n-paraglide';
-	import Chart from '$lib/components/Chart.svelte';
-	import type { EChartsOption } from '$lib/charts/echarts';
-	import { escapeHtml } from '$lib/utils';
-	import { cssVar, resolveToken } from '$lib/utils/cssVar';
-	import { layerLabel, typeLabel, deviceType, formatAge, formatBytes } from '$lib/utils/topologyLabels';
-	import type { TopologyGraph } from '$lib/types';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import Chart from '#lib/components/Chart.svelte';
+	import type { EChartsOption } from '#lib/charts/echarts.ts';
+	import { escapeHtml } from '#lib/utils/index.ts';
+	import { cssVar, resolveToken } from '#lib/utils/cssVar.ts';
+	import { layerLabel, typeLabel, deviceType, formatAge, formatBytes } from '#lib/utils/topologyLabels.ts';
+	import type { TopologyGraph } from '#lib/types/index.ts';
 	import {
 		buildGraph,
 		recommendedForceParams,
@@ -65,7 +65,7 @@
 		type GraphNode,
 		type GraphLink,
 		type TopoLayer
-	} from '$lib/utils/topologyGraph';
+	} from '#lib/utils/topologyGraph.ts';
 
 	let {
 		graph,

@@ -8,7 +8,7 @@
  * the AGPL does not accommodate; see LICENSE-COMMERCIAL.md.
  */
 
-import { m } from '$lib/i18n-paraglide';
+import { m } from '#lib/i18n-paraglide.ts';
 
 /**
  * Shared status→badge maps. Each returns a localized `{ label, cls }` pair so

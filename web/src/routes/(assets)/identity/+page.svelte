@@ -10,16 +10,16 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
-	import { formatDateTime } from '$lib/utils';
-	import { getErrorMessage } from '$lib/utils/error';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import IdentityReviewPanel from '$lib/components/IdentityReviewPanel.svelte';
-	import IdentityGovernancePanel from '$lib/components/IdentityGovernancePanel.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
+	import { api } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { formatDateTime } from '#lib/utils/index.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import IdentityReviewPanel from '#lib/components/IdentityReviewPanel.svelte';
+	import IdentityGovernancePanel from '#lib/components/IdentityGovernancePanel.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
 	import { ArrowRight, ChevronDown, ChevronUp, Fingerprint, Info, RefreshCw } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 	import type {
@@ -29,7 +29,7 @@
 		IdentityEvidence,
 		IdentitySignal,
 		Network
-	} from '$lib/types';
+	} from '#lib/types/index.ts';
 
 	type ConfidenceFilter = '' | IdentityConfidence;
 

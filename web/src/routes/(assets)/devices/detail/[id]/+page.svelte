@@ -9,16 +9,16 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount, onDestroy } from 'svelte';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { addToast } from '$lib/stores/toast';
-	import { auth } from '$lib/stores/auth';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { formatDateTime as formatTimestamp } from '$lib/utils/index';
-	import type { Device, Network, System, DeviceNeighbor, TLSPortCerts, HeartbeatResult, HeartbeatResultList, HeartbeatStats, DeviceSpeaks, DeviceSighting, DeviceInterfaceRow, ProbeTarget, ProbeTargetListResponse, WakeStatus, WakeAttempt, WakeAttemptListResponse } from '$lib/types';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { auth } from '#lib/stores/auth.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { formatDateTime as formatTimestamp } from '#lib/utils/index.ts';
+	import type { Device, Network, System, DeviceNeighbor, TLSPortCerts, HeartbeatResult, HeartbeatResultList, HeartbeatStats, DeviceSpeaks, DeviceSighting, DeviceInterfaceRow, ProbeTarget, ProbeTargetListResponse, WakeStatus, WakeAttempt, WakeAttemptListResponse } from '#lib/types/index.ts';
 
 	// Network-anomaly diagnosis types (#761) - mirror of the API contract.
 	interface DiagnosisEvidence {
@@ -130,29 +130,29 @@
 		siblings: DiagnosisSibling[];
 		generated_at: string;
 	}
-	import type { EChartsOption } from '$lib/charts/echarts';
-	import { certStatus } from '$lib/utils/certs';
-	import { defaultRange, presetWindowMs } from '$lib/utils/dateRange';
+	import type { EChartsOption } from '#lib/charts/echarts.ts';
+	import { certStatus } from '#lib/utils/certs.ts';
+	import { defaultRange, presetWindowMs } from '#lib/utils/dateRange.ts';
 	import { Monitor, BarChart3, FileText, Activity, Power, Clock, Settings2 } from '@lucide/svelte';
 
-	import Modal from '$lib/components/Modal.svelte';
-	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import LoadingButton from '$lib/components/LoadingButton.svelte';
-	import DeviceEditModal from '$lib/components/DeviceEditModal.svelte';
-	import SystemCard from '$lib/components/SystemCard.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-	import Skeleton from '$lib/components/Skeleton.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import Chart from '$lib/components/Chart.svelte';
-	import LabelEditor from '$lib/components/scanner/LabelEditor.svelte';
-	import CertificateModal from '$lib/components/CertificateModal.svelte';
-	import IdentityReviewPanel from '$lib/components/IdentityReviewPanel.svelte';
-	import IdentityGovernancePanel from '$lib/components/IdentityGovernancePanel.svelte';
-	import DiagnosisAIExplanation from '$lib/components/DiagnosisAIExplanation.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import LoadingButton from '#lib/components/LoadingButton.svelte';
+	import DeviceEditModal from '#lib/components/DeviceEditModal.svelte';
+	import SystemCard from '#lib/components/SystemCard.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import Chart from '#lib/components/Chart.svelte';
+	import LabelEditor from '#lib/components/scanner/LabelEditor.svelte';
+	import CertificateModal from '#lib/components/CertificateModal.svelte';
+	import IdentityReviewPanel from '#lib/components/IdentityReviewPanel.svelte';
+	import IdentityGovernancePanel from '#lib/components/IdentityGovernancePanel.svelte';
+	import DiagnosisAIExplanation from '#lib/components/DiagnosisAIExplanation.svelte';
 
 	// --- Route param ---
-	let deviceId = $derived(Number($page.params.id));
+	let deviceId = $derived(Number(page.params.id));
 	// A non-numeric :id (e.g. /devices/abc) yields NaN; guard it so we render a
 	// friendly EmptyState instead of firing /devices/NaN requests that 404.
 	let invalidId = $derived(!Number.isFinite(deviceId));
@@ -1144,7 +1144,7 @@
 
 	// Expiry classification: shared between the sub-panel row and (mirrored in
 	// the Modal). Returns 'expired' | 'expiring' | 'valid' | 'error'.
-	// certStatus is shared via $lib/utils/certs so the detail page and the
+	// certStatus is shared via #lib/utils/certs.ts so the detail page and the
 	// CertificateModal can't drift on the 15-day warning window or error cases.
 
 	// Compact day-delta badge text for the sub-panel (e.g. "23d" / "-3d").

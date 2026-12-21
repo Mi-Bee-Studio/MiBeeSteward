@@ -9,31 +9,31 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount, onDestroy } from 'svelte';
-	import { acquireStream, changeStream, releaseStream } from '$lib/stores/changes';
+	import { acquireStream, changeStream, releaseStream } from '#lib/stores/changes.ts';
 	import { goto } from '$app/navigation';
-	import { addToast } from '$lib/stores/toast';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { escapeHtml, escapeAttr, formatDateTime } from '$lib/utils';
-	import { isValidIP } from '$lib/utils/validation';
-	import { defaultRange } from '$lib/utils/dateRange';
-	import type { Device, LinkedDoc, Network , NetworkWithMirror, IdentityCandidate, IdentityCandidateList, IdentityConfidence } from '$lib/types';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { escapeHtml, escapeAttr, formatDateTime } from '#lib/utils/index.ts';
+	import { isValidIP } from '#lib/utils/validation.ts';
+	import { defaultRange } from '#lib/utils/dateRange.ts';
+	import type { Device, LinkedDoc, Network , NetworkWithMirror, IdentityCandidate, IdentityCandidateList, IdentityConfidence } from '#lib/types/index.ts';
 	import { ChevronDown, ChevronRight, Download, Upload, Plus, List, Share2 } from '@lucide/svelte';
 
-	import Modal from '$lib/components/Modal.svelte';
-	import LoadingButton from '$lib/components/LoadingButton.svelte';
-	import DeviceEditModal from '$lib/components/DeviceEditModal.svelte';
-	import DeviceTopologyView from '$lib/components/DeviceTopologyView.svelte';
-	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import DataTable from '$lib/components/DataTable.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-	import HeartbeatExpandableRow from '$lib/components/HeartbeatExpandableRow.svelte';
-	import IdentityReviewPanel from '$lib/components/IdentityReviewPanel.svelte';
-	import ColumnPicker from '$lib/components/ColumnPicker.svelte';
-	import { tagDisplayName } from '$lib/api/archiveTags';
+	import Modal from '#lib/components/Modal.svelte';
+	import LoadingButton from '#lib/components/LoadingButton.svelte';
+	import DeviceEditModal from '#lib/components/DeviceEditModal.svelte';
+	import DeviceTopologyView from '#lib/components/DeviceTopologyView.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import DataTable from '#lib/components/DataTable.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import HeartbeatExpandableRow from '#lib/components/HeartbeatExpandableRow.svelte';
+	import IdentityReviewPanel from '#lib/components/IdentityReviewPanel.svelte';
+	import ColumnPicker from '#lib/components/ColumnPicker.svelte';
+	import { tagDisplayName } from '#lib/api/archiveTags.ts';
 
 interface Stats {
     by_status: Record<string, number>;

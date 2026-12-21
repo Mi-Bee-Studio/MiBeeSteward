@@ -12,7 +12,7 @@
 -->
 
 <script lang="ts">
-	import Modal from '$lib/components/Modal.svelte';
+	import Modal from '#lib/components/Modal.svelte';
 
 	let { closable = true, onClose }: { closable?: boolean; onClose?: () => void } = $props();
 	let open = $state(true);

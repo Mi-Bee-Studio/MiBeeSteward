@@ -6,12 +6,12 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
-import type { IdentityCandidate, IdentityCandidateList, IdentityDevice } from '$lib/types';
+import type { IdentityCandidate, IdentityCandidateList, IdentityDevice } from '#lib/types/index.ts';
 
 const getMock = vi.hoisted(() => vi.fn());
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$lib/api/client', () => ({
+vi.mock('#lib/api/client.ts', () => ({
 	api: { get: getMock },
 	ApiError: class ApiError extends Error {},
 	SessionExpiredError: class SessionExpiredError extends Error {}

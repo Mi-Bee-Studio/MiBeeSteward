@@ -29,7 +29,7 @@ import {
 	validateForm,
 	validateScanTarget,
 	validateCronExpr
-} from '$lib/utils/validation';
+} from '#lib/utils/validation.ts';
 
 // --- deviceSchema ---
 

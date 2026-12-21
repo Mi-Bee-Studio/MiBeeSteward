@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ProbePathSample, ProbeQualityEpisode } from '$lib/types';
+import type { ProbePathSample, ProbeQualityEpisode } from '#lib/types/index.ts';
 import {
  episodeAxisTicks,
  episodeBars,
@@ -8,7 +8,7 @@ import {
  healthSegments,
  latencyHeat,
  pathState
-} from '$lib/utils/probeOverview';
+} from '#lib/utils/probeOverview.ts';
 
 const path = (over: Partial<ProbePathSample>): ProbePathSample =>
 	({

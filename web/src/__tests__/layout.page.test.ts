@@ -26,7 +26,7 @@ beforeAll(() => {
 	});
 });
 
-// The layout reads session state ($lib/stores/auth) and the current route
+// The layout reads session state (#lib/stores/auth.ts) and the current route
 // ($app/stores page): both are controllable per-test via hoisted mutable
 // state so each case can pin (token, pathname) independently.
 const mocks = vi.hoisted(() => {
@@ -40,15 +40,14 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$app/stores', () => ({
+vi.mock('$app/state', () => ({
 	page: {
-		subscribe: (fn: (v: { url: { pathname: string } }) => void) => {
-			fn({ url: { pathname: mocks.route.pathname } });
-			return () => {};
+		get url() {
+			return { pathname: mocks.route.pathname };
 		}
 	}
 }));
-vi.mock('$lib/stores/auth', () => ({
+vi.mock('#lib/stores/auth.ts', () => ({
 	auth: {
 		subscribe: (fn: (s: typeof mocks.authState) => void) => {
 			fn(mocks.authState);
@@ -59,13 +58,13 @@ vi.mock('$lib/stores/auth', () => ({
 		setUser: vi.fn()
 	}
 }));
-vi.mock('$lib/stores/demo', () => ({
+vi.mock('#lib/stores/demo.ts', () => ({
 	// Per-test controllable: the demo banner test flips this on.
 	probeDemoMode: vi.fn(() => Promise.resolve(mocks.demoMode.on))
 }));
 // serverVersion: pinned value so the footer line is deterministic (the real
 // store fetches /health once per session — covered by the login page tests).
-vi.mock('$lib/stores/serverVersion', () => ({
+vi.mock('#lib/stores/serverVersion.ts', () => ({
 	serverVersion: {
 		subscribe: (fn: (v: string) => void) => {
 			fn('v1.2.3-test');
@@ -74,7 +73,7 @@ vi.mock('$lib/stores/serverVersion', () => ({
 	},
 	loadServerVersion: vi.fn()
 }));
-vi.mock('$lib/stores/passwordPolicy', () => ({
+vi.mock('#lib/stores/passwordPolicy.ts', () => ({
 	ensurePasswordPolicyLoaded: vi.fn(() => Promise.resolve()),
 	passwordPolicy: {
 		subscribe: (fn: (v: Record<string, unknown>) => void) => {
@@ -85,7 +84,7 @@ vi.mock('$lib/stores/passwordPolicy', () => ({
 }));
 // NotificationBell (sidebar footer) polls /notification/logs on mount; its
 // undefined-shape failure path is caught internally, so a bare resolve is fine.
-vi.mock('$lib/api/client', () => ({
+vi.mock('#lib/api/client.ts', () => ({
 	api: {
 		get: vi.fn(() => Promise.resolve(undefined)),
 		post: vi.fn(() => Promise.resolve(undefined)),

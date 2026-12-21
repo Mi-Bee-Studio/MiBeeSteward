@@ -10,8 +10,8 @@
 
 <script lang="ts">
 	import { Sun, Moon } from '@lucide/svelte';
-	import { browser } from '$app/environment';
-	import { m } from '$lib/i18n-paraglide';
+	import { browser } from '$app/env';
+	import { m } from '#lib/i18n-paraglide.ts';
 
 	function getInitialDark(): boolean {
 		const stored = localStorage.getItem('theme');

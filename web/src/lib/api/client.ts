@@ -42,9 +42,9 @@ function authHeaders(isStateChanging: boolean): Record<string, string> {
 }
 
 import { goto } from '$app/navigation';
-import { auth } from '$lib/stores/auth';
-import { getErrorMessage } from '$lib/utils/error';
-import { m } from '$lib/i18n-paraglide';
+import { auth } from '#lib/stores/auth.ts';
+import { getErrorMessage } from '#lib/utils/error.ts';
+import { m } from '#lib/i18n-paraglide.ts';
 
 // API base path. Defaults to the same-origin /api/v1 prefix (the SPA is served
 // by the Go binary, so same-origin is the norm). Override with

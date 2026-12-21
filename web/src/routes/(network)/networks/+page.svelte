@@ -9,24 +9,24 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { auth } from '$lib/stores/auth';
-	import { m } from '$lib/i18n-paraglide';
-	import { formatDateTime } from '$lib/utils';
+	import { api } from '#lib/api/client.ts';
+	import { auth } from '#lib/stores/auth.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { formatDateTime } from '#lib/utils/index.ts';
 	import { onMount } from 'svelte';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { html } from '$lib/utils/index';
-	import { networkSchema, validateField, validateForm } from '$lib/utils/validation';
-	import { addToast } from '$lib/stores/toast';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { html } from '#lib/utils/index.ts';
+	import { networkSchema, validateField, validateForm } from '#lib/utils/validation.ts';
+	import { addToast } from '#lib/stores/toast.ts';
 
-	import Modal from '$lib/components/Modal.svelte';
-	import LoadingButton from '$lib/components/LoadingButton.svelte';
-	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import DataTable from '$lib/components/DataTable.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import LoadingButton from '#lib/components/LoadingButton.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import DataTable from '#lib/components/DataTable.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { Network as NetworkIcon, Route as RouteIcon } from '@lucide/svelte';
-	import type { Network, Subnet } from '$lib/types';
+	import type { Network, Subnet } from '#lib/types/index.ts';
 
 	let networks = $state<Network[]>([]);
 	let subnets = $state<Subnet[]>([]);

@@ -34,16 +34,16 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount, onDestroy } from 'svelte';
-	import { getErrorMessage } from '$lib/utils/error';
+	import { getErrorMessage } from '#lib/utils/error.ts';
 	import { goto } from '$app/navigation';
-	import { resolveToken } from '$lib/utils/cssVar';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import TopologyCanvas2D from '$lib/components/TopologyCanvas2D.svelte';
-	import type { TopologyGraph } from '$lib/types';
+	import { resolveToken } from '#lib/utils/cssVar.ts';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import TopologyCanvas2D from '#lib/components/TopologyCanvas2D.svelte';
+	import type { TopologyGraph } from '#lib/types/index.ts';
 	import {
 		buildGraph,
 		LAYER_ORDER,
@@ -63,8 +63,8 @@
 		type GraphNode,
 		type GraphLink,
 		type TopoLayer
-	} from '$lib/utils/topologyGraph';
-	import { layerLabel, bucketLabel, typeLabel, deviceType, formatAge } from '$lib/utils/topologyLabels';
+	} from '#lib/utils/topologyGraph.ts';
+	import { layerLabel, bucketLabel, typeLabel, deviceType, formatAge } from '#lib/utils/topologyLabels.ts';
 	import { Share2, X, Settings2 } from '@lucide/svelte';
 
 	let {

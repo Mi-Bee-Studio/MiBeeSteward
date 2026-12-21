@@ -17,10 +17,10 @@ const { logoutSpy, gotoSpy } = vi.hoisted(() => ({
 	logoutSpy: vi.fn(),
 	gotoSpy: vi.fn()
 }));
-vi.mock('$lib/stores/auth', () => ({ auth: { logout: logoutSpy } }));
+vi.mock('#lib/stores/auth.ts', () => ({ auth: { logout: logoutSpy } }));
 vi.mock('$app/navigation', () => ({ goto: gotoSpy }));
 
-import { api, ApiError, SessionExpiredError } from '$lib/api/client';
+import { api, ApiError, SessionExpiredError } from '#lib/api/client.ts';
 
 // Build a fetch Response without coupling to the full Response API.
 function jsonResponse(body: unknown, init: { status: number }): Response {
