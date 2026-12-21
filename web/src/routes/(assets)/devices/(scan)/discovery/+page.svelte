@@ -12,16 +12,16 @@
      "find devices" entry points live under the Devices → scan tab group. The
      standalone /discovery route now redirects here. Content is unchanged. -->
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount, onDestroy } from 'svelte';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { discoveryOutcomeBadge, onOffBadge } from '$lib/utils/badges';
-	import { formatDateTime as formatTime } from '$lib/utils/index';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { discoveryOutcomeBadge, onOffBadge } from '#lib/utils/badges.ts';
+	import { formatDateTime as formatTime } from '#lib/utils/index.ts';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { Radar as RadarIcon } from '@lucide/svelte';
-	import type { DiscoveryStatus, DiscoveryStats } from '$lib/types';
+	import type { DiscoveryStatus, DiscoveryStats } from '#lib/types/index.ts';
 
 	let status = $state<DiscoveryStatus | null>(null);
 	let loading = $state(true);

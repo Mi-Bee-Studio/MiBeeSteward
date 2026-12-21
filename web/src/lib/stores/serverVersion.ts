@@ -19,7 +19,7 @@
  */
 
 import { writable } from 'svelte/store';
-import { api } from '$lib/api/client';
+import { api } from '#lib/api/client.ts';
 
 const { subscribe, set } = writable('');
 

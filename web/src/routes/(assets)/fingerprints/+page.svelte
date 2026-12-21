@@ -10,14 +10,14 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount } from 'svelte';
-	import { addToast } from '$lib/stores/toast';
-	import { getErrorMessage } from '$lib/utils/error';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-	import Modal from '$lib/components/Modal.svelte';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import Modal from '#lib/components/Modal.svelte';
 	import { RefreshCw, FileCode2, Copy, Download, Check, Fingerprint, Wand2 } from '@lucide/svelte';
 
 	interface UnidentifiedDevice {

@@ -9,10 +9,10 @@
 -->
 
 <script lang="ts">
-	import { m } from '$lib/i18n-paraglide';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { X, Plus, LoaderCircle } from '@lucide/svelte';
-	import { addToast } from '$lib/stores/toast';
-	import { getErrorMessage } from '$lib/utils/error';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
 
 	let {
 		labels = {},

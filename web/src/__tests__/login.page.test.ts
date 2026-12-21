@@ -34,8 +34,8 @@ const authMock = vi.hoisted(() => {
 		}
 	};
 });
-vi.mock('$lib/stores/auth', () => ({ auth: authMock.auth }));
-vi.mock('$lib/api/client', () => ({
+vi.mock('#lib/stores/auth.ts', () => ({ auth: authMock.auth }));
+vi.mock('#lib/api/client.ts', () => ({
 	api: {
 		get: vi.fn(() => Promise.resolve(undefined)),
 		post: vi.fn(() => Promise.resolve(undefined)),
@@ -50,7 +50,7 @@ vi.mock('$lib/api/client', () => ({
 
 // login page must be imported AFTER the vi.mock calls so the mocks take effect.
 import Login from '../routes/login/+page.svelte';
-import { api } from '$lib/api/client';
+import { api } from '#lib/api/client.ts';
 import { goto } from '$app/navigation';
 
 describe('Login page', () => {

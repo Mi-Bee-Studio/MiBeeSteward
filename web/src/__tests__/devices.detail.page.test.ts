@@ -99,20 +99,23 @@ const mocks = vi.hoisted(() => {
 	return { route, device, probeTargets, diagnosis };
 });
 
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));vi.mock('$app/stores', () => ({
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$app/state', () => ({
 	page: {
-		subscribe: (fn: (v: { params: { id: string }; url: { search: string } }) => void) => {
-			fn({ params: { id: mocks.route.id }, url: { search: mocks.route.search } });
-			return () => {};
+		get params() {
+			return { id: mocks.route.id };
+		},
+		get url() {
+			return { search: mocks.route.search };
 		}
 	}
 }));
-vi.mock('$lib/charts/echarts', () => ({
+vi.mock('#lib/charts/echarts.ts', () => ({
 	echarts: {
 		init: vi.fn(() => ({ setOption: vi.fn(), dispose: vi.fn(), resize: vi.fn() }))
 	}
 }));
-vi.mock('$lib/api/client', () => ({
+vi.mock('#lib/api/client.ts', () => ({
 	api: {
 		// Route by path: the device itself, its heartbeat endpoints, and the
 		// onMount systems/configs probes. ORDER MATTERS: the bare /devices/1

@@ -11,7 +11,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { Search, X, ChevronUp, ChevronDown, Inbox } from '@lucide/svelte';
-	import { m } from '$lib/i18n-paraglide';
+	import { m } from '#lib/i18n-paraglide.ts';
 
 	interface Column {
 		key: string;
@@ -28,7 +28,7 @@
 		 * `<` is an XSS vector.
 		 *
 		 * Build the string with the `html` tagged-template helper
-		 * (`$lib/utils/index`): it auto-escapes interpolations while leaving
+		 * (`#lib/utils/index`): it auto-escapes interpolations while leaving
 		 * markup intact, so the safe default is also the easy one:
 		 *   render: (row) => html`<span class="font-medium">${row.name}</span>`
 		 * Raw string concatenation is allowed only if the caller escapes each

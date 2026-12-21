@@ -5,17 +5,17 @@
 	 * documents and sightings — plus the manual archive actions.
 	 */
 	import { onMount } from 'svelte';
-	import { m } from '$lib/i18n-paraglide';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { page as pageStore } from '$app/state';
-	import { addToast } from '$lib/stores/toast';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import { addToast } from '#lib/stores/toast.ts';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import {
 		getDossier,
 		restoreDevice,
 		putArchiveSettings,
 		type DossierEntry
-	} from '$lib/api/archiveTags';
+	} from '#lib/api/archiveTags.ts';
 
 	let entries = $state<DossierEntry[]>([]);
 	let loading = $state(true);

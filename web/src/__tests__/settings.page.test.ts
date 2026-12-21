@@ -37,7 +37,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$lib/stores/auth', () => ({
+vi.mock('#lib/stores/auth.ts', () => ({
 	auth: {
 		subscribe: (fn: (s: typeof mocks.authState) => void) => {
 			fn(mocks.authState);
@@ -48,14 +48,14 @@ vi.mock('$lib/stores/auth', () => ({
 		setUser: vi.fn()
 	}
 }));
-vi.mock('$lib/stores/toast', () => ({
+vi.mock('#lib/stores/toast.ts', () => ({
 	addToast: vi.fn()
 }));
 
 // GET routing: the hub fires /auth/profile + /auth/2fa/status on mount; the
 // fingerprint section fires /fingerprints on first expansion. The other
 // sections' data loads only when opened, so their endpoints resolve empty.
-vi.mock('$lib/api/client', () => ({
+vi.mock('#lib/api/client.ts', () => ({
 	api: {
 		get: vi.fn((url: string) => {
 			if (url === '/auth/profile') {
@@ -103,7 +103,7 @@ vi.mock('$lib/api/client', () => ({
 }));
 
 import Settings from '../routes/(admin)/settings/+page.svelte';
-import { api } from '$lib/api/client';
+import { api } from '#lib/api/client.ts';
 import { load as loadFingerprintsRedirect } from '../routes/(admin)/settings/fingerprints/+page';
 import { load as loadNotificationsRedirect } from '../routes/(admin)/settings/notifications/+page';
 import { load as loadSnmpRedirect } from '../routes/(admin)/settings/snmp-credentials/+page';

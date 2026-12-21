@@ -11,7 +11,7 @@ import {
 	cronForPresetKey,
 	normalizeCron,
 	presetKeyForCron
-} from '$lib/utils/cron';
+} from '#lib/utils/cron.ts';
 
 describe('cron presets', () => {
 	it('every preset round-trips: preset key → cron → same key', () => {

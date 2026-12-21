@@ -9,19 +9,19 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
-	import { html, sanitizeUrl } from '$lib/utils';
-	import { renderMarkdown } from '$lib/utils/markdown';
-	import type { HtmlString } from '$lib/utils/html';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { addToast } from '$lib/stores/toast';
-	import Modal from '$lib/components/Modal.svelte';
-	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import DataTable from '$lib/components/DataTable.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
+	import { api } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { html, sanitizeUrl } from '#lib/utils/index.ts';
+	import { renderMarkdown } from '#lib/utils/markdown.ts';
+	import type { HtmlString } from '#lib/utils/html.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { addToast } from '#lib/stores/toast.ts';
+	import Modal from '#lib/components/Modal.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import DataTable from '#lib/components/DataTable.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
 	import { LoaderCircle } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 

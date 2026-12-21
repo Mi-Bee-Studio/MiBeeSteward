@@ -9,7 +9,7 @@
  */
 
 import { writable } from 'svelte/store';
-import { m } from '$lib/i18n-paraglide';
+import { m } from '#lib/i18n-paraglide.ts';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 

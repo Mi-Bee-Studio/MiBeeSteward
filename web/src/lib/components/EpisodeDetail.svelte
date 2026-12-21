@@ -10,8 +10,8 @@
 -->
 
 <script lang="ts">
-	import { m } from '$lib/i18n-paraglide';
-	import type { ProbeQualityEpisode } from '$lib/types';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import type { ProbeQualityEpisode } from '#lib/types/index.ts';
 
 	let { episode }: { episode: ProbeQualityEpisode } = $props();
 

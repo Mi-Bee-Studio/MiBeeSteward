@@ -11,29 +11,29 @@
 <script lang="ts">
 import { onMount } from 'svelte';
 import { writable } from 'svelte/store';
-import Chart from '$lib/components/Chart.svelte';
-import DashboardWidget from '$lib/components/DashboardWidget.svelte';
-import WidgetPicker from '$lib/components/WidgetPicker.svelte';
-import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-import Modal from '$lib/components/Modal.svelte';
-import NetworkSuggestModal from '$lib/components/NetworkSuggestModal.svelte';
-import OnboardingChecklist from '$lib/components/OnboardingChecklist.svelte';
-import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-import EmptyState from '$lib/components/EmptyState.svelte';
-import { browser } from '$app/environment';
-import { api } from '$lib/api/client';
-import { m } from '$lib/i18n-paraglide';
-import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '$lib/charts/chart3d';
+import Chart from '#lib/components/Chart.svelte';
+import DashboardWidget from '#lib/components/DashboardWidget.svelte';
+import WidgetPicker from '#lib/components/WidgetPicker.svelte';
+import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+import Modal from '#lib/components/Modal.svelte';
+import NetworkSuggestModal from '#lib/components/NetworkSuggestModal.svelte';
+import OnboardingChecklist from '#lib/components/OnboardingChecklist.svelte';
+import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+import EmptyState from '#lib/components/EmptyState.svelte';
+import { browser } from '$app/env';
+import { api } from '#lib/api/client.ts';
+import { m } from '#lib/i18n-paraglide.ts';
+import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '#lib/charts/chart3d.ts';
 	import { Plus, RotateCw, Puzzle, BarChart3, AlertTriangle, CheckCircle2, Radar, CircleHelp } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
-	import { formatDuration } from '$lib/utils/format';
-	import { addToast } from '$lib/stores/toast';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { scanRunStatusBadge } from '$lib/utils/badges';
-	import { formatTime } from '$lib/utils/index';
-	import { auth } from '$lib/stores/auth';
-	import type { EChartsOption } from '$lib/charts/echarts';
-	import type { DashboardListItem, DashboardWidgetConfig, ProbeQualityReport } from '$lib/types';
+	import { formatDuration } from '#lib/utils/format.ts';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { scanRunStatusBadge } from '#lib/utils/badges.ts';
+	import { formatTime } from '#lib/utils/index.ts';
+	import { auth } from '#lib/stores/auth.ts';
+	import type { EChartsOption } from '#lib/charts/echarts.ts';
+	import type { DashboardListItem, DashboardWidgetConfig, ProbeQualityReport } from '#lib/types/index.ts';
 
 	interface DeviceStats {
 		by_status: { online: number; offline: number; unknown: number };
@@ -115,7 +115,7 @@ import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '$lib/chart
 		total: number;
 	}
 
-	// DashboardConfig is the shared API shape (from $lib/types). The route
+	// DashboardConfig is the shared API shape (from #lib/types/index.ts). The route
 	// keeps a local alias so the DashboardConfigsResponse + editingWidget types
 	// read naturally, and WidgetState extends it with runtime UI fields (#71).
 	type DashboardConfig = DashboardWidgetConfig;

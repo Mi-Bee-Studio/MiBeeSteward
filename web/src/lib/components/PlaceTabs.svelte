@@ -20,13 +20,13 @@
   are linkable, survive reload, and the browser back button walks them.
 -->
 <script lang="ts">
-	import { page } from '$app/stores';
-	import type { PlaceTab } from '$lib/components/placeTabs';
+	import { page } from '$app/state';
+	import type { PlaceTab } from '#lib/components/placeTabs.ts';
 
 	let { tabs }: { tabs: PlaceTab[] } = $props();
 
 	function isActive(tab: PlaceTab): boolean {
-		const pathname = $page.url.pathname;
+		const pathname = page.url.pathname;
 		if (tab.exact) return pathname === tab.path || pathname === tab.path + '/';
 		if (pathname === tab.path || pathname.startsWith(tab.path + '/')) return true;
 		return (tab.also ?? []).some((p) => pathname === p || pathname.startsWith(p + '/'));

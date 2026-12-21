@@ -10,12 +10,12 @@
  */
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { bestLocalNetwork } from '$lib/utils/netSuggest';
-import type { NetworkSuggestReport } from '$lib/utils/netSuggest';
+import { bestLocalNetwork } from '#lib/utils/netSuggest.ts';
+import type { NetworkSuggestReport } from '#lib/utils/netSuggest.ts';
 
 const apiGet = vi.fn();
 
-vi.mock('$lib/api/client', () => ({
+vi.mock('#lib/api/client.ts', () => ({
 	api: { get: (...args: unknown[]) => apiGet(...args) }
 }));
 

@@ -16,7 +16,7 @@ import type {
 	GraphLink,
 	TokenColor,
 	TopoLayer
-} from '$lib/utils/topologyGraph';
+} from '#lib/utils/topologyGraph.ts';
 import {
 	LAYER_COLORS,
 	typeFillColor,
@@ -30,7 +30,7 @@ import {
 	searchHighlightSet,
 	splitOrphans,
 	unknownNeighborStubs
-} from '$lib/utils/topologyGraph';
+} from '#lib/utils/topologyGraph.ts';
 
 /**
  * Pure 3D scene spec for the topology renderer (#635 PR2).

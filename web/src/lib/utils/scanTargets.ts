@@ -9,7 +9,7 @@
  * LICENSE-COMMERCIAL.md.
  */
 
-import { m } from '$lib/i18n-paraglide';
+import { m } from '#lib/i18n-paraglide.ts';
 
 // Local copies of the two syntax primitives (dotted-IPv4 shape + octet
 // range) so this module stays dependency-free — validation.ts delegates its

@@ -9,19 +9,19 @@
 -->
 
 <script lang="ts">
-	import { api, RequestCancelledError } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
-	import { addToast } from '$lib/stores/toast';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { validateScanTarget } from '$lib/utils/validation';
-	import { analyzeScanTarget, type ScanTargetInfo } from '$lib/utils/scanTargets';
-	import { bestLocalNetwork } from '$lib/utils/netSuggest';
+	import { api, RequestCancelledError } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { validateScanTarget } from '#lib/utils/validation.ts';
+	import { analyzeScanTarget, type ScanTargetInfo } from '#lib/utils/scanTargets.ts';
+	import { bestLocalNetwork } from '#lib/utils/netSuggest.ts';
 
-	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import PortListEditor from '$lib/components/scanner/PortListEditor.svelte';
-	import { portTemplates } from '$lib/portTemplates';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import PortListEditor from '#lib/components/scanner/PortListEditor.svelte';
+	import { portTemplates } from '#lib/portTemplates.ts';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
 	import { LoaderCircle, Radar, CircleStop, ChevronRight } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 

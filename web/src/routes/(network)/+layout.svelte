@@ -21,10 +21,10 @@
   rather than a blank page.
 -->
 <script lang="ts">
-	import { m } from '$lib/i18n-paraglide';
-	import { auth } from '$lib/stores/auth';
-	import PlaceTabs from '$lib/components/PlaceTabs.svelte';
-	import type { PlaceTab } from '$lib/components/placeTabs';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { auth } from '#lib/stores/auth.ts';
+	import PlaceTabs from '#lib/components/PlaceTabs.svelte';
+	import type { PlaceTab } from '#lib/components/placeTabs.ts';
 	import type { Snippet } from 'svelte';
 
 	let { children }: { children: Snippet } = $props();

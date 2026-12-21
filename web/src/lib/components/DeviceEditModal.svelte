@@ -16,15 +16,15 @@
      source of truth for the device field set + validation. -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import Modal from '$lib/components/Modal.svelte';
-	import LoadingButton from '$lib/components/LoadingButton.svelte';
-	import { m } from '$lib/i18n-paraglide';
-	import { addToast } from '$lib/stores/toast';
-	import { tagDisplayName } from '$lib/api/archiveTags';
-	import type { Device } from '$lib/types';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { deviceSchema, validateField, validateForm } from '$lib/utils/validation';
+	import { api } from '#lib/api/client.ts';
+	import Modal from '#lib/components/Modal.svelte';
+	import LoadingButton from '#lib/components/LoadingButton.svelte';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { tagDisplayName } from '#lib/api/archiveTags.ts';
+	import type { Device } from '#lib/types/index.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { deviceSchema, validateField, validateForm } from '#lib/utils/validation.ts';
 	import { untrack } from 'svelte';
 
 	let {

@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest';
 // REAL echarts barrel (no mock): proves the custom series is registered by
 // the app's echarts.use([...]) — a setOption with type:'custom' must not
 // throw (the dashboard 3D builders' contract, #741).
-import { echarts } from '$lib/charts/echarts';
+import { echarts } from '#lib/charts/echarts.ts';
 
 describe('echarts custom series registration (#741)', () => {
 	it('accepts a custom-series option without throwing', () => {

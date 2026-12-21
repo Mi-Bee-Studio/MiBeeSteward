@@ -18,7 +18,7 @@
  */
 
 import { get, writable } from 'svelte/store';
-import { api } from '$lib/api/client';
+import { api } from '#lib/api/client.ts';
 
 export interface PasswordPolicy {
 	min_length: number;

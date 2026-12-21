@@ -9,7 +9,7 @@
  * for use cases the AGPL does not accommodate; see LICENSE-COMMERCIAL.md.
  */
 
-import type { TopologyGraph, TopoNode, TopoEdge } from '$lib/types';
+import type { TopologyGraph, TopoNode, TopoEdge } from '#lib/types/index.ts';
 
 /**
  * Topology graph builder for the force-directed visualization (issue #136).

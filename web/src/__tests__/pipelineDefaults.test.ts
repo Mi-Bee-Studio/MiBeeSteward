@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { backendDefaultPipeline } from '$lib/utils/pipelineDefaults';
+import { backendDefaultPipeline } from '#lib/utils/pipelineDefaults.ts';
 
 // Pins the frontend's pre-filled pipeline to the backend's
 // DefaultPipelineConfig (internal/domain/scanner.go) — the mismatch this

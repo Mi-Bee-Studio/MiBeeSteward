@@ -19,8 +19,8 @@
   gated the same way, so a non-admin never reaches these paths.
 -->
 <script lang="ts">
-	import { m } from '$lib/i18n-paraglide';
-	import { page } from '$app/stores';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { page } from '$app/state';
 	import type { Snippet } from 'svelte';
 
 	let { children }: { children: Snippet } = $props();
@@ -33,7 +33,7 @@
 	];
 
 	function isActive(path: string): boolean {
-		return $page.url.pathname === path || $page.url.pathname.startsWith(path + '/');
+		return page.url.pathname === path || page.url.pathname.startsWith(path + '/');
 	}
 </script>
 

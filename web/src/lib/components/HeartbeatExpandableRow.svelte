@@ -9,16 +9,16 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { addToast } from '$lib/stores/toast';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { formatDateTime as formatTime } from '$lib/utils/index';
-	import Chart from '$lib/components/Chart.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import type { EChartsOption } from '$lib/charts/echarts';
-	import { m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { formatDateTime as formatTime } from '#lib/utils/index.ts';
+	import Chart from '#lib/components/Chart.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import type { EChartsOption } from '#lib/charts/echarts.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { LoaderCircle, HeartPulse } from '@lucide/svelte';
-	import type { HeartbeatConfig, HeartbeatResult, ProbeResultStatus } from '$lib/types';
+	import type { HeartbeatConfig, HeartbeatResult, ProbeResultStatus } from '#lib/types/index.ts';
 
 	let {
 		deviceId,

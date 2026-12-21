@@ -10,7 +10,7 @@
 
 <script lang="ts">
 	import Modal from './Modal.svelte';
-	import { m } from '$lib/i18n-paraglide';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { LoaderCircle } from '@lucide/svelte';
 
 	let {

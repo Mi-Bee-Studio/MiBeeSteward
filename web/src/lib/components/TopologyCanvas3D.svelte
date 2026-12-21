@@ -38,11 +38,11 @@
 
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { m } from '$lib/i18n-paraglide';
-	import { resolveToken } from '$lib/utils/cssVar';
-	import { escapeHtml } from '$lib/utils';
-	import { typeLabel, deviceType } from '$lib/utils/topologyLabels';
-	import type { TopologyGraph } from '$lib/types';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { resolveToken } from '#lib/utils/cssVar.ts';
+	import { escapeHtml } from '#lib/utils/index.ts';
+	import { typeLabel, deviceType } from '#lib/utils/topologyLabels.ts';
+	import type { TopologyGraph } from '#lib/types/index.ts';
 	import {
 		buildGraph,
 		recommendedForceParams,
@@ -52,8 +52,8 @@
 		type GraphNode,
 		type GraphLink,
 		type TopoLayer
-	} from '$lib/utils/topologyGraph';
-	import { buildTopologyScene, layerY, seedPosition, type SceneNodeSpec } from '$lib/utils/topology3dLayout';
+	} from '#lib/utils/topologyGraph.ts';
+	import { buildTopologyScene, layerY, seedPosition, type SceneNodeSpec } from '#lib/utils/topology3dLayout.ts';
 	import * as THREE from 'three';
 	import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 	import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';

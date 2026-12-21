@@ -10,11 +10,11 @@
 
 <script lang="ts">
 	import Modal from './Modal.svelte';
-	import { m } from '$lib/i18n-paraglide';
-	import { addToast } from '$lib/stores/toast';
-	import type { TLSPortCerts, CertificateInfo } from '$lib/types';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { addToast } from '#lib/stores/toast.ts';
+	import type { TLSPortCerts, CertificateInfo } from '#lib/types/index.ts';
 	import { ShieldCheck, ShieldAlert, ShieldX, Copy, Check, ChevronDown } from '@lucide/svelte';
-	import { certStatus as statusOf, certDayDelta as dayDelta, fmtFingerprint } from '$lib/utils/certs';
+	import { certStatus as statusOf, certDayDelta as dayDelta, fmtFingerprint } from '#lib/utils/certs.ts';
 
 	type Status = ReturnType<typeof statusOf>;
 
@@ -64,7 +64,7 @@
 	}
 
 	// Expiry classification (statusOf) and day-delta (dayDelta) come from
-	// $lib/utils/certs so the detail-page TLS sub-panel and this modal share
+	// #lib/utils/certs.ts so the detail-page TLS sub-panel and this modal share
 	// one source of truth for the 15-day warning window + error cases.
 
 	// Format an ISO 8601 string as a locale-friendly YYYY-MM-DD for display.
@@ -105,7 +105,7 @@
 		return parts.join(', ') || '—';
 	}
 
-	// fmtFingerprint comes from $lib/utils/certs (shared with the detail page).
+	// fmtFingerprint comes from #lib/utils/certs.ts (shared with the detail page).
 
 	let status = $derived(statusOf(portCerts));
 </script>

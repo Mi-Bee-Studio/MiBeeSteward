@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { renderMarkdown } from '$lib/utils/markdown';
+import { renderMarkdown } from '#lib/utils/markdown.ts';
 
 describe('renderMarkdown', () => {
 	it('renders GFM structure (headings, lists, code, tables)', () => {

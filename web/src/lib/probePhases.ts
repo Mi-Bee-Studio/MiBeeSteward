@@ -2,7 +2,7 @@
 // into the stacked-chart shapes the results modal renders. Kept side-effect
 // free (and UI-framework free) so the stacking math is unit-testable.
 
-import type { ProbePhaseRow } from '$lib/types';
+import type { ProbePhaseRow } from '#lib/types/index.ts';
 
 /** The ms stages a stacked bar can carry, in draw order (bottom → top). */
 export const PHASE_STAGES = ['dns', 'connect', 'tls', 'ttfb'] as const;

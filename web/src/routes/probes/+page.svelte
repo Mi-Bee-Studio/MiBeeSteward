@@ -10,11 +10,11 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { auth } from '$lib/stores/auth';
-	import { m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { auth } from '#lib/stores/auth.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount, onDestroy } from 'svelte';
-	import { getErrorMessage } from '$lib/utils/error';
+	import { getErrorMessage } from '#lib/utils/error.ts';
 	import {
 		html,
 		escapeAttr,
@@ -22,19 +22,19 @@
 		formatClockTime,
 		formatDateTime as formatTime,
 		formatShortDate
-	} from '$lib/utils/index';
-	import { probeTargetSchema, validateField, validateForm } from '$lib/utils/validation';
-	import { addToast } from '$lib/stores/toast';
+	} from '#lib/utils/index.ts';
+	import { probeTargetSchema, validateField, validateForm } from '#lib/utils/validation.ts';
+	import { addToast } from '#lib/stores/toast.ts';
 
-	import Modal from '$lib/components/Modal.svelte';
-	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import EpisodeDetail from '$lib/components/EpisodeDetail.svelte';
-	import DataTable from '$lib/components/DataTable.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import CertificateModal from '$lib/components/CertificateModal.svelte';
-	import Chart from '$lib/components/Chart.svelte';
-	import type { EChartsOption } from '$lib/charts/echarts';
+	import Modal from '#lib/components/Modal.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import EpisodeDetail from '#lib/components/EpisodeDetail.svelte';
+	import DataTable from '#lib/components/DataTable.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import CertificateModal from '#lib/components/CertificateModal.svelte';
+	import Chart from '#lib/components/Chart.svelte';
+	import type { EChartsOption } from '#lib/charts/echarts.ts';
 	import { Activity as ActivityIcon, ChevronDown, Info, Search } from '@lucide/svelte';
 
 	import type {
@@ -63,17 +63,17 @@
 		TLSPortCerts,
 		DeviceCertificatesResponse,
 		Network
-	} from '$lib/types';
-	import { certDayDelta } from '$lib/utils/certs';
-	import { probeCategory, PROBE_CATEGORIES } from '$lib/utils/probes';
-	import type { ProbeCategory } from '$lib/utils/probes';
+	} from '#lib/types/index.ts';
+	import { certDayDelta } from '#lib/utils/certs.ts';
+	import { probeCategory, PROBE_CATEGORIES } from '#lib/utils/probes.ts';
+	import type { ProbeCategory } from '#lib/utils/probes.ts';
 	import {
 		PHASE_STAGES,
 		hasPhaseData,
 		phaseTracks,
 		stageData,
 		ttlData
-	} from '$lib/probePhases';
+	} from '#lib/probePhases.ts';
 	import {
 		type HealthKey,
 		type PathGroupRow,
@@ -82,7 +82,7 @@
 		groupPathsByTarget,
 		healthSegments,
 		latencyHeat
-	} from '$lib/utils/probeOverview';
+	} from '#lib/utils/probeOverview.ts';
 
 	// --- State ---
 	let targets = $state<ProbeTarget[]>([]);
@@ -254,7 +254,7 @@
 	// --- Category sections (#613): the list groups into three collapsible
 	// sections in a fixed order — LAN (device-bound / auto targets), external
 	// business (manual, unbound), egress quality (source=system matrix). The
-	// derivation lives in $lib/utils/probes so it stays aligned with the
+	// derivation lives in #lib/utils/probes.ts so it stays aligned with the
 	// backend's TargetCategory.
 	interface CategorySection {
 		key: ProbeCategory;
