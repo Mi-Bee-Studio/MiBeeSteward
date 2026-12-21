@@ -82,7 +82,7 @@ func runCenterGatewayProbes(cfg *config.Config, settingsSvc *service.SettingsSer
 			logger.Debug("center gateway probe: no local interface in network", "network", n.Name, "cidr", cidr)
 			continue
 		}
-		res := probe.ProbeNATMapping(src, servers, 2*time.Second)
+		res := probe.NATMapping(src, servers, 2*time.Second)
 		if res.Mapping == "" && res.PublicIP == "" {
 			logger.Info("center gateway probe: no evidence", "network", n.Name, "source_ip", src,
 				"servers_seen", res.ServersSeen, "note", res.Note)

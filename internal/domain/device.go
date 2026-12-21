@@ -126,18 +126,18 @@ type CreateDeviceRequest struct {
 }
 
 type UpdateDeviceRequest struct {
-	Name           *string `json:"name,omitempty"`
-	Type           *string `json:"type,omitempty"`
-	Brand          *string `json:"brand,omitempty"`
-	Model          *string `json:"model,omitempty"`
-	Location       *string `json:"location,omitempty"`
-	Purpose        *string `json:"purpose,omitempty"`
-	Description    *string `json:"description,omitempty"`
-	IPAddress      *string `json:"ip_address,omitempty"`
-	MACAddress     *string `json:"mac_address,omitempty"`
+	Name        *string `json:"name,omitempty"`
+	Type        *string `json:"type,omitempty"`
+	Brand       *string `json:"brand,omitempty"`
+	Model       *string `json:"model,omitempty"`
+	Location    *string `json:"location,omitempty"`
+	Purpose     *string `json:"purpose,omitempty"`
+	Description *string `json:"description,omitempty"`
+	IPAddress   *string `json:"ip_address,omitempty"`
+	MACAddress  *string `json:"mac_address,omitempty"`
 	// NetworkID optionally moves the device to another logical network.
 	// nil = leave unchanged; 0 = clear the assignment.
-	NetworkID *int64 `json:"network_id,omitempty"`
+	NetworkID      *int64  `json:"network_id,omitempty"`
 	SerialNumber   *string `json:"serial_number,omitempty"`
 	PurchaseDate   *string `json:"purchase_date,omitempty"`
 	WarrantyExpiry *string `json:"warranty_expiry,omitempty"`

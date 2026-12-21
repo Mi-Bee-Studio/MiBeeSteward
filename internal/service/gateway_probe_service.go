@@ -103,18 +103,7 @@ func (s *AgentCommandService) IngestGatewayProbe(ctx context.Context, commandID 
 		slog.Debug("gateway probe: no network for agent", "agent_id", cmd.AgentID)
 		return nil
 	}
-	if aerr := s.AttachGatewayProfile(ctx, net.ID, GatewayProfileInput{
-		CheckedAt:       report.CheckedAt,
-		UpnpAvailable:   report.UpnpAvailable,
-		UpnpServer:      report.UpnpServer,
-		WanIP:           report.WanIP,
-		PortMappingOK:   report.PortMappingOK,
-		NATMapping:      report.NATMapping,
-		PublicIP:        report.PublicIP,
-		StunServersSeen: report.StunServersSeen,
-		HolePunchViable: report.HolePunchViable,
-		Note:            report.Note,
-	}); aerr != nil {
+	if aerr := s.AttachGatewayProfile(ctx, net.ID, GatewayProfileInput(report)); aerr != nil {
 		slog.Debug("gateway probe: attach failed", "network_id", net.ID, "error", aerr)
 		return nil
 	}

@@ -38,7 +38,7 @@ func TestPruneHistoricalJunk(t *testing.T) {
 
 	ghost := seedJunkDevice(t, db, "10.0.0.1", "", "offline", old, `{"scan_source":"scanner_v2","inferred_type":"other"}`)
 	recentGhost := seedJunkDevice(t, db, "10.0.0.2", "", "offline", time.Now().Add(-time.Hour), `{"scan_source":"scanner_v2","inferred_type":"other"}`)
-	real := seedJunkDevice(t, db, "real-host", "", "offline", old, `{"hostname":"real-host"}`)
+	realHost := seedJunkDevice(t, db, "real-host", "", "offline", old, `{"hostname":"real-host"}`)
 	dupOffline := seedJunkDevice(t, db, "dup-host", "", "offline", old, `{"scan_source":"scanner_v2"}`)
 	_ = seedJunkDevice(t, db, "dup-host", "aa:bb:cc:dd:ee:01", "online", time.Now(), `{"scan_source":"scanner_v2"}`)
 	_ = seedJunkDevice(t, db, "dup-host", "", "offline", old, `{}`)
@@ -55,5 +55,5 @@ func TestPruneHistoricalJunk(t *testing.T) {
 	require.NotNil(t, archived(ghost), "identity-less ghost archived")
 	require.Nil(t, archived(recentGhost), "a ghost offline for only one hour stays (six-hour shelf)")
 	require.NotNil(t, archived(dupOffline), "duplicate-hostname offline row archived")
-	require.Nil(t, archived(real), "real hostname evidence keeps the row")
+	require.Nil(t, archived(realHost), "real hostname evidence keeps the row")
 }
