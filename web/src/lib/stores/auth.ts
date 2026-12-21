@@ -16,6 +16,8 @@ interface User {
 	username: string;
 	email: string;
 	role: string;
+	/** Effective role capabilities delivered by login/profile (UI gating only). */
+	capabilities?: string[];
 	/** First-login forced password change flag (login response carries it). */
 	must_change_password?: boolean;
 }

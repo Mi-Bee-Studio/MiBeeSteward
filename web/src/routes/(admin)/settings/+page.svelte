@@ -28,6 +28,7 @@
 	import SecuritySettings from '#lib/components/settings/SecuritySettings.svelte';
 	import AIPrivacySettings from '#lib/components/settings/AIPrivacySettings.svelte';
 	import ProbeSettings from '#lib/components/settings/ProbeSettings.svelte';
+	import MetricsSourceSettings from '#lib/components/settings/MetricsSourceSettings.svelte';
 
 	// Accordion: one section open at a time — opening a section collapses the
 	// others; content renders in place (no navigation to sub-pages). Section
@@ -45,6 +46,7 @@
 		| 'security'
 		| 'ai-privacy'
 		| 'probes'
+		| 'metrics-source'
 		| 'language';
 	const SECTION_IDS: SectionId[] = [
 		'profile',
@@ -58,6 +60,7 @@
 		'security',
 		'ai-privacy',
 		'probes',
+		'metrics-source',
 		'language'
 	];
 	let openSection = $state<SectionId | null>('profile');
@@ -539,6 +542,11 @@ function handleCancel2FASetup() {
 			<ProbeSettings />
 		</AccordionSection>
 
+		<!-- Remote TSDB metrics source: Web-managed Prometheus/VictoriaMetrics -->
+		<AccordionSection id="metrics-source" title={m["metricsSource.Title"]()}
+			open={openSection === 'metrics-source'} onToggle={() => toggleSection('metrics-source')}>
+			<MetricsSourceSettings />
+		</AccordionSection>
 		<!-- Language section -->
 		<AccordionSection id="language" title={m["settings.Language"]()}
 			open={openSection === 'language'} onToggle={() => toggleSection('language')}>

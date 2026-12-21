@@ -145,6 +145,7 @@
 	import Pagination from '#lib/components/Pagination.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Chart from '#lib/components/Chart.svelte';
+	import DeviceMetricsSection from '#lib/components/DeviceMetricsSection.svelte';
 	import LabelEditor from '#lib/components/scanner/LabelEditor.svelte';
 	import CertificateModal from '#lib/components/CertificateModal.svelte';
 	import IdentityReviewPanel from '#lib/components/IdentityReviewPanel.svelte';
@@ -3198,6 +3199,20 @@
 		<pre class="config-text-view">{configDetail.config_text}</pre>
 	{/if}
 </Modal>
+
+<!-- Device metrics charts: node_exporter panels from the configured
+     remote TSDB, rendered only when the metrics source is enabled. Sits after
+     the inventory sections, before the modals. -->
+{#if device}
+	<div class="scan-info-panel mt-4">
+		<h3 class="scan-info-title">
+			<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 9 3 3 3-3 3 5"/></svg>
+			{m['deviceMetrics.Title']()}
+		</h3>
+		<p class="text-xs text-text-muted mb-3">{m['deviceMetrics.Desc']()}</p>
+		<DeviceMetricsSection deviceId={deviceId} />
+	</div>
+{/if}
 
 <!-- Config two-version compare Modal (#137): unified diff from /configs/diff. -->
 <Modal

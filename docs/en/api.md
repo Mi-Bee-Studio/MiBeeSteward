@@ -4382,6 +4382,49 @@ http_sd_configs:
 
 
 
+## Metrics Source (Remote TSDB)
+
+The Web-managed remote Prometheus/VictoriaMetrics (settings-center overlay key `metrics.source`) that device-detail-page node_exporter charts query against (**read-time queries, nothing stored locally**). Resolution precedence: **overlay (Web-saved) > YAML `dashboard.prometheus_url` (legacy fallback)** — an overlay row governs entirely; `enabled: false` there means explicitly OFF, not "fall back". Secrets (basic password / bearer token) are AES-GCM sealed at rest when `security.master_key` is set; without it they store plainly marked (the API only ever returns `has_secret`, never the value).
+
+### GET /api/v1/metrics-source
+
+**Authenticated** · `CapDashboardRead`
+
+Returns the masked settings (`settings.managed_by`: `overlay`/`yaml`/`""`) plus the latest connection-test outcome (`test`: `ok` / `at` / `latency_ms` / `version` / `message`).
+
+### PUT /api/v1/metrics-source
+
+**Authenticated** · `CapDashboardManage`
+
+Saves and runs an **inline connection test**. Body: `{enabled, kind: prometheus|victoriametrics, url, auth_type: none|basic|bearer, username?, secret?}`; an empty `secret` keeps the stored one, `auth_type: none` clears it. Response shape = GET.
+
+### POST /api/v1/metrics-source/test
+
+**Authenticated** · `CapDashboardManage`
+
+Sends an instant `up` query to the effective data source (identical API on Prometheus and VictoriaMetrics), best-effort version lookup attached. **A failed test is a RESULT, not an error** (HTTP 200 + `ok: false` + `message`); the outcome persists.
+
+### GET /api/v1/devices/{id}/metrics
+
+**Authenticated** · `CapDeviceRead` (device network-scope validated)
+
+Queries one device's node_exporter metric series:
+
+- `panel` (default `cpu`): `cpu` / `memory` / `disk` / `network`
+- `range` (default `1h`): `1h` / `6h` / `24h` / `7d` (step auto: 60s/5m/15m/1h)
+
+Instance matcher: the exact normalized `host:port` from the device's `node_exporter_url` when known; otherwise `IP(:port)?`. Response:
+
+```json
+{
+  "panel": "cpu", "unit": "percent", "range": "1h", "step_seconds": 60,
+  "status": "ok",
+  "series": [{"name": "br-lan", "points": [[1794400000, 12.3]]}]
+}
+```
+
+Structured empty states ride HTTP 200: `status: source_disabled` (source not enabled) or `no_exporter` (device without an exporter); `400` for bad panel/range; `502` when the remote is unreachable.
+
 ## Pagination
 
 

@@ -43,6 +43,15 @@ const (
 	// Copilot is the secret-free AI policy overlay. Provider API keys remain
 	// in YAML/environment only; this row never carries key material.
 	SettingCopilot = "copilot.settings"
+	// SettingMetricsSource is the Web-managed remote TSDB (Prometheus /
+	// VictoriaMetrics) the device-metrics views query. Value = JSON of
+	// MetricsSourceSettings. Presence of the row overrides the YAML
+	// dashboard.prometheus_url fallback entirely: enabled=false in the overlay
+	// means explicitly OFF, not "fall back".
+	SettingMetricsSource = "metrics.source"
+	// SettingMetricsSourceTest stores the latest TestConnection outcome so the
+	// settings UI can show link state without re-testing on every page load.
+	SettingMetricsSourceTest = "metrics.source.test"
 )
 
 // SettingsService is the runtime-editable settings overlay: system_settings

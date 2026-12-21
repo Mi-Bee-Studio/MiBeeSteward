@@ -346,6 +346,12 @@ prometheus:
   metrics_path: "/metrics"
 
 dashboard:
+  # Legacy YAML fallback for the remote TSDB data source. The RECOMMENDED way
+  # to configure the device-detail node_exporter charts is the Web UI:
+  # Settings → Metrics Source (settings-center overlay key metrics.source) —
+  # an overlay row governs entirely, including enabled=false meaning explicitly
+  # OFF. This YAML applies only when no overlay row exists. Dashboard
+  # "prometheus" widgets continue to read this YAML section.
   data_source_type: "prometheus"
   prometheus_url: "http://localhost:9090"
 
