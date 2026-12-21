@@ -23,7 +23,7 @@ jobs:
   build-frontend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -33,7 +33,7 @@ jobs:
         run: |
           npm ci
           npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: frontend-dist
           path: web/dist
@@ -67,13 +67,13 @@ jobs:
             variant: full
             tags: "WITH_LLDP,WITH_CDP,WITH_ARPSCAN"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
       # web/dist/ is gitignored but go:embed all:dist requires it at build time.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: frontend-dist
           path: web/dist
@@ -119,7 +119,7 @@ jobs:
           [ "${{ matrix.variant }}" = full ] && BIN="${BIN}-full"
           file ${BIN}
       - name: Upload binary artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: binary-${{ matrix.goos }}-${{ matrix.goarch }}-${{ matrix.variant }}
           path: |
@@ -138,7 +138,7 @@ jobs:
   openwrt:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -154,7 +154,7 @@ jobs:
           make package-openwrt package-openwrt-ipk package-openwrt-apk
           ls -la bin/
           (cd bin && sha256sum *.tar.gz *.ipk *.apk > SHA256SUMS.openwrt)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: openwrt-packages
           path: |
@@ -173,7 +173,7 @@ jobs:
   agent-rs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Must match agent-rs/rust-toolchain.toml: rustup resolves the pinned
       # channel inside agent-rs/, so the cross targets have to be installed on
       # THAT toolchain (a floating `stable` would put them on a different
@@ -228,7 +228,7 @@ jobs:
           # stored layout, hiding the router packages from the publish globs.)
           cp bin/mibee-agent-openwrt-arm64-*.tar.gz bin/mibee-agent_*_arm64.ipk bin/mibee-agent_*_arm64.apk .
           sha256sum mibee-agent-linux-* mibee-agent-openwrt-arm64-*.tar.gz mibee-agent_*_arm64.ipk mibee-agent_*_arm64.apk > SHA256SUMS.agent-rs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: agent-rs-binaries
           path: |
@@ -250,7 +250,7 @@ jobs:
     needs: [release, agent-rs]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -261,15 +261,15 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Download center binaries (default variant, amd64 + arm64)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: binary-linux-amd64-default
       - name: Download center arm64 binary
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: binary-linux-arm64-default
       - name: Download agent binaries
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: agent-rs-binaries
       - name: Package (3 arches x deb/rpm x center+agent)
@@ -290,7 +290,7 @@ jobs:
           done
           ls -la bin/
           (cd bin && sha256sum *.deb *.rpm > SHA256SUMS.deb-rpm)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: deb-rpm-packages
           path: |
@@ -306,7 +306,7 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       # GHCR image names must be lowercase; github.repository is "Owner/Repo"
@@ -322,7 +322,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Compute image metadata (tags + labels)
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ steps.repo.outputs.image }}
           # Prerelease tags (semver -suffix, e.g. v0.11.0-preview.1): the
@@ -455,7 +455,7 @@ jobs:
       matrix:
         arch: [arm64, amd64]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -493,7 +493,7 @@ jobs:
           mv mibee-steward.fpk \
             "deploy/fnos/dist/mibee-steward_${{ steps.ver.outputs.version }}_${PLAT}.fpk"
           find deploy/fnos/dist -name "*.fpk" -print
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fnos-fpk-${{ matrix.arch }}
           path: deploy/fnos/dist/*.fpk
@@ -505,29 +505,29 @@ jobs:
     needs: [release, agent-rs, docker, scan-image, openwrt, deb-rpm, fnos-fpk]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Download all binaries
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: binary-*
           merge-multiple: true
       - name: Download Rust agent binaries
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: agent-rs-binaries
           merge-multiple: true
       - name: Download router packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: openwrt-packages
           merge-multiple: true
       - name: Download deb/rpm packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: deb-rpm-packages
           merge-multiple: true
       - name: Download fnOS fpk packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: fnos-fpk-*
           merge-multiple: true
