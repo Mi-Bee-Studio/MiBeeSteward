@@ -123,14 +123,15 @@ The service includes security hardening: `NoNewPrivileges=true`, `ProtectSystem=
 
 ### Prebuilt Images (GHCR / Docker Hub)
 
-From v0.4.0 onwards, each release publishes a multi-arch container image (amd64 / arm64) to GitHub Container Registry, and mirrors the same image to Docker Hub (`mibeestudio/mibee-steward`). Image tags cover `latest`, `:version` (e.g. `0.4.0`), `:major.minor` (e.g. `0.4`), and `:commit-sha` — stable aliases (`latest` / `major.minor`) always track the latest stable release, never a prerelease:
+From v0.4.0 onwards, each release publishes a multi-arch container image (amd64 / arm64) to GitHub Container Registry, and mirrors the same image to Docker Hub (both `mibeestudio/mibee-steward` and `mibeestudio/mibeesteward`). Image tags cover `latest`, `:version` (e.g. `0.4.0`), `:major.minor` (e.g. `0.4`), and `:commit-sha` — stable aliases (`latest` / `major.minor`) always track the latest stable release, never a prerelease:
 
 ```bash
 # Pull latest — GHCR
 docker pull ghcr.io/mi-bee-studio/mibeesteward:latest
 
-# Pull latest — Docker Hub (same image, anonymous pull)
+# Pull latest — Docker Hub (same image, anonymous pull; either repository works)
 docker pull mibeestudio/mibee-steward:latest
+docker pull mibeestudio/mibeesteward:latest
 
 # Or pin a specific version (either registry)
 docker pull ghcr.io/mi-bee-studio/mibeesteward:0.10.0

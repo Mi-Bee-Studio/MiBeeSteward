@@ -32,6 +32,7 @@ docker pull ghcr.io/mi-bee-studio/mibeesteward:0.10.0
 
 # Docker Hub mirror of the same image (anonymous pull, often faster):
 docker pull mibeestudio/mibee-steward:0.10.0
+docker pull mibeestudio/mibeesteward:0.10.0
 ```
 
 Scanning operates at the network-namespace level, so run the container with host networking and declare `NET_RAW` / `NET_ADMIN`:

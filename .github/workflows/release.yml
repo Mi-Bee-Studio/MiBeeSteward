@@ -7,7 +7,7 @@ name: Release
 # for the Debian/RHEL families (#620, center + agent, three arches, built
 # with nfpm), and a multi-arch container image on GHCR
 # (ghcr.io/<owner>/<repo>), optionally mirrored to Docker Hub
-# (mibeestudio/mibee-steward — opt-in, see mirror-to-dockerhub below);
+# (mibeestudio/mibee-steward + mibeestudio/mibeesteward — opt-in, see mirror-to-dockerhub below);
 # everything is attached to the GitHub Release.
 # CGO-free; SQLite via modernc.org/sqlite.
 on:
@@ -360,7 +360,7 @@ jobs:
   # the `docker` job above) remains the source of truth.
   # OPT-IN: set repo Variable ENABLE_DOCKERHUB=true AND Secrets
   # DOCKERHUB_USERNAME / DOCKERHUB_TOKEN (a fine-grained access token with
-  # read/write on mibee-steward). Disabled by default — a missing or incorrect
+  # read/write on both Hub repositories). Disabled by default — a missing or incorrect
   # secret must NEVER block a release, so the job is simply skipped in that
   # case. skopeo --all copies the whole manifest list (all arches), not one.
   mirror-to-dockerhub:
@@ -375,7 +375,7 @@ jobs:
         env:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HUB_REPO: docker.io/mibeestudio/mibee-steward
+          HUB_REPOS: ${{ vars.DOCKERHUB_REPOS || 'mibeestudio/mibee-steward mibeestudio/mibeesteward' }}
           HUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
@@ -391,15 +391,27 @@ jobs:
           else
             tags=("$VER" "$MINOR" latest)
           fi
-          for tag in "${tags[@]}"; do
-            echo "::group::Mirror tag ${tag}"
-            skopeo copy --all --retry-times 3 \
-              "docker://ghcr.io/mi-bee-studio/mibeesteward:${tag}" \
-              "docker://${HUB_REPO}:${tag}" \
-              --src-creds "${GHCR_USER}:${GHCR_TOKEN}" \
-              --dest-creds "${HUB_USERNAME}:${HUB_TOKEN}"
-            echo "::endgroup::"
+          failed=""
+          for repo in ${HUB_REPOS}; do
+            for tag in "${tags[@]}"; do
+              echo "::group::Mirror ${repo}:${tag}"
+              if skopeo copy --all --retry-times 3 \
+                "docker://ghcr.io/mi-bee-studio/mibeesteward:${tag}" \
+                "docker://docker.io/${repo}:${tag}" \
+                --src-creds "${GHCR_USER}:${GHCR_TOKEN}" \
+                --dest-creds "${HUB_USERNAME}:${HUB_TOKEN}"; then
+                echo "ok: docker.io/${repo}:${tag}"
+              else
+                echo "::warning::mirror failed for docker.io/${repo}:${tag}"
+                failed="${failed} ${repo}:${tag}"
+              fi
+              echo "::endgroup::"
+            done
           done
+          if [[ -n "${failed}" ]]; then
+            echo "::error::Docker Hub mirror failed for:${failed}"
+            exit 1
+          fi
 
   # ---- Native fnOS .fpk (no Docker on the NAS) --------------------------------
   # fnOS packages for NAS boxes that prefer a bare install: single static

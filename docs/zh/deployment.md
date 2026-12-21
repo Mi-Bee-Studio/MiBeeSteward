@@ -123,14 +123,15 @@ sudo systemctl start mibee-steward
 
 ### 使用预构建镜像（GHCR / Docker Hub）
 
-从 v0.4.0 起，每个 release 自动发布多架构容器镜像（amd64 / arm64）到 GitHub Container Registry，并同步镜像到 Docker Hub（`mibeestudio/mibee-steward`）。镜像标签支持 `latest`、`:版本号`（如 `0.4.0`）、`:主.次版本`（如 `0.4`）与 `:commit-sha`；稳定别名（`latest` / `主.次版本`）始终指向最新的稳定版，不会指向预发布版：
+从 v0.4.0 起，每个 release 自动发布多架构容器镜像（amd64 / arm64）到 GitHub Container Registry，并同步镜像到 Docker Hub（`mibeestudio/mibee-steward` 与 `mibeestudio/mibeesteward` 两个仓库）。镜像标签支持 `latest`、`:版本号`（如 `0.4.0`）、`:主.次版本`（如 `0.4`）与 `:commit-sha`；稳定别名（`latest` / `主.次版本`）始终指向最新的稳定版，不会指向预发布版：
 
 ```bash
 # 拉取最新版 — GHCR
 docker pull ghcr.io/mi-bee-studio/mibeesteward:latest
 
-# 拉取最新版 — Docker Hub（同一镜像，匿名拉取）
+# 拉取最新版 — Docker Hub（同一镜像，匿名拉取；两个仓库都可用）
 docker pull mibeestudio/mibee-steward:latest
+docker pull mibeestudio/mibeesteward:latest
 
 # 或锁定具体版本（任一仓库源）
 docker pull ghcr.io/mi-bee-studio/mibeesteward:0.10.0
