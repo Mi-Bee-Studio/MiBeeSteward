@@ -216,24 +216,29 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 func (h *UserHandler) GatewayLaunch(w http.ResponseWriter, r *http.Request) {
 	target := h.appRootURL(r) + "login"
 	id := middleware.GatewayIdentityFrom(r.Context())
-	if id == nil || !id.Admin {
+	if id == nil {
+		// Direct TCP access: X-Trim headers are not trusted here, so there is
+		// no gateway identity to sign in with.
 		http.Redirect(w, r, target, http.StatusSeeOther)
 		return
 	}
-	admin, err := h.svc.GatewayAdmin(r.Context())
+	user, err := h.svc.GatewayUser(r.Context(), id.Username, id.Admin)
 	if err != nil {
-		slog.Warn("fnOS gateway launch: no admin account for SSO", "error", err)
+		slog.Warn("fnOS gateway launch: no Steward account for SSO", "fnos_user", id.Username, "admin", id.Admin, "error", err)
 		http.Redirect(w, r, target, http.StatusSeeOther)
 		return
 	}
-	code, err := h.gatewayCodes.Mint(admin.ID, admin.Role)
+	code, err := h.gatewayCodes.Mint(user.ID, user.Role)
 	if err != nil {
 		slog.Warn("fnOS gateway launch: mint code failed", "error", err)
 		http.Redirect(w, r, target, http.StatusSeeOther)
 		return
 	}
-	slog.Info("fnOS gateway launch: SSO code issued", "fnos_user", id.Username, "user_id", admin.ID)
-	http.Redirect(w, r, target+"#sso="+url.QueryEscape(code), http.StatusSeeOther)
+	slog.Info("fnOS gateway launch: SSO code issued", "fnos_user", id.Username, "user_id", user.ID)
+	// Query parameter, not a URL fragment: the desktop iframe follows this
+	// redirect across origins (fnOS gateway -> the app's own port) and the
+	// fragment was dropped in that hop, so the SPA never saw the code.
+	http.Redirect(w, r, target+"?sso="+url.QueryEscape(code), http.StatusSeeOther)
 }
 
 // GatewayExchange redeems the one-time code from GatewayLaunch and returns the
@@ -293,6 +298,13 @@ func (h *UserHandler) GatewayExchange(w http.ResponseWriter, r *http.Request) {
 // following TLS / auth.cookie_secure. The gateway runs on a different port of
 // that same host, so the desktop iframe is redirected here.
 func (h *UserHandler) appRootURL(r *http.Request) string {
+	// An explicit public URL wins: behind a reverse proxy / TLS terminator
+	// the request's host and port describe the internal hop, not what the
+	// browser can reach (and an HTTPS fnOS desktop would block a plain-HTTP
+	// iframe as mixed content).
+	if base := strings.TrimRight(strings.TrimSpace(h.cfg.Server.PublicURL), "/"); base != "" {
+		return base + "/"
+	}
 	scheme := "http"
 	if r.TLS != nil || h.cfg.Auth.CookieSecure {
 		scheme = "https"

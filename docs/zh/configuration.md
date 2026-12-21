@@ -52,6 +52,7 @@ MiBee Steward 使用 YAML 配置文件，支持环境变量覆盖。本文档涵
 | `server.trusted_proxies` | []string | [] | 可信代理 CIDR 列表。仅当 TCP 对端在此列表中时，`X-Forwarded-For` 头才会被信任--否则使用 TCP 对端地址作为客户端 IP。空列表 = 信任无代理（直接暴露时安全）。部署在 nginx 后方时，设为代理的源地址范围。 |
 | `server.frame_ancestors` | []string | [] | 允许以 iframe 嵌入 Web UI 的额外 CSP `frame-ancestors` 来源。NAS 桌面就是这样打开应用的：飞牛 fnOS 在 NAS 自身来源（通常与本应用不同端口）的 iframe 窗口中打开应用。空 = 不可被嵌入（`X-Frame-Options: DENY`）。字面量 `{host}` 会按请求替换为请求主机名（去掉端口），因此 `["http://{host}:*", "https://{host}:*"]` 无需硬编码 NAS 地址即可允许本机任意端口。每项必须是单个 CSP 来源（不含空格或分号）。 |
 | `server.unix_socket` | string | "" | 在该 Unix domain socket 上再开一个 HTTP 监听。供飞牛统一网关使用：NAS 校验桌面登录态后把请求转发到这里，并通过 `X-Trim-*` 头带上已验证用户；这些头**只**在该监听器上被信任。TCP 监听器保持不变（正常 JWT 登录）。空 = 不启用 socket 监听。 |
+| `server.public_url` | string | "" | 本应用对外可达的基础 URL（`https://steward.example.com`），用于飞牛桌面 SSO 跳转这类绝对自身地址。部署在反向代理 / TLS 终结后方时设置它--这也是 HTTPS 飞牛桌面能嵌入本应用的前提（http iframe 会被混合内容拦截）。必须是绝对的 http(s) URL。空 = 从请求推导。 |
 
 **环境变量：**
 - `MIBEE_SERVER_PORT`
@@ -60,6 +61,7 @@ MiBee Steward 使用 YAML 配置文件，支持环境变量覆盖。本文档涵
 - `MIBEE_SERVER_TRUSTED_PROXIES`（逗号分隔的可信代理列表）
 - `MIBEE_SERVER_FRAME_ANCESTORS`（逗号分隔的 CSP frame-ancestors 来源）
 - `MIBEE_SERVER_UNIX_SOCKET`
+- `MIBEE_SERVER_PUBLIC_URL`
 
 **示例：**
 ```yaml

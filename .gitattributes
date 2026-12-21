@@ -3,6 +3,9 @@
 # busybox ash, procd and systemd cannot parse CRLF. These files also ship inside
 # release tarballs built from a checkout (make package-openwrt normalizes too).
 *.sh      text eol=lf
+# fnOS package lifecycle scripts (extension-less cmd/* hooks) run under bash on
+# the NAS: keep them LF like the other Linux-target scripts.
+deploy/fnos/cmd/* text eol=lf
 *.init    text eol=lf
 *.service text eol=lf
 Makefile  text eol=lf

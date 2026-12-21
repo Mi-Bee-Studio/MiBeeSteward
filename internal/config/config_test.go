@@ -177,6 +177,26 @@ func TestValidateFrameAncestors(t *testing.T) {
 	}
 }
 
+// TestValidatePublicURL pins that server.public_url, used verbatim as the
+// base of absolute self-URLs, must be an absolute http(s) URL.
+func TestValidatePublicURL(t *testing.T) {
+	valid := &Config{Auth: AuthConfig{JWTSecret: "k7Qv9mR2xL8pN4cT6yW1zB5sH0dF3gJ7"}}
+	for _, u := range []string{"https://steward.example.com", "http://192.168.63.60:8080"} {
+		valid.Server.PublicURL = u
+		if err := Validate(valid); err != nil {
+			t.Errorf("Validate(public_url=%q) = %v, want nil", u, err)
+		}
+	}
+	for _, u := range []string{"steward.example.com", "ftp://x", "https://", "//host/path"} {
+		cfg := &Config{Auth: AuthConfig{JWTSecret: "k7Qv9mR2xL8pN4cT6yW1zB5sH0dF3gJ7"}}
+		cfg.Server.PublicURL = u
+		err := Validate(cfg)
+		if err == nil || !strings.Contains(err.Error(), "server.public_url") {
+			t.Errorf("Validate(public_url=%q) = %v, want server.public_url error", u, err)
+		}
+	}
+}
+
 // TestPasswordPolicyDefaults pins the auth.password_policy semantics: absent
 // block → documented defaults (length-only, min 8); partial block → only the
 // named keys change, the rest keep the defaults (koanf merge, not zero-fill).
