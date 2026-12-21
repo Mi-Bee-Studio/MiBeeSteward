@@ -12,6 +12,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 
@@ -423,6 +424,14 @@ type ServerConfig struct {
 	// TCP listener they are ignored, so direct access keeps the normal JWT
 	// login. Empty = no socket listener (every other deployment).
 	UnixSocket string `koanf:"unix_socket"`
+	// PublicURL is the externally reachable base URL of this app (scheme +
+	// host [+ port]), e.g. "https://steward.example.com". Set it when the app
+	// sits behind a reverse proxy or TLS terminator: absolute self-URLs (the
+	// fnOS desktop SSO redirect) then use it instead of deriving host and
+	// port from the request. This is also what makes the desktop embeddable
+	// from an HTTPS fnOS desktop - the plain-HTTP app would otherwise be
+	// blocked as mixed content. Empty = derive from the request.
+	PublicURL string `koanf:"public_url"`
 }
 
 type DatabaseConfig struct {
@@ -925,6 +934,15 @@ func Validate(cfg *Config) error {
 	for _, src := range cfg.Server.FrameAncestors {
 		if src == "" || strings.ContainsAny(src, "; \t\r\n") {
 			return fmt.Errorf("server.frame_ancestors entry %q is not a single CSP source", src)
+		}
+	}
+	// public_url is used verbatim as the base of absolute self-URLs: a value
+	// without scheme/host would produce a broken (or attacker-chosen)
+	// redirect target.
+	if pu := cfg.Server.PublicURL; pu != "" {
+		u, err := url.Parse(pu)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return fmt.Errorf("server.public_url %q must be an absolute http(s) URL", pu)
 		}
 	}
 	for _, origin := range cfg.CORS.AllowedOrigins {

@@ -31,8 +31,9 @@ import (
 
 // setupGatewaySSOServer builds the fnOS shape: the whole mux is wrapped in
 // GatewayAuth (in production only the Unix-socket listener is), and the
-// desktop launch route sits next to the auth API.
-func setupGatewaySSOServer(t *testing.T) *httptest.Server {
+// desktop launch route sits next to the auth API. publicURL feeds
+// server.public_url (empty = derive from the request).
+func setupGatewaySSOServer(t *testing.T, publicURL string) *httptest.Server {
 	t.Helper()
 
 	dbConn, err := testutil.SetupTestDBFromSchema()
@@ -42,7 +43,7 @@ func setupGatewaySSOServer(t *testing.T) *httptest.Server {
 	t.Cleanup(func() { dbConn.Close() })
 
 	cfg := &config.Config{
-		Server:  config.ServerConfig{Port: 8080},
+		Server:  config.ServerConfig{Port: 8080, PublicURL: publicURL},
 		Auth:    config.AuthConfig{JWTSecret: "test-secret-key-for-tests", TokenExpiry: "1h"},
 		Storage: config.StorageConfig{UploadPath: t.TempDir(), MaxFileSize: 1024 * 1024},
 	}
@@ -53,6 +54,10 @@ func setupGatewaySSOServer(t *testing.T) *httptest.Server {
 	userSvc := service.NewUserService(dbConn, cfg.Auth.JWTSecret, time.Hour, cfg.Auth.PasswordPolicy)
 	if _, err := userSvc.SeedAdmin(context.Background(), "admin@localhost", "CorrectHorse!42Battery"); err != nil {
 		t.Fatalf("seed admin: %v", err)
+	}
+	// A regular Steward account whose username matches a fnOS user.
+	if _, err := userSvc.Register(context.Background(), "viewer1", "viewer1@example.com", "Str0ngPassw0rd!", "viewer"); err != nil {
+		t.Fatalf("register viewer: %v", err)
 	}
 	userHandler := handler.NewUserHandler(userSvc, cfg, service.NewAuditRepository(dbConn), blacklist)
 
@@ -104,9 +109,9 @@ func ssoCodeFrom(t *testing.T, location string) string {
 	if err != nil {
 		t.Fatalf("parse location %q: %v", location, err)
 	}
-	vals, err := url.ParseQuery(u.Fragment)
+	vals, err := url.ParseQuery(u.RawQuery)
 	if err != nil {
-		t.Fatalf("parse fragment %q: %v", u.Fragment, err)
+		t.Fatalf("parse query %q: %v", u.RawQuery, err)
 	}
 	return vals.Get("sso")
 }
@@ -115,7 +120,7 @@ func ssoCodeFrom(t *testing.T, location string) string {
 // admin launch yields a one-time code, redeeming it yields a normal session,
 // and the code cannot be replayed.
 func TestGatewaySSO_AdminLaunchAndExchange(t *testing.T) {
-	srv := setupGatewaySSOServer(t)
+	srv := setupGatewaySSOServer(t, "")
 
 	resp := launch(t, srv, map[string]string{
 		"X-Trim-Userid":   "1000",
@@ -126,8 +131,8 @@ func TestGatewaySSO_AdminLaunchAndExchange(t *testing.T) {
 		t.Fatalf("launch status = %d, want 303", resp.StatusCode)
 	}
 	loc := resp.Header.Get("Location")
-	if !strings.HasPrefix(loc, "http://127.0.0.1:8080/login#sso=") {
-		t.Fatalf("launch location = %q, want http://127.0.0.1:8080/login#sso=...", loc)
+	if !strings.HasPrefix(loc, "http://127.0.0.1:8080/login?sso=") {
+		t.Fatalf("launch location = %q, want http://127.0.0.1:8080/login?sso=...", loc)
 	}
 	code := ssoCodeFrom(t, loc)
 	if code == "" {
@@ -162,26 +167,59 @@ func TestGatewaySSO_AdminLaunchAndExchange(t *testing.T) {
 	}
 }
 
-// TestGatewaySSO_NonAdminAndDirectAccess: only a NAS admin gets a code. A
-// non-admin NAS user, and a direct TCP request (no gateway identity), land on
-// the ordinary login page.
-func TestGatewaySSO_NonAdminAndDirectAccess(t *testing.T) {
-	srv := setupGatewaySSOServer(t)
+// TestGatewaySSO_NonAdminLaunch: a non-admin NAS user is signed in only when
+// their username matches a NON-admin Steward account. No match (guest), a
+// name colliding with a Steward admin, and direct access all fall back to the
+// ordinary login page - a non-admin NAS user never inherits admin.
+func TestGatewaySSO_NonAdminLaunch(t *testing.T) {
+	srv := setupGatewaySSOServer(t, "")
 
-	cases := map[string]map[string]string{
-		"non-admin": {"X-Trim-Username": "guest", "X-Trim-Isadmin": "false"},
-		"direct":    nil,
+	cases := []struct {
+		name     string
+		headers  map[string]string
+		wantCode bool
+	}{
+		{name: "matching viewer gets a code", wantCode: true, headers: map[string]string{
+			"X-Trim-Username": "viewer1", "X-Trim-Isadmin": "false"}},
+		{name: "unknown NAS user falls back", headers: map[string]string{
+			"X-Trim-Username": "guest", "X-Trim-Isadmin": "false"}},
+		{name: "non-admin NAS user named admin is refused", headers: map[string]string{
+			"X-Trim-Username": "admin", "X-Trim-Isadmin": "false"}},
+		{name: "direct access falls back", headers: nil},
 	}
-	for name, headers := range cases {
-		t.Run(name, func(t *testing.T) {
-			resp := launch(t, srv, headers)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := launch(t, srv, tc.headers)
 			if resp.StatusCode != http.StatusSeeOther {
 				t.Fatalf("status = %d, want 303", resp.StatusCode)
 			}
 			loc := resp.Header.Get("Location")
-			if loc != "http://127.0.0.1:8080/login" {
-				t.Errorf("location = %q, want the plain login page", loc)
+			if !strings.HasPrefix(loc, "http://127.0.0.1:8080/login") {
+				t.Fatalf("location = %q, want the app's login page", loc)
+			}
+			code := ssoCodeFrom(t, loc)
+			if tc.wantCode && code == "" {
+				t.Error("expected an sso code for a matching viewer")
+			}
+			if !tc.wantCode && code != "" {
+				t.Error("unexpected sso code: a non-admin NAS user must not sign in")
 			}
 		})
+	}
+}
+
+// TestGatewaySSO_PublicURL: behind a reverse proxy / TLS terminator the SSO
+// redirect must point at the externally reachable URL, not the internal
+// host:port of the request - an HTTPS fnOS desktop cannot embed a plain-HTTP
+// iframe (mixed content).
+func TestGatewaySSO_PublicURL(t *testing.T) {
+	srv := setupGatewaySSOServer(t, "https://steward.example.com")
+
+	resp := launch(t, srv, map[string]string{
+		"X-Trim-Username": "admin", "X-Trim-Isadmin": "true",
+	})
+	loc := resp.Header.Get("Location")
+	if !strings.HasPrefix(loc, "https://steward.example.com/login?sso=") {
+		t.Fatalf("location = %q, want https://steward.example.com/login?sso=...", loc)
 	}
 }

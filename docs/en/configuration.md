@@ -52,6 +52,7 @@ Environment variables override configuration values using the following pattern:
 | `server.trusted_proxies` | []string | [] | List of trusted proxy CIDRs. `X-Forwarded-For` is only honored when the TCP peer is in this list, otherwise the TCP peer address is used as the client IP. Empty list = trust no proxy (safe for direct exposure). Set to the proxy's source range when deploying behind nginx. |
 | `server.frame_ancestors` | []string | [] | Extra CSP `frame-ancestors` sources allowed to embed the web UI in an iframe. NAS desktops do this: fnOS opens an app in an iframe window served from the NAS's own origin, usually on a different port than the app. Empty = unframeable (`X-Frame-Options: DENY`). The literal `{host}` is replaced per request with the request's hostname (port dropped), so `["http://{host}:*", "https://{host}:*"]` allows this NAS on any port without hardcoding its address. Entries must be single CSP sources (no spaces or semicolons). |
 | `server.unix_socket` | string | "" | Start a second HTTP listener on this Unix domain socket. Used by the fnOS unified gateway: the NAS validates the desktop session and forwards requests here with the verified user in `X-Trim-*` headers, which are trusted **only** on this listener. The TCP listener is unchanged (normal JWT login). Empty = no socket listener. |
+| `server.public_url` | string | "" | Externally reachable base URL of this app (`https://steward.example.com`), used for absolute self-URLs such as the fnOS desktop SSO redirect. Set it behind a reverse proxy / TLS terminator - it is also what lets an HTTPS fnOS desktop embed the app (a plain-HTTP iframe would be blocked as mixed content). Must be an absolute http(s) URL. Empty = derive from the request. |
 
 **Environment Variables:**
 - `MIBEE_SERVER_PORT`
@@ -60,6 +61,7 @@ Environment variables override configuration values using the following pattern:
 - `MIBEE_SERVER_TRUSTED_PROXIES` (comma-separated trusted proxy list)
 - `MIBEE_SERVER_FRAME_ANCESTORS` (comma-separated CSP frame-ancestors sources)
 - `MIBEE_SERVER_UNIX_SOCKET`
+- `MIBEE_SERVER_PUBLIC_URL`
 
 **Example:**
 ```yaml

@@ -460,6 +460,33 @@ func (s *UserService) GatewayAdmin(ctx context.Context) (*domain.UserResponse, e
 	return &resp, nil
 }
 
+// GatewayUser resolves the account a fnOS gateway identity signs in as. The
+// NAS admin maps to the bootstrap admin account. Any other NAS user is matched
+// by exact username to a NON-admin Steward account: an account whose name
+// collides with a Steward admin never grants admin to a non-admin NAS user.
+// ErrUserNotFound means there is no SSO mapping and the caller falls back to
+// the ordinary login page.
+func (s *UserService) GatewayUser(ctx context.Context, username string, nasAdmin bool) (*domain.UserResponse, error) {
+	if nasAdmin {
+		return s.GatewayAdmin(ctx)
+	}
+	if username == "" {
+		return nil, ErrUserNotFound
+	}
+	user, err := s.queries.GetUserByUsername(ctx, username)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrUserNotFound
+		}
+		return nil, fmt.Errorf("failed to get gateway user: %w", err)
+	}
+	if user.Role == string(domain.RoleAdmin) {
+		return nil, ErrUserNotFound
+	}
+	resp := toUserResponse(user)
+	return &resp, nil
+}
+
 // UpdateProfile updates the email of the user with the given ID.
 func (s *UserService) UpdateProfile(ctx context.Context, userID int64, email string) (*domain.UserResponse, error) {
 	user, err := s.queries.GetUserByID(ctx, userID)

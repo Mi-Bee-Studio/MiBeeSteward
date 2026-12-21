@@ -28,6 +28,10 @@ for cand in "${APP_ROOT}/target" "${APP_ROOT}" "${APP_ROOT}/app"; do
     fi
 done
 APP_BIN="${APP_HOME}/bin/mibee-steward"
+# The unified gateway forwards to ${TRIM_APPDEST}/app.sock (fnOS docs); the
+# ui/config gatewaySocket is relative to that same content root. Fall back to
+# the probed root when TRIM_APPDEST is unset (running outside fnOS).
+GATEWAY_SOCK="${TRIM_APPDEST:-${APP_HOME}}/app.sock"
 CONFIG_FILE="${TRIM_PKGVAR}/config.yaml"
 
 CMD="${APP_BIN} -config ${CONFIG_FILE}"
@@ -47,6 +51,16 @@ ensure_config() {
 server:
   port: 8080
   host: "0.0.0.0"
+  # fnOS unified gateway: the desktop entry (ui/config) is proxied over this
+  # Unix socket with the NAS-verified user in X-Trim-* headers. Only this
+  # socket trusts those headers; :8080 keeps the normal JWT login.
+  unix_socket: "${GATEWAY_SOCK}"
+  # The desktop iframe shows the app's own :8080 page from the NAS origin
+  # (different port), so framing is allowed for this NAS on any port. {host}
+  # is the request's hostname; external origins stay blocked.
+  frame_ancestors:
+    - "http://{host}:*"
+    - "https://{host}:*"
 database:
   sqlite:
     path: "${TRIM_PKGVAR}/mibee.db"
@@ -107,6 +121,10 @@ stop_process() {
         fi
         rm -f "${PID_FILE}"
     fi
+    # The Go server removes the gateway socket on graceful shutdown; a killed
+    # process leaves it behind, and a stale socket makes the desktop entry
+    # look broken until the next start recreates it.
+    rm -f "${GATEWAY_SOCK}"
     return 0
 }
 
