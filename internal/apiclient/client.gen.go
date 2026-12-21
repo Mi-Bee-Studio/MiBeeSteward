@@ -314,16 +314,16 @@ func (e CopilotSettingsWriteProviderType) Valid() bool {
 
 // Defines values for DashboardConfigDataSource.
 const (
-	Builtin    DashboardConfigDataSource = "builtin"
-	Prometheus DashboardConfigDataSource = "prometheus"
+	DashboardConfigDataSourceBuiltin    DashboardConfigDataSource = "builtin"
+	DashboardConfigDataSourcePrometheus DashboardConfigDataSource = "prometheus"
 )
 
 // Valid indicates whether the value is a known member of the DashboardConfigDataSource enum.
 func (e DashboardConfigDataSource) Valid() bool {
 	switch e {
-	case Builtin:
+	case DashboardConfigDataSourceBuiltin:
 		return true
-	case Prometheus:
+	case DashboardConfigDataSourcePrometheus:
 		return true
 	default:
 		return false
@@ -555,6 +555,69 @@ func (e DeviceDiagnosisStatus) Valid() bool {
 	case Healthy:
 		return true
 	case Watch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeviceMetricsResultPanel.
+const (
+	DeviceMetricsResultPanelCpu     DeviceMetricsResultPanel = "cpu"
+	DeviceMetricsResultPanelDisk    DeviceMetricsResultPanel = "disk"
+	DeviceMetricsResultPanelMemory  DeviceMetricsResultPanel = "memory"
+	DeviceMetricsResultPanelNetwork DeviceMetricsResultPanel = "network"
+)
+
+// Valid indicates whether the value is a known member of the DeviceMetricsResultPanel enum.
+func (e DeviceMetricsResultPanel) Valid() bool {
+	switch e {
+	case DeviceMetricsResultPanelCpu:
+		return true
+	case DeviceMetricsResultPanelDisk:
+		return true
+	case DeviceMetricsResultPanelMemory:
+		return true
+	case DeviceMetricsResultPanelNetwork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeviceMetricsResultStatus.
+const (
+	DeviceMetricsResultStatusNoExporter     DeviceMetricsResultStatus = "no_exporter"
+	DeviceMetricsResultStatusOk             DeviceMetricsResultStatus = "ok"
+	DeviceMetricsResultStatusSourceDisabled DeviceMetricsResultStatus = "source_disabled"
+)
+
+// Valid indicates whether the value is a known member of the DeviceMetricsResultStatus enum.
+func (e DeviceMetricsResultStatus) Valid() bool {
+	switch e {
+	case DeviceMetricsResultStatusNoExporter:
+		return true
+	case DeviceMetricsResultStatusOk:
+		return true
+	case DeviceMetricsResultStatusSourceDisabled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeviceMetricsResultUnit.
+const (
+	BytesPerSecond DeviceMetricsResultUnit = "bytes_per_second"
+	Percent        DeviceMetricsResultUnit = "percent"
+)
+
+// Valid indicates whether the value is a known member of the DeviceMetricsResultUnit enum.
+func (e DeviceMetricsResultUnit) Valid() bool {
+	switch e {
+	case BytesPerSecond:
+		return true
+	case Percent:
 		return true
 	default:
 		return false
@@ -960,6 +1023,105 @@ func (e IdentityTimelineEventKind) Valid() bool {
 	case Merge:
 		return true
 	case MergeUndo:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MetricsSourceSettingsAuthType.
+const (
+	MetricsSourceSettingsAuthTypeBasic  MetricsSourceSettingsAuthType = "basic"
+	MetricsSourceSettingsAuthTypeBearer MetricsSourceSettingsAuthType = "bearer"
+	MetricsSourceSettingsAuthTypeNone   MetricsSourceSettingsAuthType = "none"
+)
+
+// Valid indicates whether the value is a known member of the MetricsSourceSettingsAuthType enum.
+func (e MetricsSourceSettingsAuthType) Valid() bool {
+	switch e {
+	case MetricsSourceSettingsAuthTypeBasic:
+		return true
+	case MetricsSourceSettingsAuthTypeBearer:
+		return true
+	case MetricsSourceSettingsAuthTypeNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MetricsSourceSettingsKind.
+const (
+	MetricsSourceSettingsKindPrometheus      MetricsSourceSettingsKind = "prometheus"
+	MetricsSourceSettingsKindVictoriametrics MetricsSourceSettingsKind = "victoriametrics"
+)
+
+// Valid indicates whether the value is a known member of the MetricsSourceSettingsKind enum.
+func (e MetricsSourceSettingsKind) Valid() bool {
+	switch e {
+	case MetricsSourceSettingsKindPrometheus:
+		return true
+	case MetricsSourceSettingsKindVictoriametrics:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MetricsSourceSettingsResponseSettingsAuthType.
+const (
+	MetricsSourceSettingsResponseSettingsAuthTypeBasic  MetricsSourceSettingsResponseSettingsAuthType = "basic"
+	MetricsSourceSettingsResponseSettingsAuthTypeBearer MetricsSourceSettingsResponseSettingsAuthType = "bearer"
+	MetricsSourceSettingsResponseSettingsAuthTypeNone   MetricsSourceSettingsResponseSettingsAuthType = "none"
+)
+
+// Valid indicates whether the value is a known member of the MetricsSourceSettingsResponseSettingsAuthType enum.
+func (e MetricsSourceSettingsResponseSettingsAuthType) Valid() bool {
+	switch e {
+	case MetricsSourceSettingsResponseSettingsAuthTypeBasic:
+		return true
+	case MetricsSourceSettingsResponseSettingsAuthTypeBearer:
+		return true
+	case MetricsSourceSettingsResponseSettingsAuthTypeNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MetricsSourceSettingsResponseSettingsKind.
+const (
+	MetricsSourceSettingsResponseSettingsKindPrometheus      MetricsSourceSettingsResponseSettingsKind = "prometheus"
+	MetricsSourceSettingsResponseSettingsKindVictoriametrics MetricsSourceSettingsResponseSettingsKind = "victoriametrics"
+)
+
+// Valid indicates whether the value is a known member of the MetricsSourceSettingsResponseSettingsKind enum.
+func (e MetricsSourceSettingsResponseSettingsKind) Valid() bool {
+	switch e {
+	case MetricsSourceSettingsResponseSettingsKindPrometheus:
+		return true
+	case MetricsSourceSettingsResponseSettingsKindVictoriametrics:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MetricsSourceSettingsResponseSettingsManagedBy.
+const (
+	MetricsSourceSettingsResponseSettingsManagedByEmpty   MetricsSourceSettingsResponseSettingsManagedBy = ""
+	MetricsSourceSettingsResponseSettingsManagedByOverlay MetricsSourceSettingsResponseSettingsManagedBy = "overlay"
+	MetricsSourceSettingsResponseSettingsManagedByYaml    MetricsSourceSettingsResponseSettingsManagedBy = "yaml"
+)
+
+// Valid indicates whether the value is a known member of the MetricsSourceSettingsResponseSettingsManagedBy enum.
+func (e MetricsSourceSettingsResponseSettingsManagedBy) Valid() bool {
+	switch e {
+	case MetricsSourceSettingsResponseSettingsManagedByEmpty:
+		return true
+	case MetricsSourceSettingsResponseSettingsManagedByOverlay:
+		return true
+	case MetricsSourceSettingsResponseSettingsManagedByYaml:
 		return true
 	default:
 		return false
@@ -2145,6 +2307,54 @@ func (e PutDevicesIdArchiveSettingsJSONBodyPin) Valid() bool {
 	}
 }
 
+// Defines values for GetDevicesIdMetricsParamsPanel.
+const (
+	GetDevicesIdMetricsParamsPanelCpu     GetDevicesIdMetricsParamsPanel = "cpu"
+	GetDevicesIdMetricsParamsPanelDisk    GetDevicesIdMetricsParamsPanel = "disk"
+	GetDevicesIdMetricsParamsPanelMemory  GetDevicesIdMetricsParamsPanel = "memory"
+	GetDevicesIdMetricsParamsPanelNetwork GetDevicesIdMetricsParamsPanel = "network"
+)
+
+// Valid indicates whether the value is a known member of the GetDevicesIdMetricsParamsPanel enum.
+func (e GetDevicesIdMetricsParamsPanel) Valid() bool {
+	switch e {
+	case GetDevicesIdMetricsParamsPanelCpu:
+		return true
+	case GetDevicesIdMetricsParamsPanelDisk:
+		return true
+	case GetDevicesIdMetricsParamsPanelMemory:
+		return true
+	case GetDevicesIdMetricsParamsPanelNetwork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetDevicesIdMetricsParamsRange.
+const (
+	N1h  GetDevicesIdMetricsParamsRange = "1h"
+	N24h GetDevicesIdMetricsParamsRange = "24h"
+	N6h  GetDevicesIdMetricsParamsRange = "6h"
+	N7d  GetDevicesIdMetricsParamsRange = "7d"
+)
+
+// Valid indicates whether the value is a known member of the GetDevicesIdMetricsParamsRange enum.
+func (e GetDevicesIdMetricsParamsRange) Valid() bool {
+	switch e {
+	case N1h:
+		return true
+	case N24h:
+		return true
+	case N6h:
+		return true
+	case N7d:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetIdentityAliasesParamsStatus.
 const (
 	GetIdentityAliasesParamsStatusAll      GetIdentityAliasesParamsStatus = "all"
@@ -2898,6 +3108,25 @@ type DeviceList struct {
 	Total *int64 `json:"total,omitempty"`
 }
 
+// DeviceMetricsResult defines model for DeviceMetricsResult.
+type DeviceMetricsResult struct {
+	Panel       DeviceMetricsResultPanel  `json:"panel"`
+	Range       string                    `json:"range"`
+	Series      []MetricsSeries           `json:"series"`
+	Status      DeviceMetricsResultStatus `json:"status"`
+	StepSeconds int64                     `json:"step_seconds"`
+	Unit        DeviceMetricsResultUnit   `json:"unit"`
+}
+
+// DeviceMetricsResultPanel defines model for DeviceMetricsResult.Panel.
+type DeviceMetricsResultPanel string
+
+// DeviceMetricsResultStatus defines model for DeviceMetricsResult.Status.
+type DeviceMetricsResultStatus string
+
+// DeviceMetricsResultUnit defines model for DeviceMetricsResult.Unit.
+type DeviceMetricsResultUnit string
+
 // DeviceNeighbor One L2 adjacency edge (device_neighbors). Pointer fields are present-but-null when unknown (no omitempty).
 type DeviceNeighbor struct {
 	// AgentId Reporting vantage (#527): empty = center-local, else the agent id
@@ -3449,6 +3678,73 @@ type LoginResponse struct {
 	Token             string `json:"token"`
 	TwoFactorRequired *bool  `json:"two_factor_required,omitempty"`
 	User              User   `json:"user"`
+}
+
+// MetricsSeries defines model for MetricsSeries.
+type MetricsSeries struct {
+	// Name Metric name (device/instance-qualified when several matched)
+	Name string `json:"name"`
+
+	// Points [epoch_seconds, value] pairs
+	Points [][]float32 `json:"points"`
+}
+
+// MetricsSourceSettings The Web-managed remote TSDB config (settings-center overlay key metrics.source). When the overlay row is absent, the YAML dashboard.prometheus_url legacy fallback applies; an overlay row governs entirely (enabled=false there means explicitly OFF). The secret never round-trips on reads — send a new value to rotate, omit to keep the stored one; auth_type none clears it. Stored AES-GCM sealed when security.master_key is set.
+type MetricsSourceSettings struct {
+	AuthType MetricsSourceSettingsAuthType `json:"auth_type"`
+	Enabled  bool                          `json:"enabled"`
+	Kind     MetricsSourceSettingsKind     `json:"kind"`
+
+	// Secret Bearer token / basic password
+	Secret *string `json:"secret,omitempty"`
+
+	// Url Base URL
+	Url      string  `json:"url"`
+	Username *string `json:"username,omitempty"`
+}
+
+// MetricsSourceSettingsAuthType defines model for MetricsSourceSettings.AuthType.
+type MetricsSourceSettingsAuthType string
+
+// MetricsSourceSettingsKind defines model for MetricsSourceSettings.Kind.
+type MetricsSourceSettingsKind string
+
+// MetricsSourceSettingsResponse defines model for MetricsSourceSettingsResponse.
+type MetricsSourceSettingsResponse struct {
+	Settings struct {
+		AuthType  MetricsSourceSettingsResponseSettingsAuthType `json:"auth_type"`
+		Enabled   bool                                          `json:"enabled"`
+		HasSecret bool                                          `json:"has_secret"`
+		Kind      MetricsSourceSettingsResponseSettingsKind     `json:"kind"`
+
+		// ManagedBy Where the effective values came from
+		ManagedBy MetricsSourceSettingsResponseSettingsManagedBy `json:"managed_by"`
+		Url       string                                         `json:"url"`
+		Username  string                                         `json:"username"`
+	} `json:"settings"`
+	Test MetricsSourceTestStatus `json:"test"`
+}
+
+// MetricsSourceSettingsResponseSettingsAuthType defines model for MetricsSourceSettingsResponse.Settings.AuthType.
+type MetricsSourceSettingsResponseSettingsAuthType string
+
+// MetricsSourceSettingsResponseSettingsKind defines model for MetricsSourceSettingsResponse.Settings.Kind.
+type MetricsSourceSettingsResponseSettingsKind string
+
+// MetricsSourceSettingsResponseSettingsManagedBy Where the effective values came from
+type MetricsSourceSettingsResponseSettingsManagedBy string
+
+// MetricsSourceTestStatus defines model for MetricsSourceTestStatus.
+type MetricsSourceTestStatus struct {
+	At        time.Time `json:"at"`
+	LatencyMs int64     `json:"latency_ms"`
+
+	// Message connected
+	Message string `json:"message"`
+	Ok      bool   `json:"ok"`
+
+	// Version Best-effort server version ("" when unknown)
+	Version string `json:"version"`
 }
 
 // NeighborList defines model for NeighborList.
@@ -5085,6 +5381,18 @@ type GetDevicesIdIdentityTimelineParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetDevicesIdMetricsParams defines parameters for GetDevicesIdMetrics.
+type GetDevicesIdMetricsParams struct {
+	Panel *GetDevicesIdMetricsParamsPanel `form:"panel,omitempty" json:"panel,omitempty"`
+	Range *GetDevicesIdMetricsParamsRange `form:"range,omitempty" json:"range,omitempty"`
+}
+
+// GetDevicesIdMetricsParamsPanel defines parameters for GetDevicesIdMetrics.
+type GetDevicesIdMetricsParamsPanel string
+
+// GetDevicesIdMetricsParamsRange defines parameters for GetDevicesIdMetrics.
+type GetDevicesIdMetricsParamsRange string
+
 // PostDevicesIdRestoreJSONBody defines parameters for PostDevicesIdRestore.
 type PostDevicesIdRestoreJSONBody struct {
 	Force *bool `json:"force,omitempty"`
@@ -5478,6 +5786,9 @@ type PostIdentityMergesJSONRequestBody = IdentityMergeInput
 
 // PostIdentityMergesIdUndoJSONRequestBody defines body for PostIdentityMergesIdUndo for application/json ContentType.
 type PostIdentityMergesIdUndoJSONRequestBody = IdentityUndoInput
+
+// PutMetricsSourceJSONRequestBody defines body for PutMetricsSource for application/json ContentType.
+type PutMetricsSourceJSONRequestBody = MetricsSourceSettings
 
 // PutSettingsCopilotJSONRequestBody defines body for PutSettingsCopilot for application/json ContentType.
 type PutSettingsCopilotJSONRequestBody = CopilotSettingsWrite
@@ -6527,6 +6838,13 @@ type ClientInterface interface {
 	// Corresponds with GET /devices/{id}/interfaces (the `GetDevicesIdInterfaces` operationId).
 	GetDevicesIdInterfaces(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDevicesIdMetrics node_exporter metric chart series for a device (proxy to the remote TSDB)
+	//
+	// Queries the configured metrics source read-time (no local storage) for one panel of this device's node_exporter data, instance-matched to the device's exporter endpoint. Structured empty states return HTTP 200 with status source_disabled / no_exporter so the UI renders a hint.
+	//
+	// Corresponds with GET /devices/{id}/metrics (the `GetDevicesIdMetrics` operationId).
+	GetDevicesIdMetrics(ctx context.Context, id Id, params *GetDevicesIdMetricsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDevicesIdNeighbors LLDP/CDP/Bridge-MIB neighbors of a device
 	//
 	// Corresponds with GET /devices/{id}/neighbors (the `GetDevicesIdNeighbors` operationId).
@@ -6857,6 +7175,32 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /metrics (the `GetMetrics` operationId).
 	GetMetrics(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMetricsSource Remote TSDB (Prometheus/VictoriaMetrics) settings (secret masked; overlay > YAML)
+	//
+	// Corresponds with GET /metrics-source (the `GetMetricsSource` operationId).
+	GetMetricsSource(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMetricsSourceWithBody Update metrics source settings (runs an inline connection test)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /metrics-source (the `PutMetricsSource` operationId).
+	PutMetricsSourceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMetricsSource Update metrics source settings (runs an inline connection test)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /metrics-source (the `PutMetricsSource` operationId).
+	PutMetricsSource(ctx context.Context, body PutMetricsSourceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostMetricsSourceTest Test the connection to the configured remote TSDB
+	//
+	// Instant `up` query against the effective data source. A failed test is a RESULT (HTTP 200, ok:false + message), not a transport error; the outcome persists and is surfaced by GET /metrics-source.
+	//
+	// Corresponds with POST /metrics-source/test (the `PostMetricsSourceTest` operationId).
+	PostMetricsSourceTest(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetNetworkGrants All network grants (admin)
 	//
@@ -8763,6 +9107,23 @@ func (c *Client) GetDevicesIdInterfaces(ctx context.Context, id Id, reqEditors .
 	return c.Client.Do(req)
 }
 
+// GetDevicesIdMetrics node_exporter metric chart series for a device (proxy to the remote TSDB)
+//
+// Queries the configured metrics source read-time (no local storage) for one panel of this device's node_exporter data, instance-matched to the device's exporter endpoint. Structured empty states return HTTP 200 with status source_disabled / no_exporter so the UI renders a hint.
+//
+// Corresponds with GET /devices/{id}/metrics (the `GetDevicesIdMetrics` operationId).
+func (c *Client) GetDevicesIdMetrics(ctx context.Context, id Id, params *GetDevicesIdMetricsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDevicesIdMetricsRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetDevicesIdNeighbors LLDP/CDP/Bridge-MIB neighbors of a device
 //
 // Corresponds with GET /devices/{id}/neighbors (the `GetDevicesIdNeighbors` operationId).
@@ -9634,6 +9995,72 @@ func (c *Client) PostIdentityMergesIdUndo(ctx context.Context, id Id, body PostI
 // Corresponds with GET /metrics (the `GetMetrics` operationId).
 func (c *Client) GetMetrics(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMetricsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMetricsSource Remote TSDB (Prometheus/VictoriaMetrics) settings (secret masked; overlay > YAML)
+//
+// Corresponds with GET /metrics-source (the `GetMetricsSource` operationId).
+func (c *Client) GetMetricsSource(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMetricsSourceRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMetricsSourceWithBody Update metrics source settings (runs an inline connection test)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /metrics-source (the `PutMetricsSource` operationId).
+func (c *Client) PutMetricsSourceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMetricsSourceRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMetricsSource Update metrics source settings (runs an inline connection test)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /metrics-source (the `PutMetricsSource` operationId).
+func (c *Client) PutMetricsSource(ctx context.Context, body PutMetricsSourceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMetricsSourceRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostMetricsSourceTest Test the connection to the configured remote TSDB
+//
+// Instant `up` query against the effective data source. A failed test is a RESULT (HTTP 200, ok:false + message), not a transport error; the outcome persists and is surfaced by GET /metrics-source.
+//
+// Corresponds with POST /metrics-source/test (the `PostMetricsSourceTest` operationId).
+func (c *Client) PostMetricsSourceTest(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostMetricsSourceTestRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -14494,6 +14921,79 @@ func NewGetDevicesIdInterfacesRequest(server string, id Id) (*http.Request, erro
 	return req, nil
 }
 
+// NewGetDevicesIdMetricsRequest constructs an http.Request for the GetDevicesIdMetrics method
+func NewGetDevicesIdMetricsRequest(server string, id Id, params *GetDevicesIdMetricsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/devices/%s/metrics", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Panel != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "panel", *params.Panel, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Range != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetDevicesIdNeighborsRequest constructs an http.Request for the GetDevicesIdNeighbors method
 func NewGetDevicesIdNeighborsRequest(server string, id Id) (*http.Request, error) {
 	var err error
@@ -16467,6 +16967,100 @@ func NewGetMetricsRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMetricsSourceRequest constructs an http.Request for the GetMetricsSource method
+func NewGetMetricsSourceRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/metrics-source")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutMetricsSourceRequest calls the generic PutMetricsSource builder with application/json body
+func NewPutMetricsSourceRequest(server string, body PutMetricsSourceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutMetricsSourceRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPutMetricsSourceRequestWithBody constructs an http.Request for the PutMetricsSource method, with any body, and a specified content type
+func NewPutMetricsSourceRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/metrics-source")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPostMetricsSourceTestRequest constructs an http.Request for the PostMetricsSourceTest method
+func NewPostMetricsSourceTestRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/metrics-source/test")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -21156,6 +21750,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /devices/{id}/interfaces (the `GetDevicesIdInterfaces` operationId).
 	GetDevicesIdInterfacesWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*GetDevicesIdInterfacesResponse, error)
 
+	// GetDevicesIdMetricsWithResponse node_exporter metric chart series for a device (proxy to the remote TSDB)
+	//
+	// Queries the configured metrics source read-time (no local storage) for one panel of this device's node_exporter data, instance-matched to the device's exporter endpoint. Structured empty states return HTTP 200 with status source_disabled / no_exporter so the UI renders a hint.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /devices/{id}/metrics (the `GetDevicesIdMetrics` operationId).
+	GetDevicesIdMetricsWithResponse(ctx context.Context, id Id, params *GetDevicesIdMetricsParams, reqEditors ...RequestEditorFn) (*GetDevicesIdMetricsResponse, error)
+
 	// GetDevicesIdNeighborsWithResponse LLDP/CDP/Bridge-MIB neighbors of a device
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -21558,6 +22161,36 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /metrics (the `GetMetrics` operationId).
 	GetMetricsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMetricsResponse, error)
+
+	// GetMetricsSourceWithResponse Remote TSDB (Prometheus/VictoriaMetrics) settings (secret masked; overlay > YAML)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /metrics-source (the `GetMetricsSource` operationId).
+	GetMetricsSourceWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMetricsSourceResponse, error)
+
+	// PutMetricsSourceWithBodyWithResponse Update metrics source settings (runs an inline connection test)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /metrics-source (the `PutMetricsSource` operationId).
+	PutMetricsSourceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMetricsSourceResponse, error)
+
+	// PutMetricsSourceWithResponse Update metrics source settings (runs an inline connection test)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /metrics-source (the `PutMetricsSource` operationId).
+	PutMetricsSourceWithResponse(ctx context.Context, body PutMetricsSourceJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMetricsSourceResponse, error)
+
+	// PostMetricsSourceTestWithResponse Test the connection to the configured remote TSDB
+	//
+	// Instant `up` query against the effective data source. A failed test is a RESULT (HTTP 200, ok:false + message), not a transport error; the outcome persists and is surfaced by GET /metrics-source.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /metrics-source/test (the `PostMetricsSourceTest` operationId).
+	PostMetricsSourceTestWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PostMetricsSourceTestResponse, error)
 
 	// GetNetworkGrantsWithResponse All network grants (admin)
 	//
@@ -25521,6 +26154,47 @@ func (r GetDevicesIdInterfacesResponse) ContentType() string {
 	return ""
 }
 
+type GetDevicesIdMetricsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeviceMetricsResult
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDevicesIdMetricsResponse) GetJSON200() *DeviceMetricsResult {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDevicesIdMetricsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDevicesIdMetricsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDevicesIdMetricsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDevicesIdMetricsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDevicesIdNeighborsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -27644,6 +28318,133 @@ func (r GetMetricsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetMetricsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMetricsSourceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MetricsSourceSettingsResponse
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMetricsSourceResponse) GetJSON200() *MetricsSourceSettingsResponse {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMetricsSourceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMetricsSourceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMetricsSourceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMetricsSourceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutMetricsSourceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MetricsSourceSettingsResponse
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutMetricsSourceResponse) GetJSON200() *MetricsSourceSettingsResponse {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r PutMetricsSourceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutMetricsSourceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutMetricsSourceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutMetricsSourceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostMetricsSourceTestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Test *MetricsSourceTestStatus `json:"test,omitempty"`
+	}
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostMetricsSourceTestResponse) GetJSON200() *struct {
+	Test *MetricsSourceTestStatus `json:"test,omitempty"`
+} {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r PostMetricsSourceTestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostMetricsSourceTestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostMetricsSourceTestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostMetricsSourceTestResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -32846,6 +33647,21 @@ func (c *ClientWithResponses) GetDevicesIdInterfacesWithResponse(ctx context.Con
 	return ParseGetDevicesIdInterfacesResponse(rsp)
 }
 
+// GetDevicesIdMetricsWithResponse node_exporter metric chart series for a device (proxy to the remote TSDB)
+//
+// Queries the configured metrics source read-time (no local storage) for one panel of this device's node_exporter data, instance-matched to the device's exporter endpoint. Structured empty states return HTTP 200 with status source_disabled / no_exporter so the UI renders a hint.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /devices/{id}/metrics (the `GetDevicesIdMetrics` operationId).
+func (c *ClientWithResponses) GetDevicesIdMetricsWithResponse(ctx context.Context, id Id, params *GetDevicesIdMetricsParams, reqEditors ...RequestEditorFn) (*GetDevicesIdMetricsResponse, error) {
+	rsp, err := c.GetDevicesIdMetrics(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDevicesIdMetricsResponse(rsp)
+}
+
 // GetDevicesIdNeighborsWithResponse LLDP/CDP/Bridge-MIB neighbors of a device
 //
 // Returns a wrapper object for the known response body format(s).
@@ -33577,6 +34393,60 @@ func (c *ClientWithResponses) GetMetricsWithResponse(ctx context.Context, reqEdi
 		return nil, err
 	}
 	return ParseGetMetricsResponse(rsp)
+}
+
+// GetMetricsSourceWithResponse Remote TSDB (Prometheus/VictoriaMetrics) settings (secret masked; overlay > YAML)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /metrics-source (the `GetMetricsSource` operationId).
+func (c *ClientWithResponses) GetMetricsSourceWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMetricsSourceResponse, error) {
+	rsp, err := c.GetMetricsSource(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMetricsSourceResponse(rsp)
+}
+
+// PutMetricsSourceWithBodyWithResponse Update metrics source settings (runs an inline connection test)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /metrics-source (the `PutMetricsSource` operationId).
+func (c *ClientWithResponses) PutMetricsSourceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMetricsSourceResponse, error) {
+	rsp, err := c.PutMetricsSourceWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMetricsSourceResponse(rsp)
+}
+
+// PutMetricsSourceWithResponse Update metrics source settings (runs an inline connection test)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /metrics-source (the `PutMetricsSource` operationId).
+func (c *ClientWithResponses) PutMetricsSourceWithResponse(ctx context.Context, body PutMetricsSourceJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMetricsSourceResponse, error) {
+	rsp, err := c.PutMetricsSource(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMetricsSourceResponse(rsp)
+}
+
+// PostMetricsSourceTestWithResponse Test the connection to the configured remote TSDB
+//
+// Instant `up` query against the effective data source. A failed test is a RESULT (HTTP 200, ok:false + message), not a transport error; the outcome persists and is surfaced by GET /metrics-source.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /metrics-source/test (the `PostMetricsSourceTest` operationId).
+func (c *ClientWithResponses) PostMetricsSourceTestWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PostMetricsSourceTestResponse, error) {
+	rsp, err := c.PostMetricsSourceTest(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostMetricsSourceTestResponse(rsp)
 }
 
 // GetNetworkGrantsWithResponse All network grants (admin)
@@ -36985,6 +37855,41 @@ func ParseGetDevicesIdInterfacesResponse(rsp *http.Response) (*GetDevicesIdInter
 	return response, nil
 }
 
+// ParseGetDevicesIdMetricsResponse parses an HTTP response from a GetDevicesIdMetricsWithResponse call
+func ParseGetDevicesIdMetricsResponse(rsp *http.Response) (*GetDevicesIdMetricsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDevicesIdMetricsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeviceMetricsResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDevicesIdNeighborsResponse parses an HTTP response from a GetDevicesIdNeighborsWithResponse call
 func ParseGetDevicesIdNeighborsResponse(rsp *http.Response) (*GetDevicesIdNeighborsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -38353,6 +39258,86 @@ func ParseGetMetricsResponse(rsp *http.Response) (*GetMetricsResponse, error) {
 	response := &GetMetricsResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetMetricsSourceResponse parses an HTTP response from a GetMetricsSourceWithResponse call
+func ParseGetMetricsSourceResponse(rsp *http.Response) (*GetMetricsSourceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMetricsSourceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MetricsSourceSettingsResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutMetricsSourceResponse parses an HTTP response from a PutMetricsSourceWithResponse call
+func ParsePutMetricsSourceResponse(rsp *http.Response) (*PutMetricsSourceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutMetricsSourceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MetricsSourceSettingsResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostMetricsSourceTestResponse parses an HTTP response from a PostMetricsSourceTestWithResponse call
+func ParsePostMetricsSourceTestResponse(rsp *http.Response) (*PostMetricsSourceTestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostMetricsSourceTestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Test *MetricsSourceTestStatus `json:"test,omitempty"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil

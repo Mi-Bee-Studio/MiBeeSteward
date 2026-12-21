@@ -118,6 +118,13 @@ func TestRoutes_CapabilityBoundary(t *testing.T) {
 		{"dashboard-manage", http.MethodPost, "/api/v1/dashboard/configs", levelAdmin},
 		{"notification-channels", http.MethodPost, "/api/v1/notification/channels", levelAdmin},
 		{"notification-rules", http.MethodGet, "/api/v1/notification/rules", levelAdmin},
+
+		// --- metrics source: reads ride CapDashboardRead (viewer+);
+		// settings writes + connection test ride CapDashboardManage (admin).
+		// Device metrics charts ride CapDeviceRead (viewer+). ---
+		{"metrics-source-read", http.MethodGet, "/api/v1/metrics-source", levelRead},
+		{"metrics-source-manage", http.MethodPut, "/api/v1/metrics-source", levelAdmin},
+		{"device-metrics-read", http.MethodGet, "/api/v1/devices/1/metrics", levelRead},
 	}
 
 	for _, rt := range routes {

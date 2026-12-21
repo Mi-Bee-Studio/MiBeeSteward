@@ -1289,6 +1289,16 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	dashHandler := handler.NewDashboardHandler(dashSvc)
 	registerDashboardRoutes(r, scopeResolver, dashHandler)
 
+	// Remote TSDB (Prometheus/VictoriaMetrics) metrics source: the
+	// Web-managed settings-center entry + the per-device node_exporter chart
+	// proxy. Resolution: settings overlay (Web) > yaml dashboard.prometheus_url
+	// (legacy). Secrets seal under the shared master_key cipher; nil cipher
+	// (no master key) stores them plainly marked, auth still works.
+	metricsSourceSvc := service.NewMetricsSourceService(settingsSvc, credCipher, cfg.Dashboard)
+	metricsSourceHandler := handler.NewMetricsSourceHandler(metricsSourceSvc, dbConn)
+	registerMetricsSourceRoutes(r, metricsSourceHandler)
+	registerDeviceMetricsRoutes(r, scopeResolver, dbConn, metricsSourceHandler)
+
 	// Device-Document linking routes
 	linkHandler := handler.NewLinkHandler(dbConn, auditRepo)
 	registerDeviceDocumentRoutes(r, scopeResolver, dbConn, linkHandler)

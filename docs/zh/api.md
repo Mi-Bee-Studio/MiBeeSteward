@@ -4377,6 +4377,49 @@ http_sd_configs:
 
 
 
+## 监控数据源（远程 TSDB）
+
+Web 管理的远端 Prometheus/VictoriaMetrics（设置中心 overlay 键 `metrics.source`），设备详情页的 node_exporter 指标图表从这里查询（**读时查询，不落地**）。解析优先级：**overlay（Web 保存）> YAML `dashboard.prometheus_url`（遗留兜底）**——overlay 行存在时完全接管，`enabled: false` 即显式关闭，不回退 YAML。密钥（basic 密码 / bearer 令牌）在配置了 `security.master_key` 时 AES-GCM 加密落库，未配置时明文存储（接口永远只回 `has_secret`，不回显）。
+
+### GET /api/v1/metrics-source
+
+**需认证** · `CapDashboardRead`
+
+返回打码后的设置（`settings.managed_by`: `overlay`/`yaml`/`""`）与最近一次连接测试结果（`test`：`ok` / `at` / `latency_ms` / `version` / `message`）。
+
+### PUT /api/v1/metrics-source
+
+**需认证** · `CapDashboardManage`
+
+保存并**即时试连**。请求体：`{enabled, kind: prometheus|victoriametrics, url, auth_type: none|basic|bearer, username?, secret?}`；`secret` 留空保留已存值，`auth_type: none` 清空。响应同 GET。
+
+### POST /api/v1/metrics-source/test
+
+**需认证** · `CapDashboardManage`
+
+对生效数据源发一条 instant `up` 查询（Prometheus 与 VictoriaMetrics 同构），尽力附版本号。**测试失败是结果不是错误**（HTTP 200 + `ok: false` + `message`），结果持久化。
+
+### GET /api/v1/devices/{id}/metrics
+
+**需认证** · `CapDeviceRead`（含设备网络作用域校验）
+
+查询某设备的 node_exporter 指标序列：
+
+- `panel`（默认 `cpu`）：`cpu` / `memory` / `disk` / `network`
+- `range`（默认 `1h`）：`1h` / `6h` / `24h` / `7d`（步长自动：60s/5m/15m/1h）
+
+instance 匹配器：优先设备 `node_exporter_url` 规范化出的精确 `host:port`；无 URL 时回退 `IP(:端口)?`。响应：
+
+```json
+{
+  "panel": "cpu", "unit": "percent", "range": "1h", "step_seconds": 60,
+  "status": "ok",
+  "series": [{"name": "br-lan", "points": [[1794400000, 12.3]]}]
+}
+```
+
+结构化空态走 HTTP 200：`status: source_disabled`（数据源未启用）或 `no_exporter`（设备无 exporter）；`400` 为参数非法；`502` 为远端不可达。
+
 ## 分页
 
 

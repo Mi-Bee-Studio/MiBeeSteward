@@ -127,6 +127,8 @@ v0.5.0 起采用**角色-能力模型**：`admin` / `operator` / `viewer` 三种
 
 ![设置](images/settings.webp)
 
+设置页的**监控数据源**区块配置远端 Prometheus/VictoriaMetrics（默认关闭）：启用、填地址（可选 basic/bearer 认证）、点"测试连接"看版本与延迟。连通后，设备详情页出现**指标监控**分区——CPU / 内存 / 磁盘 I/O / 网络 I/O 四张图，1h/6h/24h/7d 范围即点即切，数据读时查询自远端 TSDB（不落地）。同一个地址也能通过 `GET /sd?kind=node_exporter` 反向喂给 Prometheus/vmagent 做服务发现（零 relabel）。
+
 ## AI 与隐私
 
 **设置 → AI 与隐私**配置可选 Copilot（#788），默认关闭；关闭时不创建 Provider 客户端、worker 或外网请求。表单不保存密钥：云 API key 只能通过 YAML 或 `MIBEE_COPILOT_PROVIDER_API_KEY` 提供，浏览器绝不输入或回显；本地 OpenAI-compatible 端点可不带密钥。

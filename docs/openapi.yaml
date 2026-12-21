@@ -2664,6 +2664,71 @@ paths:
       responses:
         "200": {description: SD target group JSON}
 
+  /metrics-source:
+    get:
+      tags: [Settings]
+      summary: Remote TSDB (Prometheus/VictoriaMetrics) settings (secret masked; overlay > YAML)
+      responses:
+        "200":
+          description: Settings + last connection-test outcome
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MetricsSourceSettingsResponse"}
+    put:
+      tags: [Settings]
+      summary: Update metrics source settings (runs an inline connection test)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MetricsSourceSettings"}
+      responses:
+        "200":
+          description: Saved settings (masked) + fresh test outcome
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MetricsSourceSettingsResponse"}
+  /metrics-source/test:
+    post:
+      tags: [Settings]
+      summary: Test the connection to the configured remote TSDB
+      description: >-
+        Instant `up` query against the effective data source. A failed test is
+        a RESULT (HTTP 200, ok:false + message), not a transport error; the
+        outcome persists and is surfaced by GET /metrics-source.
+      responses:
+        "200":
+          description: Test outcome (ok / latency / version / message)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  test: {$ref: "#/components/schemas/MetricsSourceTestStatus"}
+
+  /devices/{id}/metrics:
+    get:
+      tags: [Devices]
+      summary: node_exporter metric chart series for a device (proxy to the remote TSDB)
+      description: >-
+        Queries the configured metrics source read-time (no local storage) for
+        one panel of this device's node_exporter data, instance-matched to the
+        device's exporter endpoint. Structured empty states return HTTP 200
+        with status source_disabled / no_exporter so the UI renders a hint.
+      parameters:
+        - {$ref: "#/components/parameters/id"}
+        - {name: panel, in: query, schema: {type: string, enum: [cpu, memory, disk, network], default: cpu}}
+        - {name: range, in: query, schema: {type: string, enum: ["1h", "6h", "24h", "7d"], default: "1h"}}
+      responses:
+        "200":
+          description: Normalized series envelope
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeviceMetricsResult"}
+        "400": {description: Bad panel/range}
+        "404": {description: Device not found}
+        "502": {description: Remote TSDB unreachable or error}
+
 components:
   securitySchemes:
     bearerAuth:
@@ -4759,3 +4824,69 @@ components:
       required: [marked]
       properties:
         marked: {type: integer, description: Rows flipped to read}
+    MetricsSourceSettings:
+      type: object
+      description: >-
+        The Web-managed remote TSDB config (settings-center overlay key
+        metrics.source). When the overlay row is absent, the YAML
+        dashboard.prometheus_url legacy fallback applies; an overlay row
+        governs entirely (enabled=false there means explicitly OFF). The
+        secret never round-trips on reads — send a new value to rotate, omit
+        to keep the stored one; auth_type none clears it. Stored AES-GCM
+        sealed when security.master_key is set.
+      required: [enabled, kind, url, auth_type]
+      properties:
+        enabled: {type: boolean}
+        kind: {type: string, enum: [prometheus, victoriametrics]}
+        url: {type: string, description: Base URL, e.g. http://192.168.60.1:8428}
+        auth_type: {type: string, enum: [none, basic, bearer]}
+        username: {type: string}
+        secret: {type: string, writeOnly: true, description: Bearer token / basic password}
+    MetricsSourceTestStatus:
+      type: object
+      required: [ok, at, latency_ms, version, message]
+      properties:
+        ok: {type: boolean}
+        at: {type: string, format: date-time}
+        latency_ms: {type: integer, format: int64}
+        version: {type: string, description: Best-effort server version ("" when unknown)}
+        message: {type: string, description: connected, or the failure detail}
+    MetricsSourceSettingsResponse:
+      type: object
+      required: [settings, test]
+      properties:
+        settings:
+          type: object
+          required: [enabled, kind, url, auth_type, username, has_secret, managed_by]
+          properties:
+            enabled: {type: boolean}
+            kind: {type: string, enum: [prometheus, victoriametrics]}
+            url: {type: string}
+            auth_type: {type: string, enum: [none, basic, bearer]}
+            username: {type: string}
+            has_secret: {type: boolean}
+            managed_by: {type: string, enum: [overlay, yaml, ""], description: Where the effective values came from}
+        test: {$ref: "#/components/schemas/MetricsSourceTestStatus"}
+    MetricsSeries:
+      type: object
+      required: [name, points]
+      properties:
+        name: {type: string, description: "Metric name (device/instance-qualified when several matched)"}
+        points:
+          type: array
+          description: "[epoch_seconds, value] pairs"
+          items:
+            type: array
+            items: {type: number}
+    DeviceMetricsResult:
+      type: object
+      required: [panel, unit, range, step_seconds, status, series]
+      properties:
+        panel: {type: string, enum: [cpu, memory, disk, network]}
+        unit: {type: string, enum: [percent, bytes_per_second]}
+        range: {type: string}
+        step_seconds: {type: integer, format: int64}
+        status: {type: string, enum: [ok, source_disabled, no_exporter]}
+        series:
+          type: array
+          items: {$ref: "#/components/schemas/MetricsSeries"}

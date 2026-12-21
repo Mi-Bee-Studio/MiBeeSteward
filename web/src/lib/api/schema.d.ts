@@ -7655,6 +7655,172 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/metrics-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Remote TSDB (Prometheus/VictoriaMetrics) settings (secret masked; overlay > YAML) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Settings + last connection-test outcome */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MetricsSourceSettingsResponse"];
+                    };
+                };
+            };
+        };
+        /** Update metrics source settings (runs an inline connection test) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MetricsSourceSettings"];
+                };
+            };
+            responses: {
+                /** @description Saved settings (masked) + fresh test outcome */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MetricsSourceSettingsResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/metrics-source/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the connection to the configured remote TSDB
+         * @description Instant `up` query against the effective data source. A failed test is a RESULT (HTTP 200, ok:false + message), not a transport error; the outcome persists and is surfaced by GET /metrics-source.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Test outcome (ok / latency / version / message) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            test?: components["schemas"]["MetricsSourceTestStatus"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/devices/{id}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * node_exporter metric chart series for a device (proxy to the remote TSDB)
+         * @description Queries the configured metrics source read-time (no local storage) for one panel of this device's node_exporter data, instance-matched to the device's exporter endpoint. Structured empty states return HTTP 200 with status source_disabled / no_exporter so the UI renders a hint.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    panel?: "cpu" | "memory" | "disk" | "network";
+                    range?: "1h" | "6h" | "24h" | "7d";
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Normalized series envelope */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceMetricsResult"];
+                    };
+                };
+                /** @description Bad panel/range */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Device not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Remote TSDB unreachable or error */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9892,6 +10058,66 @@ export interface components {
         MarkAllReadResponse: {
             /** @description Rows flipped to read */
             marked: number;
+        };
+        /** @description The Web-managed remote TSDB config (settings-center overlay key metrics.source). When the overlay row is absent, the YAML dashboard.prometheus_url legacy fallback applies; an overlay row governs entirely (enabled=false there means explicitly OFF). The secret never round-trips on reads — send a new value to rotate, omit to keep the stored one; auth_type none clears it. Stored AES-GCM sealed when security.master_key is set. */
+        MetricsSourceSettings: {
+            enabled: boolean;
+            /** @enum {string} */
+            kind: "prometheus" | "victoriametrics";
+            /** @description Base URL */
+            url: string;
+            /** @enum {string} */
+            auth_type: "none" | "basic" | "bearer";
+            username?: string;
+            /** @description Bearer token / basic password */
+            secret?: string;
+        };
+        MetricsSourceTestStatus: {
+            ok: boolean;
+            /** Format: date-time */
+            at: string;
+            /** Format: int64 */
+            latency_ms: number;
+            /** @description Best-effort server version ("" when unknown) */
+            version: string;
+            /** @description connected */
+            message: string;
+        };
+        MetricsSourceSettingsResponse: {
+            settings: {
+                enabled: boolean;
+                /** @enum {string} */
+                kind: "prometheus" | "victoriametrics";
+                url: string;
+                /** @enum {string} */
+                auth_type: "none" | "basic" | "bearer";
+                username: string;
+                has_secret: boolean;
+                /**
+                 * @description Where the effective values came from
+                 * @enum {string}
+                 */
+                managed_by: "overlay" | "yaml" | "";
+            };
+            test: components["schemas"]["MetricsSourceTestStatus"];
+        };
+        MetricsSeries: {
+            /** @description Metric name (device/instance-qualified when several matched) */
+            name: string;
+            /** @description [epoch_seconds, value] pairs */
+            points: number[][];
+        };
+        DeviceMetricsResult: {
+            /** @enum {string} */
+            panel: "cpu" | "memory" | "disk" | "network";
+            /** @enum {string} */
+            unit: "percent" | "bytes_per_second";
+            range: string;
+            /** Format: int64 */
+            step_seconds: number;
+            /** @enum {string} */
+            status: "ok" | "source_disabled" | "no_exporter";
+            series: components["schemas"]["MetricsSeries"][];
         };
     };
     responses: {

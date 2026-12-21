@@ -127,6 +127,8 @@ The settings page also covers profile, password change, TOTP two-factor, and the
 
 ![Settings](images/settings.webp)
 
+The settings page's **Metrics Source** section configures a remote Prometheus/VictoriaMetrics (default off): enable it, enter the URL (optional basic/bearer auth), and hit "Test connection" for version + latency. Once connected, the device detail page grows a **Metrics** section — CPU / memory / disk I/O / network I/O charts with 1h/6h/24h/7d range chips, queried read-time from the remote TSDB (nothing stored locally). The same address can also feed Prometheus/vmagent back via `GET /sd?kind=node_exporter` for service discovery (zero relabel rules).
+
 ## AI & Privacy
 
 **Settings → AI & Privacy** configures the optional Copilot (#788). It is default-off; no provider client, worker or outbound request exists while disabled. The form is secret-free: cloud API keys are supplied through YAML or `MIBEE_COPILOT_PROVIDER_API_KEY`, never entered into or returned by the browser. Local OpenAI-compatible endpoints may omit a key.
