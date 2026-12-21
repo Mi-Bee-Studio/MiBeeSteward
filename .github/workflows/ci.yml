@@ -351,6 +351,21 @@ jobs:
           echo "health check timed out" >&2
           docker logs mibee-ci
           exit 1
+      # Security gate equivalent to the release one: fail on fixable
+      # CRITICAL/HIGH CVEs in the image just built, so a vulnerable base or
+      # dependency cannot reach a v* tag unnoticed.
+      - name: Scan image (Trivy, gate on fixable CRITICAL/HIGH)
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.77.0 image \
+            --image-src docker \
+            --scanners vuln \
+            --severity CRITICAL,HIGH \
+            --ignore-unfixed \
+            --exit-code 1 \
+            --no-progress \
+            mibee-steward:ci
 
   # OpenWrt packaging gate (#358): the router-form sources (LuCI controller +
   # templates, installer, packaging scripts) are invisible to go test, yet the

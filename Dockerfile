@@ -48,8 +48,13 @@ COPY --from=frontend /app/web/dist ./web/dist/
 RUN CGO_ENABLED=0 GOOS=linux go build -tags "${BUILD_TAGS}" -ldflags="-s -w" -o /mibee-steward ./cmd/server/
 
 # Stage 3: Runtime image
-FROM alpine:3.19
-RUN apk add --no-cache ca-certificates tzdata curl libcap
+FROM alpine:3.25
+# Runtime dependencies only. `apk upgrade` pulls the latest patched Alpine
+# packages at build time, so a release image is never stale relative to the
+# floating base tag. curl is deliberately absent: the healthcheck uses busybox
+# wget, and dropping curl removes its whole CVE-prone dependency chain
+# (brotli, nghttp2, ...).
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata libcap
 
 # Create non-root user
 RUN addgroup -S mibee && adduser -S mibee -G mibee
@@ -78,7 +83,7 @@ RUN mkdir -p /app/configs /data && chown -R mibee:mibee /app/configs /data
 VOLUME ["/data"]
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD curl -f http://localhost:8080/api/v1/health || exit 1
+  CMD wget -q -O /dev/null http://localhost:8080/api/v1/health || exit 1
 
 USER mibee
 CMD ["mibee-steward", "-config", "/app/configs/config.yaml"]

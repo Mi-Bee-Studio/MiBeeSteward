@@ -1,0 +1,16 @@
+version: 2
+updates:
+  # Keep the container base images (and therefore the runtime Alpine packages)
+  # current between releases; the release gate still decides what ships.
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps"
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"
