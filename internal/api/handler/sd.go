@@ -398,7 +398,7 @@ func BuildScannerTargets(ctx context.Context, queries *db.Queries) []SDTarget {
 		// Layer 2: dynamic labels from scan data.
 		dynamicLabels := map[string]string{
 			"scan_task_name": taskName,
-			"source":         "scanner",
+			"__source":       "scanner",
 		}
 		if result.NodeExporterDetected == 1 {
 			dynamicLabels["has_node_exporter"] = "true"

@@ -4370,7 +4370,7 @@ http_sd_configs:
 
 - 来源：`devices.node_exporter_url` 非空的设备 ∪ `scan_results.node_exporter_detected=1` 的扫描结果，按规范化地址去重（已登记设备优先，标签更全）。
 - 目标地址规范化为 `host:port`（`http://host:9100/metrics` → `host:9100`；http 无端口补 9100，https 补 443；IPv6 加方括号）。
-- 每个目标带 `__scheme__` / `__metrics_path__` 标签（Prometheus 原生语义，自动生效），以及 `device_name` / `device_type` / `location` / `network` / `site` / `source`（`device` 或 `scanner`）。
+- 每个目标带 `__scheme__` / `__metrics_path__` 标签（Prometheus 原生语义，自动生效），以及 `device_name` / `device_type` / `location` / `network` / `site` / `source`（`device` 或 `scanner`；默认混合视图保持历史 `__source` 标签不变）。
 - 不带 `kind`（或其它值）时输出与历史版本逐字节一致。
 - `?status=`（online/offline/unknown）只过滤已登记设备行；扫描发现行没有设备状态，始终输出。
 

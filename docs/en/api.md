@@ -4374,7 +4374,7 @@ http_sd_configs:
 
 - Sources: devices with a non-empty `devices.node_exporter_url` ∪ scan results with `node_exporter_detected=1`, deduped by normalized address (registered-device rows win — richer labels).
 - Targets normalize to `host:port` (`http://host:9100/metrics` → `host:9100`; http without a port defaults to 9100, https to 443; IPv6 gets brackets).
-- Each target carries `__scheme__` / `__metrics_path__` labels (native Prometheus semantics, applied automatically) plus `device_name` / `device_type` / `location` / `network` / `site` / `source` (`device` or `scanner`).
+- Each target carries `__scheme__` / `__metrics_path__` labels (native Prometheus semantics, applied automatically) plus `device_name` / `device_type` / `location` / `network` / `site` / `source` (`device` or `scanner`; the default mixed view keeps its historical `__source` label unchanged).
 - Without `kind` (or with any other value) the output is byte-identical to the historical mixed view.
 - `?status=` (online/offline/unknown) filters the registered-device rows; scanner-discovered rows carry no device status and are always included.
 
