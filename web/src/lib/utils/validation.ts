@@ -9,9 +9,9 @@
  */
 
 import { z } from 'zod';
-import { m } from '$lib/i18n-paraglide';
-import { currentPasswordPolicy } from '$lib/stores/passwordPolicy';
-import { analyzeScanTarget } from '$lib/utils/scanTargets';
+import { m } from '#lib/i18n-paraglide.ts';
+import { currentPasswordPolicy } from '#lib/stores/passwordPolicy.ts';
+import { analyzeScanTarget } from '#lib/utils/scanTargets.ts';
 
 // Password length follows the EFFECTIVE backend policy (auth.password_policy,
 // #332): read at validation time via the passwordPolicy store, never a

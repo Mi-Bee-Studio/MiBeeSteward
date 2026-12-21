@@ -24,7 +24,7 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 // echarts cannot paint under jsdom (canvas getContext returns null → zrender
 // crashes in $effect after the test finishes). The default cards mount Chart
 // unconditionally, so stub the echarts barrel the Chart wrapper imports.
-vi.mock('$lib/charts/echarts', () => ({
+vi.mock('#lib/charts/echarts.ts', () => ({
 	echarts: {
 		init: vi.fn(() => {
 			const inst = {
@@ -37,7 +37,7 @@ vi.mock('$lib/charts/echarts', () => ({
 		})
 	}
 }));
-vi.mock('$lib/api/client', () => ({
+vi.mock('#lib/api/client.ts', () => ({
 	api: {
 		// The dashboard fires, on mount: configs, overview, stats, devices;
 		// plus one fetch per builtin widget (here: /changes for the
@@ -117,7 +117,7 @@ vi.mock('$lib/api/client', () => ({
 }));
 
 import Dashboard from '../routes/dashboard/+page.svelte';
-import { api } from '$lib/api/client';
+import { api } from '#lib/api/client.ts';
 
 describe('Dashboard page', () => {
 	it('mounts and renders the header with the help button', () => {

@@ -15,7 +15,7 @@
  * Provides type-safe message functions compiled by @inlang/paraglide-js.
  *
  * Usage:
- *   import { m, getLocale, setLocale } from '$lib/i18n-paraglide';
+ *   import { m, getLocale, setLocale } from '#lib/i18n-paraglide.ts';
  *   m["navigation.Dashboard"]()     // "Dashboard" / "仪表盘"
  *   setLocale('en')
  *   getLocale()                     // "en"

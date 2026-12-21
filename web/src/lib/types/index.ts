@@ -25,12 +25,12 @@
 //     (SNMPCredentialRequest, NotificationRuleRequest)
 // ---------------------------------------------------------------------------
 
-import type { components } from '$lib/api/schema';
+import type { components } from '#lib/api/schema';
 
 /** Generated schema table: every wire type below indexes into this. */
 type Schemas = components['schemas'];
 
-export type { components as ApiComponents, paths as ApiPaths } from '$lib/api/schema';
+export type { components as ApiComponents, paths as ApiPaths } from '#lib/api/schema';
 
 // ---------------------------------------------------------------------------
 // Enums / Unions (derived from the generated entity schemas)

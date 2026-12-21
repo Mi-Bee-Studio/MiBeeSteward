@@ -8,7 +8,7 @@
  * the AGPL does not accommodate; see LICENSE-COMMERCIAL.md.
  */
 
-import { getLocale } from '$lib/i18n-paraglide';
+import { getLocale } from '#lib/i18n-paraglide.ts';
 
 /**
  * Locale-aware date+time formatting. Uses the paraglide-selected locale (not the

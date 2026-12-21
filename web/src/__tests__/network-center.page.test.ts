@@ -6,7 +6,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
-import { api } from '$lib/api/client';
+import { api } from '#lib/api/client.ts';
 
 // Mutable fixture, readable inside the hoisted vi.mock factory. Shapes follow
 // the real API responses (networks / devices / probe-quality / probe-egress /
@@ -21,7 +21,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$lib/api/client', () => ({
+vi.mock('#lib/api/client.ts', () => ({
   api: {
     get: vi.fn((url: string) => {
       if (url.startsWith('/networks')) return Promise.resolve({ networks: h.networks });

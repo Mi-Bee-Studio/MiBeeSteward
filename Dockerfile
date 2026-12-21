@@ -9,7 +9,7 @@
 # Runtime caps (cap_add: [NET_RAW,NET_ADMIN] / [BPF]) must still be granted.
 
 # Stage 1: Frontend build (SvelteKit SPA)
-FROM node:20-alpine AS frontend
+FROM node:26-alpine AS frontend
 WORKDIR /app/web
 # Allow overriding the npm registry for builds behind a slow/restricted network
 # (e.g. registry.npmmirror.com in CN). Defaults to the official registry.
@@ -31,7 +31,7 @@ ENV NODE_OPTIONS="--max-old-space-size=4096"
 RUN npm run build
 
 # Stage 2: Backend build (Go binary)
-FROM golang:1.26-alpine AS builder
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
 # Default empty = unprivileged build (LLDP/CDP/eBPF compiled as stubs).
 # Override via --build-arg BUILD_TAGS=WITH_LLDP,WITH_CDP,WITH_EBPF for the

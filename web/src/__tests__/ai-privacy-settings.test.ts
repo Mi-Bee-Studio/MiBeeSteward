@@ -9,7 +9,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import type { CopilotSettings } from '$lib/types';
+import type { CopilotSettings } from '#lib/types/index.ts';
 
 const mocks = vi.hoisted(() => ({
 	authState: {
@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
 	addToast: vi.fn()
 }));
 
-vi.mock('$lib/stores/auth', () => ({
+vi.mock('#lib/stores/auth.ts', () => ({
 	auth: {
 		subscribe: (fn: (value: typeof mocks.authState) => void) => {
 			fn(mocks.authState);
@@ -29,14 +29,14 @@ vi.mock('$lib/stores/auth', () => ({
 		}
 	}
 }));
-vi.mock('$lib/stores/toast', () => ({ addToast: mocks.addToast }));
-vi.mock('$lib/api/client', () => ({
+vi.mock('#lib/stores/toast.ts', () => ({ addToast: mocks.addToast }));
+vi.mock('#lib/api/client.ts', () => ({
 	api: { get: mocks.get, put: mocks.put },
 	ApiError: class ApiError extends Error {},
 	SessionExpiredError: class SessionExpiredError extends Error {}
 }));
 
-import AIPrivacySettings from '$lib/components/settings/AIPrivacySettings.svelte';
+import AIPrivacySettings from '#lib/components/settings/AIPrivacySettings.svelte';
 
 function settings(overrides: Partial<CopilotSettings> = {}): CopilotSettings {
 	return {

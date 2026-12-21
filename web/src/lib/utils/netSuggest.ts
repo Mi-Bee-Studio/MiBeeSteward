@@ -9,7 +9,7 @@
  * LICENSE-COMMERCIAL.md.
  */
 
-import { api } from '$lib/api/client';
+import { api } from '#lib/api/client.ts';
 
 // Mirrors GET /api/v1/system/network-interfaces (docs/openapi.yaml,
 // SystemNetworkInterfacesReport) — the host's own interfaces as first-use

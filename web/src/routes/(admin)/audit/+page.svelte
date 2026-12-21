@@ -9,19 +9,19 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { auth } from '$lib/stores/auth';
-	import { m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { auth } from '#lib/stores/auth.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount } from 'svelte';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { html, formatDateTime as formatTime } from '$lib/utils/index';
-	import { defaultRange } from '$lib/utils/dateRange';
-	import { addToast } from '$lib/stores/toast';
-	import DataTable from '$lib/components/DataTable.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import type { AuditLog } from '$lib/types';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { html, formatDateTime as formatTime } from '#lib/utils/index.ts';
+	import { defaultRange } from '#lib/utils/dateRange.ts';
+	import { addToast } from '#lib/stores/toast.ts';
+	import DataTable from '#lib/components/DataTable.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import type { AuditLog } from '#lib/types/index.ts';
 
 	let logs = $state<AuditLog[]>([]);
 	let total = $state(0);

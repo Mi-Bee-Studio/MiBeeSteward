@@ -299,12 +299,12 @@ const mockState = vi.hoisted(() => {
 
 // echarts cannot paint under jsdom (canvas getContext returns null → zrender
 // crashes in $effect); the history modal mounts Chart on its default tab.
-vi.mock('$lib/charts/echarts', () => ({
+vi.mock('#lib/charts/echarts.ts', () => ({
 	echarts: {
 		init: vi.fn(() => ({ setOption: vi.fn(), dispose: vi.fn(), resize: vi.fn() }))
 	}
 }));
-vi.mock('$lib/stores/auth', () => ({
+vi.mock('#lib/stores/auth.ts', () => ({
 	auth: {
 		subscribe: (fn: (v: unknown) => void) => {
 			fn({ token: 't', user: { username: 'admin', role: 'admin' } });
@@ -312,7 +312,7 @@ vi.mock('$lib/stores/auth', () => ({
 		}
 	}
 }));
-vi.mock('$lib/api/client', () => ({
+vi.mock('#lib/api/client.ts', () => ({
 	api: {
 		get: vi.fn((url: string) => {
 			if (url.startsWith('/networks')) {
@@ -441,8 +441,8 @@ function resultRow(id: number, vantage: string, status: string, latencyMs: numbe
 }
 
 import Probes from '../routes/probes/+page.svelte';
-import { api } from '$lib/api/client';
-import { probeCategory } from '$lib/utils/probes';
+import { api } from '#lib/api/client.ts';
+import { probeCategory } from '#lib/utils/probes.ts';
 
 describe('probeCategory helper (#613)', () => {
 	it('derives the category from source and device binding', () => {
@@ -989,7 +989,7 @@ describe('Probes page', () => {
 
 	it('an empty category keeps its header and renders the one-line hint', async () => {
 		const seeded = mockState.targets;
-		mockState.targets = seeded.filter((t) => probeCategory(t as Partial<Pick<import('$lib/types').ProbeTarget, 'source' | 'device_id'>>) !== 'lan');
+		mockState.targets = seeded.filter((t) => probeCategory(t as Partial<Pick<import('#lib/types/index.ts').ProbeTarget, 'source' | 'device_id'>>) !== 'lan');
 		try {
 			const { container } = render(Probes);
 			await waitFor(() => {

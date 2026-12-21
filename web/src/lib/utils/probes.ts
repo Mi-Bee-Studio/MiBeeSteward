@@ -9,7 +9,7 @@
  * LICENSE-COMMERCIAL.md.
  */
 
-import type { ProbeTarget } from '$lib/types';
+import type { ProbeTarget } from '#lib/types/index.ts';
 
 /** Management categories (#613), in the order the /probes page sections and
  *  the quality panel render them. */

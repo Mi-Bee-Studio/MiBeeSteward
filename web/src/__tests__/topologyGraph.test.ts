@@ -39,8 +39,8 @@ import {
 	edgeOpacity,
 	searchHighlightSet,
 	LAYER_COLORS
-} from '$lib/utils/topologyGraph';
-import type { TopologyGraph, TopoNode, TopoEdge } from '$lib/types';
+} from '#lib/utils/topologyGraph.ts';
+import type { TopologyGraph, TopoNode, TopoEdge } from '#lib/types/index.ts';
 
 // Helpers: build wire-shaped fixtures with sensible defaults. The nullable
 // fields (to_device_id / local_port / remote_port / network_id) are ALWAYS

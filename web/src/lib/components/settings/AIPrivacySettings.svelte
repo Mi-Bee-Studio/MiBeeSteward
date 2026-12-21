@@ -9,16 +9,16 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { auth } from '$lib/stores/auth';
-	import { m } from '$lib/i18n-paraglide';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { addToast } from '$lib/stores/toast';
+	import { api } from '#lib/api/client.ts';
+	import { auth } from '#lib/stores/auth.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { addToast } from '#lib/stores/toast.ts';
 	import { onMount } from 'svelte';
 	import { KeyRound, ShieldCheck, Sparkles } from '@lucide/svelte';
-	import LoadingButton from '$lib/components/LoadingButton.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-	import type { CopilotSettings } from '$lib/types';
+	import LoadingButton from '#lib/components/LoadingButton.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import type { CopilotSettings } from '#lib/types/index.ts';
 
 	// The overlay is deliberately secret-free. Keep the editable shape separate
 	// so response-only fields can never accidentally be included in a PUT.

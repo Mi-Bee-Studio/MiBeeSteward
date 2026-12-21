@@ -14,7 +14,7 @@ import { get } from 'svelte/store';
 
 // We need to re-import for each test to reset the store state.
 // Since the module uses a singleton, we test the exported store directly.
-import { toasts, addToast, removeToast, pauseToast, resumeToast } from '$lib/stores/toast';
+import { toasts, addToast, removeToast, pauseToast, resumeToast } from '#lib/stores/toast.ts';
 
 describe('toast store', () => {
 	beforeEach(() => {

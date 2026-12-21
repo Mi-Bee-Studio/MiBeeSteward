@@ -15,13 +15,13 @@
      away — landing on the scan-tasks page to watch the first run. -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { goto } from '$app/navigation';
-	import { addToast } from '$lib/stores/toast';
-	import { getErrorMessage } from '$lib/utils/error';
-	import type { NetworkSuggestReport, SuggestedInterface } from '$lib/utils/netSuggest';
-	import Modal from '$lib/components/Modal.svelte';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import type { NetworkSuggestReport, SuggestedInterface } from '#lib/utils/netSuggest.ts';
+	import Modal from '#lib/components/Modal.svelte';
 	import { LoaderCircle, Radar, Star, Wifi, Cable, Network, Globe } from '@lucide/svelte';
 
 	let { open = $bindable(false) } = $props();

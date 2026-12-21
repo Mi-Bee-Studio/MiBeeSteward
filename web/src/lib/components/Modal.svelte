@@ -15,7 +15,7 @@
 	// in open order. The last entry is the topmost modal; while any modal is
 	// open, the Escape key belongs to that topmost one alone.
 	const openModalStack: Array<() => void> = [];
-	import { m } from '$lib/i18n-paraglide';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { X } from '@lucide/svelte';
 
 	let {

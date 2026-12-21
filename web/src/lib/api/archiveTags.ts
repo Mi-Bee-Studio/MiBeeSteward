@@ -10,7 +10,7 @@
  */
 
 import { api } from './client';
-import { m } from '$lib/i18n-paraglide';
+import { m } from '#lib/i18n-paraglide.ts';
 
 // Builtin tag keys whose display name is localized by key (#665): the
 // dictionary's `name` is the editable default (English); the UI shows the

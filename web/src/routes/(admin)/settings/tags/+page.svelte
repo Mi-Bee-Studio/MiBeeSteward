@@ -5,12 +5,12 @@
 	 * hides itself for non-admins (the API enforces it too).
 	 */
 	import { onMount } from 'svelte';
-	import { m } from '$lib/i18n-paraglide';
-	import { auth } from '$lib/stores/auth';
-	import { addToast } from '$lib/stores/toast';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import { listTags, createTag, updateTag, deleteTag, tagDisplayName, type Tag } from '$lib/api/archiveTags';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { auth } from '#lib/stores/auth.ts';
+	import { addToast } from '#lib/stores/toast.ts';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import { listTags, createTag, updateTag, deleteTag, tagDisplayName, type Tag } from '#lib/api/archiveTags.ts';
 
 	let tags = $state<Tag[]>([]);
 	let loading = $state(true);

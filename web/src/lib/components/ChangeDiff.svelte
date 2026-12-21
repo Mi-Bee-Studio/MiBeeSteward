@@ -24,8 +24,8 @@
 	 * pretty-printed for readability.
 	 */
 
-	import { m } from '$lib/i18n-paraglide';
-	import { buildDiff, tryParse, type Snapshot } from '$lib/changesDiff';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { buildDiff, tryParse, type Snapshot } from '#lib/changesDiff.ts';
 
 	interface Props {
 		changeType: string;

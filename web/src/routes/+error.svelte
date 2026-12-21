@@ -9,13 +9,13 @@
 -->
 
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { m } from '$lib/i18n-paraglide';
+	import { page } from '$app/state';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { FileQuestion, Lock, Ban, ServerCrash, AlertTriangle, TimerReset, ArrowLeft } from '@lucide/svelte';
 	import type { Component } from 'svelte';
 
-	let status = $derived($page.status);
-	let message = $derived($page.error?.message || '');
+	let status = $derived(page.status);
+	let message = $derived(page.error?.message || '');
 	let Icon = $derived(errorCode(status));
 
 	function errorTitle(code: number): string {

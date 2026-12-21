@@ -9,18 +9,18 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { auth } from '$lib/stores/auth';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { formatDateTime } from '$lib/utils/index';
-	import { getLocale, m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { auth } from '#lib/stores/auth.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { formatDateTime } from '#lib/utils/index.ts';
+	import { getLocale, m } from '#lib/i18n-paraglide.ts';
 	import { Sparkles } from '@lucide/svelte';
-	import LoadingButton from '$lib/components/LoadingButton.svelte';
+	import LoadingButton from '#lib/components/LoadingButton.svelte';
 	import type {
 		CopilotExplanation,
 		CopilotStatus,
 		CopilotTokenUsage
-	} from '$lib/types';
+	} from '#lib/types/index.ts';
 
 	interface Props {
 		deviceId: number;

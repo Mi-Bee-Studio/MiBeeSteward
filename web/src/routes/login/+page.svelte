@@ -9,22 +9,22 @@
 -->
 
 <script lang="ts">
-	import { m } from '$lib/i18n-paraglide';
-	import { api, ApiError, SessionExpiredError } from '$lib/api/client';
-	import { auth } from '$lib/stores/auth';
-	import { ensurePasswordPolicyLoaded, passwordPolicy } from '$lib/stores/passwordPolicy';
-	import { serverVersion, loadServerVersion } from '$lib/stores/serverVersion';
-	import type { LoginResponse } from '$lib/types';
-	import { getErrorMessage } from '$lib/utils/error.js';
-	import { loginSchema, forcePasswordSchema, validateForm } from '$lib/utils/validation.js';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { api, ApiError, SessionExpiredError } from '#lib/api/client.ts';
+	import { auth } from '#lib/stores/auth.ts';
+	import { ensurePasswordPolicyLoaded, passwordPolicy } from '#lib/stores/passwordPolicy.ts';
+	import { serverVersion, loadServerVersion } from '#lib/stores/serverVersion.ts';
+	import type { LoginResponse } from '#lib/types/index.ts';
+	import { getErrorMessage } from '#lib/utils/error.js';
+	import { loginSchema, forcePasswordSchema, validateForm } from '#lib/utils/validation.js';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import { fly } from 'svelte/transition';
-	import { addToast } from '$lib/stores/toast';
+	import { addToast } from '#lib/stores/toast.ts';
 	import { Lock, Eye, EyeOff, ShieldCheck } from '@lucide/svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import LoadingButton from '$lib/components/LoadingButton.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import LoadingButton from '#lib/components/LoadingButton.svelte';
 
 	let username = $state('');
 	let password = $state('');

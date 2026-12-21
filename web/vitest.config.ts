@@ -10,6 +10,7 @@
  */
 
 import { sveltekit } from '@sveltejs/kit/vite';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vitest/config';
@@ -21,7 +22,7 @@ export default defineConfig({
 	// "lifecycle_function_unavailable: mount() is not available on the server".
 	// It only adds a client-compile condition for component rendering; the
 	// existing logic/utility tests don't render components and are unaffected.
-	plugins: [tailwindcss(), sveltekit(), svelteTesting()],
+	plugins: [tailwindcss(), sveltekit({ preprocess: vitePreprocess() }), svelteTesting()],
 	test: {
 		environment: 'jsdom',
 		include: ['src/**/*.test.ts'],

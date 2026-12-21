@@ -9,7 +9,7 @@
 -->
 
 <script lang="ts">
-	import { getLocale, setLocale, m } from '$lib/i18n-paraglide';
+	import { getLocale, setLocale, m } from '#lib/i18n-paraglide.ts';
 
 	let lang = $state(getLocale());
 

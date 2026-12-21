@@ -18,9 +18,9 @@
 
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
-	import { demoMode } from '$lib/stores/demo';
+	import { api } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { demoMode } from '#lib/stores/demo.ts';
 	import { Radar, PartyPopper, Network, Check } from '@lucide/svelte';
 
 	let {

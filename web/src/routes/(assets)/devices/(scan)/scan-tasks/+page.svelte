@@ -9,26 +9,26 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { goto } from '$app/navigation';
 	import { onMount, onDestroy } from 'svelte';
-	import { addToast } from '$lib/stores/toast';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { validateScanTarget, validateCronExpr, scannerTaskSchema, validateField, validateForm } from '$lib/utils/validation';
-	import { CRON_PRESETS, CUSTOM_KEY, cronForPresetKey, presetKeyForCron } from '$lib/utils/cron';
-	import { analyzeScanTarget, normalizeCIDR, type ScanTargetInfo } from '$lib/utils/scanTargets';
-	import { bestLocalNetwork } from '$lib/utils/netSuggest';
-	import { backendDefaultPipeline } from '$lib/utils/pipelineDefaults';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { validateScanTarget, validateCronExpr, scannerTaskSchema, validateField, validateForm } from '#lib/utils/validation.ts';
+	import { CRON_PRESETS, CUSTOM_KEY, cronForPresetKey, presetKeyForCron } from '#lib/utils/cron.ts';
+	import { analyzeScanTarget, normalizeCIDR, type ScanTargetInfo } from '#lib/utils/scanTargets.ts';
+	import { bestLocalNetwork } from '#lib/utils/netSuggest.ts';
+	import { backendDefaultPipeline } from '#lib/utils/pipelineDefaults.ts';
 
-	import type { ScannerTask, PipelineConfig, ScanRun } from '$lib/types';
+	import type { ScannerTask, PipelineConfig, ScanRun } from '#lib/types/index.ts';
 
-	import Modal from '$lib/components/Modal.svelte';
-	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import PipelineConfigEditor from '$lib/components/scanner/PipelineConfigEditor.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import PipelineConfigEditor from '#lib/components/scanner/PipelineConfigEditor.svelte';
 	import { Radar, LoaderCircle, ChevronRight } from '@lucide/svelte';
 
 	// --- Core state ---
@@ -117,7 +117,7 @@
 	let pollingTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 	// The form's pre-filled pipeline = the backend's DefaultPipelineConfig,
-	// shared and pinned in $lib/utils/pipelineDefaults (#685).
+	// shared and pinned in #lib/utils/pipelineDefaults.ts (#685).
 	function defaultPipeline(): PipelineConfig {
 		return backendDefaultPipeline();
 	}
