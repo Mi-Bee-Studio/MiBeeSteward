@@ -8,13 +8,13 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import {
 		Network as NetworkIcon, Globe, Shield, Activity, Route, Server, Eye,
 		ChevronRight, Info
 	} from '@lucide/svelte';
-	import { formatDateTime } from '$lib/utils';
+	import { formatDateTime } from '#lib/utils/index.ts';
 
 	// Network-centric view (#772): networks are a first-class entity — an
 	// overview of every network's egress/quality/routing/assets, drill-down

@@ -9,10 +9,10 @@
 -->
 
 <script lang="ts">
-	import { toasts, removeToast, pauseToast, resumeToast, invokeUndo, type ToastType, type Toast } from '$lib/stores/toast';
+	import { toasts, removeToast, pauseToast, resumeToast, invokeUndo, type ToastType, type Toast } from '#lib/stores/toast.ts';
 	import { fly } from 'svelte/transition';
 	import { CheckCircle2, XCircle, AlertTriangle, Info, X } from '@lucide/svelte';
-	import { m } from '$lib/i18n-paraglide';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import type { Component } from 'svelte';
 
 	const typeConfig: Record<ToastType, { icon: Component; color: string }> = {

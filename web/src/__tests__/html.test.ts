@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { html, sanitizeUrl } from '$lib/utils/index';
+import { html, sanitizeUrl } from '#lib/utils/index.ts';
 
 describe('html tagged-template helper', () => {
 	it('escapes a single interpolated value', () => {

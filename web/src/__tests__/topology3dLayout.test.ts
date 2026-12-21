@@ -16,9 +16,9 @@ import {
 	nodeRadius,
 	seedPosition,
 	buildTopologyScene
-} from '$lib/utils/topology3dLayout';
-import { buildGraph, LAYER_ORDER } from '$lib/utils/topologyGraph';
-import type { TopologyGraph, TopoNode, TopoEdge } from '$lib/types';
+} from '#lib/utils/topology3dLayout.ts';
+import { buildGraph, LAYER_ORDER } from '#lib/utils/topologyGraph.ts';
+import type { TopologyGraph, TopoNode, TopoEdge } from '#lib/types/index.ts';
 
 function node(over: Partial<TopoNode> & Pick<TopoNode, 'id'>): TopoNode {
 	return {

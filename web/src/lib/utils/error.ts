@@ -8,7 +8,7 @@
  * the AGPL does not accommodate; see LICENSE-COMMERCIAL.md.
  */
 
-import { m } from '$lib/i18n-paraglide';
+import { m } from '#lib/i18n-paraglide.ts';
 
 /**
  * Backend errors arrive as English literal strings (the API has no error

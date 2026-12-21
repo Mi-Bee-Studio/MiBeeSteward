@@ -46,7 +46,7 @@ type Service struct {
 	// centerNetworkName is the center's own logical network (config network.name).
 	// It lets the center vantage appear on the same network card as agent vantages.
 	centerNetworkName string
-	logger    *slog.Logger
+	logger            *slog.Logger
 	// settings is the settings-center overlay (nil ⇒ YAML config only); the
 	// probe.egress row carries the web-editable recording switch only, merged
 	// in tick() at the point of use (ADR-035 pattern, same as quality/autogen).

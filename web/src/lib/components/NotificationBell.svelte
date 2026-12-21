@@ -10,12 +10,12 @@
 
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { auth } from '$lib/stores/auth';
-	import { api } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
+	import { auth } from '#lib/stores/auth.ts';
+	import { api } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { Bell } from '@lucide/svelte';
-	import { formatDateTime as formatTime } from '$lib/utils/index';
-	import type { NotificationLog, NotificationLogsResponse, MarkAllReadResponse } from '$lib/types';
+	import { formatDateTime as formatTime } from '#lib/utils/index.ts';
+	import type { NotificationLog, NotificationLogsResponse, MarkAllReadResponse } from '#lib/types/index.ts';
 
 	let notifications = $state<NotificationLog[]>([]);
 	let unreadCount = $state(0);

@@ -11,11 +11,11 @@
 <script lang="ts">
 	import Modal from './Modal.svelte';
 	import LoadingButton from './LoadingButton.svelte';
-	import { m } from '$lib/i18n-paraglide';
-	import { addToast } from '$lib/stores/toast';
-	import { api } from '$lib/api/client';
-	import { getErrorMessage } from '$lib/utils/error';
-	import type { DashboardWidgetConfig } from '$lib/types';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { api } from '#lib/api/client.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import type { DashboardWidgetConfig } from '#lib/types/index.ts';
 	import {
 		PieChart,
 		Gauge,

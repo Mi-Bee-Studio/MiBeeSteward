@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { analyzeScanTarget, normalizeCIDR, SYNC_SCAN_LIMIT, TASK_LIMIT } from '$lib/utils/scanTargets';
+import { analyzeScanTarget, normalizeCIDR, SYNC_SCAN_LIMIT, TASK_LIMIT } from '#lib/utils/scanTargets.ts';
 
 // The reserved-space cases mirror internal/cidrutil's corpus (#317/#254):
 // the form must reject at typing exactly what the backend rejects on submit,

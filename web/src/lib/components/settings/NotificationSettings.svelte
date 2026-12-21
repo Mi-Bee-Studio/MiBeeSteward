@@ -9,22 +9,22 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { auth } from '$lib/stores/auth';
-	import { m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { auth } from '#lib/stores/auth.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount } from 'svelte';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { html, formatDateTime as formatTime } from '$lib/utils/index';
-	import { channelTypeBadge } from '$lib/utils/badges';
-	import { notificationChannelSchema, notificationRuleSchema, validateField, validateForm } from '$lib/utils/validation';
-	import { addToast } from '$lib/stores/toast';
-	import type { NotificationRule, NotificationRuleRequest } from '$lib/types';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { html, formatDateTime as formatTime } from '#lib/utils/index.ts';
+	import { channelTypeBadge } from '#lib/utils/badges.ts';
+	import { notificationChannelSchema, notificationRuleSchema, validateField, validateForm } from '#lib/utils/validation.ts';
+	import { addToast } from '#lib/stores/toast.ts';
+	import type { NotificationRule, NotificationRuleRequest } from '#lib/types/index.ts';
 
-	import Modal from '$lib/components/Modal.svelte';
-	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import DataTable from '$lib/components/DataTable.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import DataTable from '#lib/components/DataTable.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
 	import { LoaderCircle } from '@lucide/svelte';
 
 	interface ChannelConfig {

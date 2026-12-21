@@ -21,11 +21,11 @@ import (
 )
 
 var (
-	ErrBatchEmptyIDs      = errors.New("no IDs provided")
-	ErrBatchSelfDelete    = errors.New("cannot delete yourself")
-	ErrBatchInvalidStatus = errors.New("invalid device status")
+	ErrBatchEmptyIDs       = errors.New("no IDs provided")
+	ErrBatchSelfDelete     = errors.New("cannot delete yourself")
+	ErrBatchInvalidStatus  = errors.New("invalid device status")
 	ErrBatchInvalidNetwork = errors.New("invalid or unknown network")
-	ErrBatchPartialDelete = errors.New("some IDs were not found")
+	ErrBatchPartialDelete  = errors.New("some IDs were not found")
 
 	// ErrRemoteManagedDevice: the batch touches a device mirrored from an
 	// agent-managed or federated-peer network (#379) - read-only, the whole
@@ -208,12 +208,12 @@ func (s *BatchService) UpdateDeviceNetworks(ctx context.Context, ids []int64, ne
 			WHERE t.ip_address = d.ip_address AND t.network_id = ?
 			  AND t.archived_at IS NULL AND t.id != d.id
 		  )`, func() []any {
-			qargs := make([]any, 0, len(ids)+1)
-			for _, id := range ids {
-				qargs = append(qargs, id)
-			}
-			return append(qargs, networkID)
-		}()...)
+		qargs := make([]any, 0, len(ids)+1)
+		for _, id := range ids {
+			qargs = append(qargs, id)
+		}
+		return append(qargs, networkID)
+	}()...)
 	if err != nil {
 		return 0, fmt.Errorf("failed to check network conflicts: %w", err)
 	}
@@ -226,7 +226,7 @@ func (s *BatchService) UpdateDeviceNetworks(ctx context.Context, ids []int64, ne
 	}
 	_ = conflictRows.Close()
 
-movable := make([]int64, 0, len(ids))
+	movable := make([]int64, 0, len(ids))
 	for _, id := range ids {
 		if !skip[id] {
 			movable = append(movable, id)

@@ -13,7 +13,7 @@
  * unit-testable without an echarts runtime.
  */
 
-import type { EChartsOption } from '$lib/charts/echarts';
+import type { EChartsOption } from '#lib/charts/echarts.ts';
 
 // ── Color helpers ────────────────────────────────────────────────────────────
 

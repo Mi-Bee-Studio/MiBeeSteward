@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { System } from '$lib/types';
+import type { System } from '#lib/types/index.ts';
 
 // ---------------------------------------------------------------------------
 // Helpers

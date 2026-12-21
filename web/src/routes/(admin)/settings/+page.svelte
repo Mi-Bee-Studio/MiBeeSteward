@@ -9,25 +9,25 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { auth } from '$lib/stores/auth';
-	import { addToast } from '$lib/stores/toast';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { settingsSchema, profileSchema, validateField, validateForm } from '$lib/utils/validation';
-	import { m, getLocale, setLocale } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { auth } from '#lib/stores/auth.ts';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { settingsSchema, profileSchema, validateField, validateForm } from '#lib/utils/validation.ts';
+	import { m, getLocale, setLocale } from '#lib/i18n-paraglide.ts';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import { Sun, Moon, Copy, Check } from '@lucide/svelte';
 	import QRCode from 'qrcode';
-	import Modal from '$lib/components/Modal.svelte';
-	import LoadingButton from '$lib/components/LoadingButton.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-	import AccordionSection from '$lib/components/settings/AccordionSection.svelte';
-	import NotificationSettings from '$lib/components/settings/NotificationSettings.svelte';
-	import SnmpCredentialsSettings from '$lib/components/settings/SnmpCredentialsSettings.svelte';
-	import FingerprintSettings from '$lib/components/settings/FingerprintSettings.svelte';
-	import SecuritySettings from '$lib/components/settings/SecuritySettings.svelte';
-	import AIPrivacySettings from '$lib/components/settings/AIPrivacySettings.svelte';
-	import ProbeSettings from '$lib/components/settings/ProbeSettings.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import LoadingButton from '#lib/components/LoadingButton.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import AccordionSection from '#lib/components/settings/AccordionSection.svelte';
+	import NotificationSettings from '#lib/components/settings/NotificationSettings.svelte';
+	import SnmpCredentialsSettings from '#lib/components/settings/SnmpCredentialsSettings.svelte';
+	import FingerprintSettings from '#lib/components/settings/FingerprintSettings.svelte';
+	import SecuritySettings from '#lib/components/settings/SecuritySettings.svelte';
+	import AIPrivacySettings from '#lib/components/settings/AIPrivacySettings.svelte';
+	import ProbeSettings from '#lib/components/settings/ProbeSettings.svelte';
 
 	// Accordion: one section open at a time — opening a section collapses the
 	// others; content renders in place (no navigation to sub-pages). Section

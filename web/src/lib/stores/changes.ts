@@ -16,7 +16,7 @@
 //   closes with the last, so pages that never subscribe cost nothing.
 
 import { derived, get, writable } from 'svelte/store';
-import type { ChangeLogEntry } from '$lib/types';
+import type { ChangeLogEntry } from '#lib/types/index.ts';
 
 export interface ChangeStoreState {
 	connected: boolean;

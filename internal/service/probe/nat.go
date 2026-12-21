@@ -24,14 +24,14 @@ type NATMappingResult struct {
 	Note        string `json:"note,omitempty"`
 }
 
-// ProbeNATMapping answers the NAT mapping behavior from SOURCEIP (the center's
+// NATMapping answers the NAT mapping behavior from SOURCEIP (the center's
 // own interface on the LAN) against the supplied STUN servers. It keeps TWO
 // local UDP sockets open and queries every server from each: a NAT is
 // endpoint-independent (EIM) when one local port maps to the SAME external port
 // for every destination, and endpoint-dependent (EDM) when the external port
 // varies per destination. This is the center-side twin of the Rust agent's
 // gateway_probe, so a center-managed network no longer shows "未观测 NAT".
-func ProbeNATMapping(sourceIP string, servers []string, timeout time.Duration) NATMappingResult {
+func NATMapping(sourceIP string, servers []string, timeout time.Duration) NATMappingResult {
 	res := NATMappingResult{Note: "center-local STUN mapping test"}
 	if sourceIP == "" {
 		res.Note = "no local interface in the network"

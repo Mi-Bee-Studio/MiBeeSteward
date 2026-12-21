@@ -10,20 +10,20 @@
 
 <script lang="ts">
 	import '../lib/styles/themes.css';
-	import { auth } from '$lib/stores/auth';
-	import { addToast } from '$lib/stores/toast';
-	import { probeDemoMode } from '$lib/stores/demo';
-	import { ensurePasswordPolicyLoaded } from '$lib/stores/passwordPolicy';
-	import { serverVersion, loadServerVersion } from '$lib/stores/serverVersion';
-	import { m } from '$lib/i18n-paraglide';
-	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
-	import LanguageSwitcher from '$lib/components/LanguageSwitcher.svelte';
-	import NotificationBell from '$lib/components/NotificationBell.svelte';
-	import logo from '$lib/assets/logo.svg';
-	import Toast from '$lib/components/Toast.svelte';
+	import { auth } from '#lib/stores/auth.ts';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { probeDemoMode } from '#lib/stores/demo.ts';
+	import { ensurePasswordPolicyLoaded } from '#lib/stores/passwordPolicy.ts';
+	import { serverVersion, loadServerVersion } from '#lib/stores/serverVersion.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
+	import LanguageSwitcher from '#lib/components/LanguageSwitcher.svelte';
+	import NotificationBell from '#lib/components/NotificationBell.svelte';
+	import logo from '#lib/assets/logo.svg';
+	import Toast from '#lib/components/Toast.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import {
 		LayoutDashboard,
 		Server,
@@ -45,7 +45,7 @@
 	// user landing there is bounced to /dashboard by the page's onMount (#430);
 	// gating the sidebar here removes the mixed login-form + sidebar layout in
 	// the meantime.
-	let isLoginPage = $derived($page.url.pathname === '/login');
+	let isLoginPage = $derived(page.url.pathname === '/login');
 
 	// Reactive auth gate: redirect to /login whenever the token disappears.
 	// Unlike a one-shot onMount check, this catches in-tab logout (the user
@@ -194,7 +194,7 @@
 	 * the user loses their location.
 	 */
 	function isNavActive(item: NavItem): boolean {
-		const pathname = $page.url.pathname;
+		const pathname = page.url.pathname;
 		const owns = (p: string) => pathname === p || pathname.startsWith(p + '/');
 		if (owns(item.path)) return true;
 		return (item.also ?? []).some(owns);
@@ -322,7 +322,7 @@
 					<a
 						href="/settings"
 						class="flex items-center gap-1.5 px-1 pt-2 pb-1 text-xs transition-colors
-							{$page.url.pathname.startsWith('/settings')
+							{page.url.pathname.startsWith('/settings')
 							? 'text-primary font-medium'
 							: 'text-muted hover:text-text'}"
 					>

@@ -9,7 +9,7 @@
  * for use cases the AGPL does not accommodate; see LICENSE-COMMERCIAL.md.
  */
 
-import type { TokenColor } from '$lib/utils/topologyGraph';
+import type { TokenColor } from '#lib/utils/topologyGraph.ts';
 
 /**
  * Resolve a CSS custom property from :root with a hard fallback. Canvas

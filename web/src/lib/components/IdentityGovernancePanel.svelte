@@ -10,11 +10,11 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
-	import { formatDateTime } from '$lib/utils';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { auth } from '$lib/stores/auth';
+	import { api } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { formatDateTime } from '#lib/utils/index.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { auth } from '#lib/stores/auth.ts';
 	import EmptyState from './EmptyState.svelte';
 	import Modal from './Modal.svelte';
 	import PageSkeleton from './PageSkeleton.svelte';
@@ -38,7 +38,7 @@
 		IdentityMergeList,
 		IdentityTimeline,
 		IdentityTimelineEvent
-	} from '$lib/types';
+	} from '#lib/types/index.ts';
 
 	type MergeStatusFilter = 'active' | 'undone' | 'all';
 	type AliasStatusFilter = 'approved' | 'revoked' | 'all';

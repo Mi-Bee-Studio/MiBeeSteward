@@ -9,8 +9,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { getErrorMessage } from '$lib/utils/error';
-import { m } from '$lib/i18n-paraglide';
+import { getErrorMessage } from '#lib/utils/error.ts';
+import { m } from '#lib/i18n-paraglide.ts';
 
 // #569: backend errors are English literal strings and used to render raw
 // into the localized UI. getErrorMessage now maps the known families to

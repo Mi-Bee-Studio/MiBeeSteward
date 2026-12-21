@@ -9,19 +9,19 @@
 -->
 
 <script lang="ts">
-	import { api } from '$lib/api/client';
-	import { m } from '$lib/i18n-paraglide';
+	import { api } from '#lib/api/client.ts';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount } from 'svelte';
-	import { addToast } from '$lib/stores/toast';
-	import { getErrorMessage } from '$lib/utils/error';
-	import { scanRunStatusBadge } from '$lib/utils/badges';
-	import { formatDateTime as formatTime } from '$lib/utils/index';
-	import { formatDuration } from '$lib/utils/format';
+	import { addToast } from '#lib/stores/toast.ts';
+	import { getErrorMessage } from '#lib/utils/error.ts';
+	import { scanRunStatusBadge } from '#lib/utils/badges.ts';
+	import { formatDateTime as formatTime } from '#lib/utils/index.ts';
+	import { formatDuration } from '#lib/utils/format.ts';
 	import { goto } from '$app/navigation';
 
-	import Pagination from '$lib/components/Pagination.svelte';
-	import PageSkeleton from '$lib/components/PageSkeleton.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { ClipboardList, History } from '@lucide/svelte';
 
 	// --- Types ---

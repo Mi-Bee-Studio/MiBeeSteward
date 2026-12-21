@@ -5,17 +5,17 @@
 	 * each device's dossier timeline.
 	 */
 	import { onMount } from 'svelte';
-	import { m } from '$lib/i18n-paraglide';
-	import { addToast } from '$lib/stores/toast';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import { addToast } from '#lib/stores/toast.ts';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import {
 		listArchive,
 		restoreDevice,
 		putArchiveSettings,
 		type ArchiveItem
-	} from '$lib/api/archiveTags';
+	} from '#lib/api/archiveTags.ts';
 
 	let items = $state<ArchiveItem[]>([]);
 	let total = $state(0);

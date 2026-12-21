@@ -10,7 +10,9 @@
  */
 
 import { sveltekit } from '@sveltejs/kit/vite';
-import { paraglide } from '@inlang/paraglide-sveltekit/vite';
+import { paraglideVitePlugin } from '@inlang/paraglide-js';
+import adapter from '@sveltejs/adapter-static';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
@@ -22,11 +24,20 @@ export default defineConfig({
 	},
 	plugins: [
 		tailwindcss(),
-		paraglide({
+		paraglideVitePlugin({
 			project: './project.inlang',
 			outdir: './src/paraglide/'
 		}),
-		sveltekit()
+		sveltekit({
+			preprocess: vitePreprocess(),
+			adapter: adapter({
+				pages: 'dist',
+				assets: 'dist',
+				fallback: 'index.html',
+				precompress: false,
+				strict: true
+			})
+		})
 	],
 	build: {
 		target: 'es2020',

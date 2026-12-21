@@ -22,11 +22,11 @@ import (
 )
 
 var (
-	ErrDeviceNotFound     = errors.New("device not found")
-	ErrInvalidIP          = errors.New("invalid IP address")
+	ErrDeviceNotFound = errors.New("device not found")
+	ErrInvalidIP      = errors.New("invalid IP address")
 	// ErrDeviceNetworkConflict: target network already has a live row at this IP.
 	ErrDeviceNetworkConflict = errors.New("target network already has a live device at this IP; archive the duplicate first")
-	ErrDeviceNameRequired = errors.New("device name is required")
+	ErrDeviceNameRequired    = errors.New("device name is required")
 	// ErrInvalidLifecycleState: the asset-ledger lifecycle must be one of
 	// in_use/spare/repair/lent/retired (#669).
 	ErrInvalidLifecycleState = errors.New("invalid lifecycle_state")

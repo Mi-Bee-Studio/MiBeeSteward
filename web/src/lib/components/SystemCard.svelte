@@ -9,8 +9,8 @@
 -->
 
 <script lang="ts">
-	import { m } from '$lib/i18n-paraglide';
-	import type { System } from '$lib/types';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import type { System } from '#lib/types/index.ts';
 	import { Pencil, Trash2, Link2, ExternalLink } from '@lucide/svelte';
 
 	let {

@@ -9,12 +9,12 @@
 -->
 
 <script lang="ts">
-	import { m } from '$lib/i18n-paraglide';
-	import type { PipelineConfig } from '$lib/types';
+	import { m } from '#lib/i18n-paraglide.ts';
+	import type { PipelineConfig } from '#lib/types/index.ts';
 	import { ChevronDown, Info } from '@lucide/svelte';
-	import PortListEditor from '$lib/components/scanner/PortListEditor.svelte';
-	import { portTemplates } from '$lib/portTemplates';
-	import { backendDefaultPipeline } from '$lib/utils/pipelineDefaults';
+	import PortListEditor from '#lib/components/scanner/PortListEditor.svelte';
+	import { portTemplates } from '#lib/portTemplates.ts';
+	import { backendDefaultPipeline } from '#lib/utils/pipelineDefaults.ts';
 
 	let {
 		config = $bindable(defaultPipelineConfig()),
@@ -25,7 +25,7 @@
 	} = $props();
 
 	// The editor's fallback = the backend's DefaultPipelineConfig, shared
-	// and pinned in $lib/utils/pipelineDefaults (#685).
+	// and pinned in #lib/utils/pipelineDefaults.ts (#685).
 	function defaultPipelineConfig(): PipelineConfig {
 		return backendDefaultPipeline();
 	}

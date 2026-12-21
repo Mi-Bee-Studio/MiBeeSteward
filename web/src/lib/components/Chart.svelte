@@ -9,11 +9,11 @@
 -->
 
 <script lang="ts">
-import { echarts, type EChartsOption } from '$lib/charts/echarts';
+import { echarts, type EChartsOption } from '#lib/charts/echarts.ts';
 import { onMount, untrack } from 'svelte';
-	import { m } from '$lib/i18n-paraglide';
+	import { m } from '#lib/i18n-paraglide.ts';
 	import { LoaderCircle } from '@lucide/svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
 
 	let {
 		option = $bindable(),
