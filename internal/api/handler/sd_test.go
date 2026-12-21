@@ -200,7 +200,7 @@ func TestBuildScannerTargets(t *testing.T) {
 			require.Equal(t, "aws", tgt.Labels["cloud"])
 			// Dynamic labels.
 			require.Equal(t, "daily-scan", tgt.Labels["scan_task_name"])
-			require.Equal(t, "scanner", tgt.Labels["source"])
+			require.Equal(t, "scanner", tgt.Labels["__source"])
 			require.Equal(t, "true", tgt.Labels["has_node_exporter"])
 			require.Equal(t, "ssh,http,prometheus", tgt.Labels["discovered_services"])
 			// Device type from device record.
@@ -219,7 +219,7 @@ func TestBuildScannerTargets(t *testing.T) {
 			require.Equal(t, "infra", tgt.Labels["team"], "unregistered device should use static team")
 			require.Equal(t, "production", tgt.Labels["env"])
 			require.Equal(t, "daily-scan", tgt.Labels["scan_task_name"])
-			require.Equal(t, "scanner", tgt.Labels["source"])
+			require.Equal(t, "scanner", tgt.Labels["__source"])
 			// node_exporter_detected=0, so no has_node_exporter.
 			_, ok := tgt.Labels["has_node_exporter"]
 			require.False(t, ok, "should not have has_node_exporter when not detected")
@@ -316,7 +316,7 @@ func TestSDIncludesScannerTargets(t *testing.T) {
 	for _, tgt := range targets {
 		if len(tgt.Targets) > 0 && tgt.Targets[0] == "10.0.2.20:9090" {
 			hasScanner = true
-			require.Equal(t, "scanner", tgt.Labels["source"])
+			require.Equal(t, "scanner", tgt.Labels["__source"])
 			require.Equal(t, "test-scan", tgt.Labels["scan_task_name"])
 			require.Equal(t, "test", tgt.Labels["env"])
 			require.Equal(t, "prometheus", tgt.Labels["discovered_services"])
@@ -489,6 +489,8 @@ func TestSDNodeExporterKind(t *testing.T) {
 	for _, tgt := range defaultTargets {
 		_, hasScheme := tgt.Labels["__scheme__"]
 		require.False(t, hasScheme, "default view must not grow exporter labels")
+		_, hasRenamedSource := tgt.Labels["source"]
+		require.False(t, hasRenamedSource, "default view must keep __source, not the kind-view source label")
 	}
 	require.NotEmpty(t, defaultTargets, "default view must still emit entries")
 }
