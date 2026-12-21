@@ -322,7 +322,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Compute image metadata (tags + labels)
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ steps.repo.outputs.image }}
           # Prerelease tags (semver -suffix, e.g. v0.11.0-preview.1): the
