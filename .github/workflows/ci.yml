@@ -159,7 +159,7 @@ jobs:
           cache: true
       # web/dist/ is gitignored (a build artifact) but go:embed all:dist
       # requires it at compile time — restore the frontend build here.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: frontend-dist
           path: web/dist
@@ -216,7 +216,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: frontend-dist
           path: web/dist

@@ -73,7 +73,7 @@ jobs:
           go-version-file: go.mod
           cache: true
       # web/dist/ is gitignored but go:embed all:dist requires it at build time.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: frontend-dist
           path: web/dist
@@ -261,15 +261,15 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Download center binaries (default variant, amd64 + arm64)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: binary-linux-amd64-default
       - name: Download center arm64 binary
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: binary-linux-arm64-default
       - name: Download agent binaries
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: agent-rs-binaries
       - name: Package (3 arches x deb/rpm x center+agent)
@@ -495,27 +495,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Download all binaries
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: binary-*
           merge-multiple: true
       - name: Download Rust agent binaries
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: agent-rs-binaries
           merge-multiple: true
       - name: Download router packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: openwrt-packages
           merge-multiple: true
       - name: Download deb/rpm packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: deb-rpm-packages
           merge-multiple: true
       - name: Download fnOS fpk packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: fnos-fpk-*
           merge-multiple: true
