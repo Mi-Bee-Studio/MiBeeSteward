@@ -26,6 +26,11 @@ type SDTarget struct {
 	Labels  map[string]string `json:"labels"`
 }
 
+// SDKindNodeExporter is the /sd?kind= value restricting output to scrapeable
+// node_exporter targets (see buildNodeExporterTargets). Any other value
+// (including empty) keeps the historical mixed output unchanged.
+const SDKindNodeExporter = "node_exporter"
+
 // SDHandler serves Prometheus HTTP Service Discovery endpoints.
 type SDHandler struct {
 	queries    *db.Queries
@@ -38,10 +43,16 @@ func NewSDHandler(dbtx db.DBTX, systemRepo *service.DeviceSystemRepository) *SDH
 }
 
 // ServeHTTP handles GET /sd, returns Prometheus HTTP SD JSON.
+// kind=node_exporter restricts output to confirmed node_exporter endpoints
+// (devices.node_exporter_url ∪ scan_results.node_exporter_detected) rendered
+// as directly-scrapeable targets (host:port + __scheme__/__metrics_path__
+// labels, honored by Prometheus and vmagent without relabel rules). Any other
+// kind — or none — returns the historical mixed output unchanged.
 func (h *SDHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	statusFilter := r.URL.Query().Get("status")
+	kind := r.URL.Query().Get("kind")
 
 	// Load the network registry once so each target can carry a `network`/`site`
 	// label. In a multi-LAN center these labels let Prometheus scrape configs
@@ -56,17 +67,6 @@ func (h *SDHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			netSite[n.ID] = *n.Site
 		}
 	}
-	addNetworkLabels := func(labels map[string]string, networkID *int64) {
-		if networkID == nil {
-			return
-		}
-		if name := netName[*networkID]; name != "" {
-			labels["network"] = name
-		}
-		if site := netSite[*networkID]; site != "" {
-			labels["site"] = site
-		}
-	}
 
 	// List all devices (no filter on type, large limit to get all).
 	devices, err := h.queries.ListDevices(ctx, db.ListDevicesParams{
@@ -79,6 +79,14 @@ func (h *SDHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		Error(w, http.StatusInternalServerError, "failed to list devices")
+		return
+	}
+
+	// Node-exporter kind: dedicated scrapeable-target path, then stop — none of
+	// the heartbeat/system/prometheus-detected sources below apply.
+	if kind == SDKindNodeExporter {
+		targets := h.buildNodeExporterTargets(ctx, devices, netName, netSite)
+		writeSDResponse(w, targets)
 		return
 	}
 
@@ -109,7 +117,7 @@ func (h *SDHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					"location":    d.Location,
 				},
 			}
-			addNetworkLabels(t.Labels, d.NetworkID)
+			applyNetworkLabels(t.Labels, netName, netSite, d.NetworkID)
 			targets = append(targets, t)
 		}
 	}
@@ -142,11 +150,134 @@ func (h *SDHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	scannerTargets := BuildScannerTargets(ctx, h.queries)
 	targets = append(targets, scannerTargets...)
 
+	writeSDResponse(w, targets)
+}
+
+// writeSDResponse encodes the SD target list as the HTTP SD JSON body.
+func writeSDResponse(w http.ResponseWriter, targets []SDTarget) {
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(targets); err != nil {
 		Error(w, http.StatusInternalServerError, "failed to encode response")
+	}
+}
+
+// applyNetworkLabels stamps the network/site labels onto a target from the
+// preloaded network registry (no-op when the device has no network binding).
+func applyNetworkLabels(labels map[string]string, netName, netSite map[int64]string, networkID *int64) {
+	if networkID == nil {
 		return
 	}
+	if name := netName[*networkID]; name != "" {
+		labels["network"] = name
+	}
+	if site := netSite[*networkID]; site != "" {
+		labels["site"] = site
+	}
+}
+
+// buildNodeExporterTargets renders the kind=node_exporter view: one SD target
+// per unique scrapeable node_exporter endpoint, from registered devices
+// (devices.node_exporter_url — only devices the scanner CONFIRMED carry an
+// exporter) plus scan results (node_exporter_detected=1). Registered rows win
+// the dedup: their labels are owner-curated (name/type/location), scanner-only
+// rows are enriched from the already-loaded device list (no per-row lookup).
+//
+// The dedup key is the scrapeable host:port address (the identity Prometheus
+// uses for one target): two entries on the same address with different
+// scheme/path cannot coexist as distinct scrape targets, so the registered
+// device row intentionally wins.
+//
+// Each target carries __scheme__ + __metrics_path__ so a Prometheus/vmagent
+// http_sd_config needs NO relabel rules:
+//
+//	http_sd_configs:
+//	  - url: http://steward:8080/sd?kind=node_exporter
+func (h *SDHandler) buildNodeExporterTargets(ctx context.Context, devices []db.Device, netName, netSite map[int64]string) []SDTarget {
+	targets := make([]SDTarget, 0)
+	seen := make(map[string]bool)
+
+	// Registered devices first (stable id order, richer labels).
+	for _, d := range devices {
+		if d.NodeExporterUrl == "" {
+			continue
+		}
+		addr, scheme, path := service.NormalizeExporterAddress(d.NodeExporterUrl, "")
+		if addr == "" || seen[addr] {
+			continue
+		}
+		seen[addr] = true
+		labels := map[string]string{
+			"device_name":      d.Name,
+			"device_type":      d.Type,
+			"location":         d.Location,
+			"source":           "device",
+			"__scheme__":       scheme,
+			"__metrics_path__": path,
+		}
+		applyNetworkLabels(labels, netName, netSite, d.NetworkID)
+		targets = append(targets, SDTarget{Targets: []string{addr}, Labels: labels})
+	}
+
+	// Scanner-discovered exporters not already covered by a registered device.
+	// Column5=-1 disables the alive filter (sentinel: ? < 0 ⇒ no clause), the
+	// same trick BuildScannerTargets uses.
+	results, err := h.queries.ListScanResults(ctx, db.ListScanResultsParams{
+		Column1: 0,
+		TaskID:  0,
+		Column3: "",
+		Ip:      "",
+		Column5: -1,
+		Alive:   0,
+		Limit:   10000,
+		Offset:  0,
+	})
+	if err != nil {
+		slog.Warn("failed to list scan results for node_exporter SD", "error", err)
+		return targets
+	}
+
+	// Index registered devices by IP once instead of calling GetDeviceByIP per
+	// scan result (N+1). The loaded list is already status-filtered; that only
+	// affects enrichment, never whether a scanner row is emitted.
+	byIP := make(map[string]db.Device, len(devices))
+	for _, d := range devices {
+		if d.IpAddress == "" {
+			continue
+		}
+		if _, ok := byIP[d.IpAddress]; !ok {
+			byIP[d.IpAddress] = d
+		}
+	}
+
+	for _, r := range results {
+		if r.NodeExporterDetected != 1 {
+			continue
+		}
+		// Detected but URL never stored → fall back to the exporter default port.
+		addr, scheme, path := service.NormalizeExporterAddress(r.NodeExporterUrl, r.Ip+":"+service.DefaultExporterPort)
+		if addr == "" || seen[addr] {
+			continue
+		}
+		seen[addr] = true
+		labels := map[string]string{
+			"source":            "scanner",
+			"__scheme__":        scheme,
+			"__metrics_path__":  path,
+			"has_node_exporter": "true",
+		}
+		// Best-effort enrichment from a registered device on the same IP.
+		if device, ok := byIP[r.Ip]; ok {
+			if device.Name != "" {
+				labels["device_name"] = device.Name
+			}
+			if device.Type != "" {
+				labels["device_type"] = device.Type
+			}
+			applyNetworkLabels(labels, netName, netSite, device.NetworkID)
+		}
+		targets = append(targets, SDTarget{Targets: []string{addr}, Labels: labels})
+	}
+	return targets
 }
 
 // buildSDAddress constructs the target address for Prometheus SD.
