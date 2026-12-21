@@ -9,6 +9,7 @@
 -->
 
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { api } from '#lib/api/client.ts';
 	import { addToast } from '#lib/stores/toast.ts';
 	import { auth } from '#lib/stores/auth.ts';
@@ -135,7 +136,9 @@
 				: m['metricsSource.ManagedByNone']()
 	);
 
-	load();
+	onMount(() => {
+		void load();
+	});
 </script>
 
 <div class="space-y-4">

@@ -13,6 +13,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -72,7 +73,8 @@ func (h *MetricsSourceHandler) Update(w http.ResponseWriter, r *http.Request) {
 			Error(w, http.StatusBadRequest, bp.Msg)
 			return
 		}
-		Error(w, http.StatusInternalServerError, err.Error())
+		slog.Error("metrics source settings save failed", "error", err)
+		Error(w, http.StatusInternalServerError, "failed to save metrics source settings")
 		return
 	}
 	// Best-effort inline test: a failed test must not fail the save.
@@ -85,7 +87,8 @@ func (h *MetricsSourceHandler) Update(w http.ResponseWriter, r *http.Request) {
 func (h *MetricsSourceHandler) Test(w http.ResponseWriter, r *http.Request) {
 	status, err := h.svc.TestConnection(r.Context())
 	if err != nil && status.Message == "" {
-		Error(w, http.StatusInternalServerError, err.Error())
+		slog.Error("metrics source connection test failed", "error", err)
+		Error(w, http.StatusInternalServerError, "failed to test metrics source")
 		return
 	}
 	JSON(w, http.StatusOK, map[string]any{"test": status})
@@ -97,7 +100,7 @@ func (h *MetricsSourceHandler) Test(w http.ResponseWriter, r *http.Request) {
 // an error banner.
 func (h *MetricsSourceHandler) DeviceMetrics(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	if err != nil {
+	if err != nil || id <= 0 {
 		Error(w, http.StatusBadRequest, "invalid device id")
 		return
 	}

@@ -3210,7 +3210,7 @@
 			{m['deviceMetrics.Title']()}
 		</h3>
 		<p class="text-xs text-text-muted mb-3">{m['deviceMetrics.Desc']()}</p>
-		<DeviceMetricsSection deviceId={deviceId} exporterUrl={device.node_exporter_url ?? ''} ip={device.ip_address ?? ''} />
+		<DeviceMetricsSection deviceId={deviceId} />
 	</div>
 {/if}
 

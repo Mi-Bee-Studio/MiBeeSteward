@@ -16,8 +16,8 @@ vi.mock('#lib/charts/echarts.ts', () => ({
 	}
 }));
 
-// The section's data flow: GET /metrics-source (enabled?) then four
-// /devices/{id}/metrics panel GETs. Route each per test case below.
+// The section's data flow: four /devices/{id}/metrics panel GETs, with the
+// structured status field (ok | source_disabled | no_exporter) driving the UI.
 const mockGet = vi.fn();
 vi.mock('#lib/api/client.ts', () => ({
 	api: {
@@ -31,22 +31,19 @@ vi.mock('#lib/api/client.ts', () => ({
 
 import DeviceMetricsSection from '../lib/components/DeviceMetricsSection.svelte';
 
-const okPanel = (panel: string) => ({
+const panelResult = (panel: string, status = 'ok') => ({
 	panel,
 	unit: 'percent',
 	range: '1h',
 	step_seconds: 60,
-	status: 'ok',
-	series: [{ name: 'node_load1', points: [[1794400000, 1.2]] }]
+	status,
+	series: status === 'ok' ? [{ name: 'node_load1', points: [[1794400000, 1.2]] }] : []
 });
 
-function panelResponder() {
+function panelResponder(status = 'ok') {
 	return (url: string) => {
-		if (url === '/metrics-source') {
-			return Promise.resolve({ settings: { enabled: true, managed_by: 'overlay' } });
-		}
 		const m = /panel=([a-z]+)/.exec(url);
-		return Promise.resolve(okPanel(m?.[1] ?? 'cpu'));
+		return Promise.resolve(panelResult(m?.[1] ?? 'cpu', status));
 	};
 }
 
@@ -55,51 +52,37 @@ beforeEach(() => {
 });
 
 describe('DeviceMetricsSection', () => {
-	it('renders the source-off empty state when the metrics source is disabled', async () => {
-		mockGet.mockImplementation((url: string) => {
-			if (url === '/metrics-source') {
-				return Promise.resolve({ settings: { enabled: false, managed_by: 'overlay' } });
-			}
-			return Promise.resolve(okPanel('cpu'));
-		});
-		const { getByText } = render(DeviceMetricsSection, {
-			deviceId: 1,
-			exporterUrl: 'http://10.0.0.5:9100/metrics',
-			ip: '10.0.0.5'
-		});
-		await vi.waitFor(() => expect(mockGet).toHaveBeenCalledWith('/metrics-source'));
-		// Disabled → panel queries are skipped entirely.
-		expect(mockGet).toHaveBeenCalledTimes(1);
+	it('renders the source-off empty state when the device metrics API reports source_disabled', async () => {
+		mockGet.mockImplementation(panelResponder('source_disabled'));
+		const { getByText } = render(DeviceMetricsSection, { deviceId: 1 });
 		await vi.waitFor(() => expect(getByText(/Metrics source not enabled/i)).toBeTruthy());
+		// No separate /metrics-source settings probe (charts only need device read).
+		expect(mockGet).not.toHaveBeenCalledWith('/metrics-source');
+		for (const p of ['cpu', 'memory', 'disk', 'network']) {
+			expect(mockGet).toHaveBeenCalledWith(expect.stringContaining(`panel=${p}&range=1h`));
+		}
 	});
 
-	it('renders the no-exporter empty state for devices without an exporter', async () => {
-		mockGet.mockImplementation(panelResponder());
-		const { getByText } = render(DeviceMetricsSection, { deviceId: 2, exporterUrl: '', ip: '' });
+	it('renders the no-exporter empty state when the device metrics API reports no_exporter', async () => {
+		mockGet.mockImplementation(panelResponder('no_exporter'));
+		const { getByText } = render(DeviceMetricsSection, { deviceId: 2 });
 		await vi.waitFor(() => expect(getByText(/No exporter detected/i)).toBeTruthy());
 	});
 
-	it('fetches all four panels and renders range chips when enabled', async () => {
-		mockGet.mockImplementation(panelResponder());
-		const { container } = render(DeviceMetricsSection, {
-			deviceId: 3,
-			exporterUrl: 'http://10.0.0.5:9100/metrics',
-			ip: '10.0.0.5'
-		});
+	it('fetches all four panels and renders range chips when ok', async () => {
+		mockGet.mockImplementation(panelResponder('ok'));
+		const { container } = render(DeviceMetricsSection, { deviceId: 3 });
 		await vi.waitFor(() => {
 			for (const p of ['cpu', 'memory', 'disk', 'network']) {
 				expect(mockGet).toHaveBeenCalledWith(expect.stringContaining(`panel=${p}&range=1h`));
 			}
 		});
-		// One chart container per panel (stubbed echarts still drives the
-		// Chart component through its mount path).
 		await vi.waitFor(() => {
 			expect(container.textContent).toContain('CPU');
 			expect(container.textContent).toContain('Memory');
 			expect(container.textContent).toContain('Disk I/O');
 			expect(container.textContent).toContain('Network I/O');
 		});
-		// Range chips render.
 		for (const r of ['1h', '6h', '24h', '7d']) {
 			expect(container.textContent).toContain(r);
 		}

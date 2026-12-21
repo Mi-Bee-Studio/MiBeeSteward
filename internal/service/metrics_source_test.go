@@ -87,6 +87,7 @@ func TestMetricsSourceSaveValidation(t *testing.T) {
 	require.Error(t, svc.Save(ctx, MetricsSourceSettings{Enabled: true, Kind: MetricsSourceKindPrometheus, URL: "not-a-url", AuthType: MetricsSourceAuthNone}))
 	require.Error(t, svc.Save(ctx, MetricsSourceSettings{Enabled: true, Kind: MetricsSourceKindPrometheus, URL: "ftp://10.0.0.5:9100", AuthType: MetricsSourceAuthNone}))
 	require.Error(t, svc.Save(ctx, MetricsSourceSettings{Enabled: true, Kind: MetricsSourceKindPrometheus, URL: "http://", AuthType: MetricsSourceAuthNone}))
+	require.Error(t, svc.Save(ctx, MetricsSourceSettings{Enabled: true, Kind: MetricsSourceKindPrometheus, URL: "http://user:pass@10.0.0.5:9090", AuthType: MetricsSourceAuthNone}))
 }
 
 // TestMetricsSourceSecretRoundTrip verifies secrets seal at rest, resolve
@@ -317,4 +318,38 @@ func TestMetricsSourceAuthHeaders(t *testing.T) {
 	_, err := svc.TestConnection(ctx)
 	require.NoError(t, err)
 	require.Equal(t, "Bearer sekrit", gotAuth)
+}
+
+// TestMetricsSourceYAMLCredentialsStripped verifies a legacy YAML URL with
+// embedded basic-auth userinfo moves the credentials into the auth fields and
+// keeps them out of the resolved URL and error messages.
+func TestMetricsSourceYAMLCredentialsStripped(t *testing.T) {
+	svc, ctx := newMetricsSourceFixture(t, nil, config.DashboardConfig{PrometheusURL: "http://secretuser:secretpass@127.0.0.1:1"})
+	ms, source := svc.Resolve()
+	require.Equal(t, MetricsSourceFromYAML, source)
+	require.Equal(t, "http://127.0.0.1:1", ms.URL)
+	require.Equal(t, MetricsSourceAuthBasic, ms.AuthType)
+	require.Equal(t, "secretuser", ms.Username)
+	require.Equal(t, "secretpass", ms.Secret)
+
+	status, err := svc.TestConnection(ctx)
+	require.NoError(t, err)
+	require.False(t, status.OK)
+	require.NotContains(t, status.Message, "secretpass")
+	require.NotContains(t, status.Message, "secretuser")
+}
+
+// TestMetricsSourceResponseSizeLimit verifies an oversized TSDB response is
+// rejected instead of being read unbounded into memory.
+func TestMetricsSourceResponseSizeLimit(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(strings.Repeat("x", maxMetricsResponseBytes+1)))
+	}))
+	t.Cleanup(srv.Close)
+
+	svc, ctx := newMetricsSourceFixture(t, nil, config.DashboardConfig{PrometheusURL: srv.URL})
+	status, err := svc.TestConnection(ctx)
+	require.NoError(t, err)
+	require.False(t, status.OK)
+	require.Contains(t, status.Message, "too large")
 }

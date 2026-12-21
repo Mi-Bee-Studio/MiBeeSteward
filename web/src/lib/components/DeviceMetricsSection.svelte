@@ -9,6 +9,7 @@
 -->
 
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { api } from '#lib/api/client.ts';
 	import { getErrorMessage } from '#lib/utils/error.ts';
 	import { m } from '#lib/i18n-paraglide.ts';
@@ -17,14 +18,7 @@
 	import type { EChartsOption } from '#lib/charts/echarts.ts';
 	import { LoaderCircle } from '@lucide/svelte';
 
-	// Device identity: the id for API paths, plus the exporter endpoint / IP
-	// used to decide the no-exporter empty state client-side (the backend
-	// double-checks per request anyway).
-	let {
-		deviceId,
-		exporterUrl = '',
-		ip = ''
-	}: { deviceId: number; exporterUrl?: string; ip?: string } = $props();
+	let { deviceId }: { deviceId: number } = $props();
 
 	interface MetricsSeries {
 		name: string;
@@ -46,9 +40,10 @@
 	let results = $state<Record<string, DeviceMetricsResult>>({});
 	let loading = $state(true);
 	let error = $state('');
-	let sourceEnabled = $state<boolean | null>(null); // null = unknown (settings fetch failed)
-
-	let effectiveNoExporter = $derived(!exporterUrl && !ip);
+	let status = $state(''); // ok | source_disabled | no_exporter
+	// Monotonic request id: a slow response from an older range is discarded
+	// instead of overwriting the newly selected range's panels.
+	let requestSeq = 0;
 
 	const panelLabel = (p: string) =>
 		p === 'cpu'
@@ -98,16 +93,8 @@
 		};
 	}
 
-	async function fetchSourceState() {
-		try {
-			const res = await api.get<{ settings: { enabled: boolean } }>('/metrics-source');
-			sourceEnabled = res.settings.enabled;
-		} catch {
-			sourceEnabled = null;
-		}
-	}
-
 	async function fetchAll() {
+		const seq = ++requestSeq;
 		loading = true;
 		error = '';
 		try {
@@ -119,11 +106,14 @@
 					return [p, res] as const;
 				})
 			);
+			if (seq !== requestSeq) return;
 			results = Object.fromEntries(entries);
+			status = entries[0]?.[1]?.status ?? '';
 		} catch (err) {
+			if (seq !== requestSeq) return;
 			error = getErrorMessage(err);
 		} finally {
-			loading = false;
+			if (seq === requestSeq) loading = false;
 		}
 	}
 
@@ -133,22 +123,23 @@
 		await fetchAll();
 	}
 
-	// Mount: settings state first — disabled sources skip the panel queries.
-	fetchSourceState().then(() => {
-		if (sourceEnabled) void fetchAll();
-		else loading = false;
+	// Query the device-metrics endpoint directly: it only needs CapDeviceRead
+	// and returns the structured empty states (source_disabled / no_exporter)
+	// itself — no separate CapDashboardRead settings probe required.
+	onMount(() => {
+		void fetchAll();
 	});
 </script>
 
 <div class="space-y-4">
-	{#if loading && sourceEnabled}
+	{#if loading && !status && !error}
 		<div class="flex items-center gap-2 text-sm text-muted">
 			<LoaderCircle class="size-4 animate-spin" />
 			{m['common.Loading']()}
 		</div>
-	{:else if sourceEnabled === false || sourceEnabled === null}
+	{:else if status === 'source_disabled'}
 		<EmptyState title={m['deviceMetrics.SourceOffTitle']()} description={m['deviceMetrics.SourceOffDesc']()} />
-	{:else if effectiveNoExporter}
+	{:else if status === 'no_exporter'}
 		<EmptyState title={m['deviceMetrics.NoExporterTitle']()} description={m['deviceMetrics.NoExporterDesc']()} />
 	{:else if error}
 		<div class="text-sm text-red-500">{error}</div>

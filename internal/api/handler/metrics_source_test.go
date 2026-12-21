@@ -67,6 +67,12 @@ func TestMetricsSourceHandler_GetUpdateTest(t *testing.T) {
 	h.Update(w, httptest.NewRequest(http.MethodPut, "/api/v1/metrics-source", strings.NewReader("{")))
 	require.Equal(t, http.StatusBadRequest, w.Code)
 
+	// PUT URL with embedded credentials -> 400.
+	w = httptest.NewRecorder()
+	h.Update(w, httptest.NewRequest(http.MethodPut, "/api/v1/metrics-source",
+		strings.NewReader(`{"enabled":true,"kind":"prometheus","url":"http://user:pass@127.0.0.1:1","auth_type":"none"}`)))
+	require.Equal(t, http.StatusBadRequest, w.Code)
+
 	// PUT invalid scheme -> 400.
 	w = httptest.NewRecorder()
 	h.Update(w, httptest.NewRequest(http.MethodPut, "/api/v1/metrics-source",
@@ -98,8 +104,13 @@ func TestMetricsSourceHandler_GetUpdateTest(t *testing.T) {
 func TestMetricsSourceHandler_DeviceMetrics(t *testing.T) {
 	h, svc, dbConn := setupMetricsSourceHandler(t, config.DashboardConfig{})
 
-	// Invalid device id -> 400.
+	// Non-positive device id -> 400.
 	w := httptest.NewRecorder()
+	h.DeviceMetrics(w, withURLParam(httptest.NewRequest(http.MethodGet, "/api/v1/devices/0/metrics", nil), "id", "0"))
+	require.Equal(t, http.StatusBadRequest, w.Code)
+
+	// Invalid device id -> 400.
+	w = httptest.NewRecorder()
 	h.DeviceMetrics(w, withURLParam(httptest.NewRequest(http.MethodGet, "/api/v1/devices/abc/metrics", nil), "id", "abc"))
 	require.Equal(t, http.StatusBadRequest, w.Code)
 

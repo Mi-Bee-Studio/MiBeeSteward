@@ -16,6 +16,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -113,6 +114,8 @@ func rangeStep(d time.Duration) time.Duration {
 // kept distinct from base64 ciphertext so the unseal path never guesses.
 const plainSecretPrefix = "plain:"
 
+var urlUserInfoRe = regexp.MustCompile(`(https?://)[^/@\s]+@`)
+
 // MetricsSourceService resolves and uses the remote TSDB (Prometheus or
 // VictoriaMetrics) that device-metrics views chart against.
 //
@@ -149,13 +152,28 @@ func (s *MetricsSourceService) Resolve() (MetricsSourceSettings, string) {
 			return ms, MetricsSourceFromOverlay
 		}
 	}
-	if strings.TrimSpace(s.yamlURL) != "" {
-		return MetricsSourceSettings{
+	if raw := strings.TrimSpace(s.yamlURL); raw != "" {
+		ms := MetricsSourceSettings{
 			Enabled:  true,
 			Kind:     MetricsSourceKindPrometheus,
-			URL:      strings.TrimSpace(s.yamlURL),
+			URL:      raw,
 			AuthType: MetricsSourceAuthNone,
-		}, MetricsSourceFromYAML
+		}
+		// Legacy YAML URLs may embed basic-auth userinfo. Move it into the
+		// auth fields and strip it from the URL so the masked GET response and
+		// persisted error messages never carry credentials.
+		if u, err := url.Parse(raw); err == nil && u.User != nil {
+			user := u.User.Username()
+			pass, _ := u.User.Password()
+			u.User = nil
+			ms.URL = u.String()
+			if user != "" {
+				ms.AuthType = MetricsSourceAuthBasic
+				ms.Username = user
+				ms.Secret = pass
+			}
+		}
+		return ms, MetricsSourceFromYAML
 	}
 	return MetricsSourceSettings{}, MetricsSourceFromNone
 }
@@ -178,6 +196,9 @@ func (s *MetricsSourceService) Save(ctx context.Context, ms MetricsSourceSetting
 		u, err := url.Parse(ms.URL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			return badParam("url must be an absolute http(s) URL")
+		}
+		if u.User != nil {
+			return badParam("url must not contain credentials; use auth_type, username and secret")
 		}
 	}
 	switch {
@@ -350,7 +371,7 @@ func rateWindow(step time.Duration) string {
 // formatDuration renders a duration in PromQL syntax (90s, 30m, 2h, 1d).
 func formatDuration(d time.Duration) string {
 	switch {
-	case d%24*time.Hour == 0 && d >= 24*time.Hour:
+	case d%(24*time.Hour) == 0 && d >= 24*time.Hour:
 		return fmt.Sprintf("%dd", int(d.Hours()/24))
 	case d%time.Hour == 0 && d >= time.Hour:
 		return fmt.Sprintf("%dh", int(d.Hours()))
@@ -539,10 +560,20 @@ func (s *MetricsSourceService) queryRange(ctx context.Context, ms MetricsSourceS
 }
 
 // doRequest executes the outbound query with the configured auth.
+// maxMetricsResponseBytes bounds a TSDB response body so a misconfigured or
+// hostile remote cannot exhaust center memory.
+const maxMetricsResponseBytes = 8 << 20
+
+// redactURLCredentials strips basic-auth userinfo embedded in any http(s) URL
+// found in an error string before it is persisted or returned to a client.
+func redactURLCredentials(s string) string {
+	return urlUserInfoRe.ReplaceAllString(s, "$1")
+}
+
 func (s *MetricsSourceService) doRequest(ctx context.Context, ms MetricsSourceSettings, reqURL string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
-		return nil, fmt.Errorf("build request: %w", err)
+		return nil, fmt.Errorf("build request: %s", redactURLCredentials(err.Error()))
 	}
 	switch ms.AuthType {
 	case MetricsSourceAuthBasic:
@@ -552,12 +583,15 @@ func (s *MetricsSourceService) doRequest(ctx context.Context, ms MetricsSourceSe
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("data source unreachable: %w", err)
+		return nil, fmt.Errorf("data source unreachable: %s", redactURLCredentials(err.Error()))
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxMetricsResponseBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
+	}
+	if len(body) > maxMetricsResponseBytes {
+		return nil, fmt.Errorf("data source response too large (limit %d bytes)", maxMetricsResponseBytes)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("data source returned %d: %.200s", resp.StatusCode, string(body))
