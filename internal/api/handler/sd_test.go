@@ -383,3 +383,112 @@ func TestExtractDiscoveredServices(t *testing.T) {
 		})
 	}
 }
+
+// TestSDNodeExporterKind verifies the /sd?kind=node_exporter view: only
+// confirmed exporter targets (registered device ∪ detected scan result,
+// deduped), rendered scrapeable (__scheme__/__metrics_path__), while the
+// default mixed output stays untouched.
+func TestSDNodeExporterKind(t *testing.T) {
+	d := setupSDDB(t)
+
+	// Registered device carrying an exporter (the exporter kind must NOT
+	// require a heartbeat config).
+	_, err := d.Exec(
+		`INSERT INTO devices (name, type, ip_address, status, node_exporter_url, location)
+		VALUES (?, ?, ?, ?, ?, ?)`,
+		"router-01", "router", "10.0.1.1", "online", "http://10.0.1.1:9100/metrics", "rack",
+	)
+	require.NoError(t, err)
+
+	// The default (mixed) view sources targets from heartbeat configs; give
+	// the device one so that view's regression assertion has something to see.
+	_, err = d.Exec(
+		`INSERT INTO heartbeat_configs (device_id, method, target, interval_seconds, timeout_seconds, enabled)
+		VALUES (?, 'icmp', '', 30, 5, 1)`,
+		1,
+	)
+	require.NoError(t, err)
+
+	// Scan task + two scan results: one detected WITH url, one detected
+	// WITHOUT url (falls back to ip:9100), one not detected (excluded).
+	_, err = d.Exec(
+		`INSERT INTO scan_tasks (name, targets, cron_expr, pipeline_config, global_labels, timeout, concurrent_hosts, enabled)
+		VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+		"scan-a", "10.0.2.0/24", "0 2 * * *", "{}", "{}", 10, 5,
+	)
+	require.NoError(t, err)
+	var taskID int64
+	err = d.QueryRow("SELECT last_insert_rowid()").Scan(&taskID)
+	require.NoError(t, err)
+
+	_, err = d.Exec(
+		`INSERT INTO scan_results (task_id, ip, alive, node_exporter_detected, node_exporter_url)
+		VALUES (?, ?, 1, 1, ?)`,
+		taskID, "10.0.2.20", "http://10.0.2.20:9100/metrics",
+	)
+	require.NoError(t, err)
+	_, err = d.Exec(
+		`INSERT INTO scan_results (task_id, ip, alive, node_exporter_detected, node_exporter_url)
+		VALUES (?, ?, 1, 1, '')`,
+		taskID, "10.0.2.21",
+	)
+	require.NoError(t, err)
+	_, err = d.Exec(
+		`INSERT INTO scan_results (task_id, ip, alive, node_exporter_detected)
+		VALUES (?, ?, 1, 0)`,
+		taskID, "10.0.2.99",
+	)
+	require.NoError(t, err)
+
+	sdHandler := handler.NewSDHandler(d, nil)
+
+	// The exporter view.
+	req := httptest.NewRequest("GET", "/sd?kind=node_exporter", nil)
+	w := httptest.NewRecorder()
+	sdHandler.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	var targets []handler.SDTarget
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &targets))
+	require.Len(t, targets, 3, "device + 2 detected scan results")
+
+	byAddr := map[string]handler.SDTarget{}
+	for _, tgt := range targets {
+		require.Len(t, tgt.Targets, 1)
+		byAddr[tgt.Targets[0]] = tgt
+		require.Equal(t, "/metrics", tgt.Labels["__metrics_path__"], "path label must always be present")
+	}
+
+	devTgt, ok := byAddr["10.0.1.1:9100"]
+	require.True(t, ok, "registered device target missing")
+	require.Equal(t, "device", devTgt.Labels["__source"])
+	require.Equal(t, "http", devTgt.Labels["__scheme__"])
+	require.Equal(t, "router-01", devTgt.Labels["device_name"])
+	require.Equal(t, "rack", devTgt.Labels["location"])
+
+	scanTgt, ok := byAddr["10.0.2.20:9100"]
+	require.True(t, ok, "scan result target missing")
+	require.Equal(t, "scanner", scanTgt.Labels["__source"])
+	require.Equal(t, "true", scanTgt.Labels["has_node_exporter"])
+
+	fbTgt, ok := byAddr["10.0.2.21:9100"]
+	require.True(t, ok, "url-less scan result must fall back to ip:9100")
+	require.Equal(t, "scanner", fbTgt.Labels["__source"])
+
+	_, ok = byAddr["10.0.2.99:9100"]
+	require.False(t, ok, "undetected host must be excluded")
+
+	// Default view unchanged: same DB, no kind — no __scheme__/__metrics_path__
+	// labels anywhere, and the bare-heartbeat-style entries stay as they were.
+	req2 := httptest.NewRequest("GET", "/sd", nil)
+	w2 := httptest.NewRecorder()
+	sdHandler.ServeHTTP(w2, req2)
+	require.Equal(t, http.StatusOK, w2.Code)
+	var defaultTargets []handler.SDTarget
+	require.NoError(t, json.Unmarshal(w2.Body.Bytes(), &defaultTargets))
+	for _, tgt := range defaultTargets {
+		_, hasScheme := tgt.Labels["__scheme__"]
+		require.False(t, hasScheme, "default view must not grow exporter labels")
+	}
+	require.NotEmpty(t, defaultTargets, "default view must still emit entries")
+}

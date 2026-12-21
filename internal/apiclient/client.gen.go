@@ -2262,6 +2262,21 @@ func (e GetScannerResultsParamsAlive) Valid() bool {
 	}
 }
 
+// Defines values for GetSdParamsKind.
+const (
+	NodeExporter GetSdParamsKind = "node_exporter"
+)
+
+// Valid indicates whether the value is a known member of the GetSdParamsKind enum.
+func (e GetSdParamsKind) Valid() bool {
+	switch e {
+	case NodeExporter:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetSettingsProbesStunServersParamsDefaults.
 const (
 	GetSettingsProbesStunServersParamsDefaultsN1 GetSettingsProbesStunServersParamsDefaults = "1"
@@ -5323,6 +5338,15 @@ type GetScannerTasksIdRunsParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// GetSdParams defines parameters for GetSd.
+type GetSdParams struct {
+	// Kind node_exporter — only confirmed exporter endpoints (devices with node_exporter_url ∪ scan_results.node_exporter_detected), rendered directly scrapeable: normalized host:port targets plus __scheme__/__metrics_path__ labels (honored by Prometheus and vmagent without relabel rules). Any other value (or none) keeps the historical mixed output. Also honors ?status=.
+	Kind *GetSdParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+}
+
+// GetSdParamsKind defines parameters for GetSd.
+type GetSdParamsKind string
+
 // PutSettingsProbesJSONBody defines parameters for PutSettingsProbes.
 type PutSettingsProbesJSONBody struct {
 	// Autogen Web-editable slice of probe.autogen
@@ -7138,7 +7162,7 @@ type ClientInterface interface {
 	// GetSd Prometheus http_sd target groups (public)
 	//
 	// Corresponds with GET /sd (the `GetSd` operationId).
-	GetSd(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetSd(ctx context.Context, params *GetSdParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSettingsAuth Effective auth settings (password policy + lockout; DB overlay > YAML)
 	//
@@ -10514,8 +10538,8 @@ func (c *Client) PostScannerTasksIdTrigger(ctx context.Context, id Id, reqEditor
 // GetSd Prometheus http_sd target groups (public)
 //
 // Corresponds with GET /sd (the `GetSd` operationId).
-func (c *Client) GetSd(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetSdRequest(c.Server)
+func (c *Client) GetSd(ctx context.Context, params *GetSdParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSdRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -18913,7 +18937,7 @@ func NewPostScannerTasksIdTriggerRequest(server string, id Id) (*http.Request, e
 }
 
 // NewGetSdRequest constructs an http.Request for the GetSd method
-func NewGetSdRequest(server string) (*http.Request, error) {
+func NewGetSdRequest(server string, params *GetSdParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -18929,6 +18953,33 @@ func NewGetSdRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -21932,7 +21983,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /sd (the `GetSd` operationId).
-	GetSdWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSdResponse, error)
+	GetSdWithResponse(ctx context.Context, params *GetSdParams, reqEditors ...RequestEditorFn) (*GetSdResponse, error)
 
 	// GetSettingsAuthWithResponse Effective auth settings (password policy + lockout; DB overlay > YAML)
 	//
@@ -34306,8 +34357,8 @@ func (c *ClientWithResponses) PostScannerTasksIdTriggerWithResponse(ctx context.
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /sd (the `GetSd` operationId).
-func (c *ClientWithResponses) GetSdWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSdResponse, error) {
-	rsp, err := c.GetSd(ctx, reqEditors...)
+func (c *ClientWithResponses) GetSdWithResponse(ctx context.Context, params *GetSdParams, reqEditors ...RequestEditorFn) (*GetSdResponse, error) {
+	rsp, err := c.GetSd(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

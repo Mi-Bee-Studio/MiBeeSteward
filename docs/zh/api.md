@@ -4356,8 +4356,22 @@ Prometheus 数据源的仪表板配置与查询透传。读（`CapDashboardRead`
 | `GET /metrics` | Prometheus 指标抓取端点（HTTP 请求计数器/直方图，由 Metrics 中间件写入） |
 
 
-| `GET /sd` | Prometheus HTTP SD 文件内容（已注册设备的 IP 与标签，供 Prometheus 服务发现） |
+| `GET /sd` | Prometheus HTTP SD 文件内容（已注册设备的 IP 与标签，供 Prometheus 服务发现；`?kind=node_exporter` 只输出可采的 node_exporter 目标，见下文） |
 | `GET /.well-known/mibee-service` | 生态服务发现身份端点（#729）：`{service: steward, name, ver, id}`——蜂探扫描的分类依据 |
+
+### GET /sd?kind=node_exporter
+
+只输出**可采**的 node_exporter 目标，供 Prometheus/vmagent 的 `http_sd_configs` 直接消费（零 relabel）：
+
+```yaml
+http_sd_configs:
+  - url: http://steward:8080/sd?kind=node_exporter
+```
+
+- 来源：`devices.node_exporter_url` 非空的设备 ∪ `scan_results.node_exporter_detected=1` 的扫描结果，按规范化地址去重（已登记设备优先，标签更全）。
+- 目标地址规范化为 `host:port`（`http://host:9100/metrics` → `host:9100`；http 无端口补 9100，https 补 443；IPv6 加方括号）。
+- 每个目标带 `__scheme__` / `__metrics_path__` 标签（Prometheus 原生语义，自动生效），以及 `device_name` / `device_type` / `location` / `network` / `site` / `__source`（`device` 或 `scanner`）。
+- 不带 `kind`（或其它值）时输出与历史版本逐字节一致。
 
 
 

@@ -4360,8 +4360,22 @@ The following endpoints are not under the `/api/v1` prefix and **require no auth
 | `GET /metrics` | Prometheus metrics scrape endpoint (HTTP request counters/histograms, written by the Metrics middleware) |
 
 
-| `GET /sd` | Prometheus HTTP SD file contents (registered device IPs and labels, for Prometheus service discovery) |
+| `GET /sd` | Prometheus HTTP SD file contents (registered device IPs and labels, for Prometheus service discovery; `?kind=node_exporter` emits only scrapeable node_exporter targets, see below) |
 | `GET /.well-known/mibee-service` | Ecosystem service discovery identity (#729): `{service: steward, name, ver, id}` — the Scout app's scan classifier |
+
+### GET /sd?kind=node_exporter
+
+Emits only **scrapeable** node_exporter targets for direct consumption by a Prometheus/vmagent `http_sd_configs` (zero relabel rules):
+
+```yaml
+http_sd_configs:
+  - url: http://steward:8080/sd?kind=node_exporter
+```
+
+- Sources: devices with a non-empty `devices.node_exporter_url` ∪ scan results with `node_exporter_detected=1`, deduped by normalized address (registered-device rows win — richer labels).
+- Targets normalize to `host:port` (`http://host:9100/metrics` → `host:9100`; http without a port defaults to 9100, https to 443; IPv6 gets brackets).
+- Each target carries `__scheme__` / `__metrics_path__` labels (native Prometheus semantics, applied automatically) plus `device_name` / `device_type` / `location` / `network` / `site` / `__source` (`device` or `scanner`).
+- Without `kind` (or with any other value) the output is byte-identical to the historical mixed view.
 
 
 
