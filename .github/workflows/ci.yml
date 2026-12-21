@@ -180,7 +180,7 @@ jobs:
             git diff -- internal/apiclient/ | head -60
             exit 1
           }
-      - uses: golangci/golangci-lint-action@v7
+      - uses: golangci/golangci-lint-action@v9
         with:
           # golangci-lint v2 requires golangci-lint-action v7+.
           # Pin to an explicit version — the action rejects ranges like 'v2.x'.
