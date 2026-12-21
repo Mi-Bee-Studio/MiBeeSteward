@@ -66,6 +66,16 @@
 			goto('/dashboard');
 			return;
 		}
+		// fnOS desktop SSO: the gateway launch redirects here with a
+		// one-time code in the URL fragment (#sso=...). Redeem it before
+		// anything else; the fragment is cleared immediately so the code
+		// never lingers in history or gets copied with the URL.
+		const sso = new URLSearchParams(location.hash.slice(1)).get('sso');
+		if (sso) {
+			history.replaceState(null, '', location.pathname + location.search);
+			void handleGatewaySSO(sso);
+			return;
+		}
 		// Pre-fetch the strength policy so the hint is correct before submit;
 		// failures keep the compiled-in defaults.
 		void ensurePasswordPolicyLoaded();
@@ -209,6 +219,25 @@
 			setupError = getErrorMessage(err);
 		} finally {
 			setupLoading = false;
+		}
+	}
+
+	// handleGatewaySSO redeems the fnOS desktop's one-time code for a normal
+	// session (same response shape as password login). Expired/used/replayed
+	// codes fall through silently to the login form: the desktop always has
+	// the password path as a fallback.
+	async function handleGatewaySSO(code: string) {
+		try {
+			const res = await api.post<LoginResponse>('/auth/gateway-exchange', { code });
+			loginResponse = res;
+			auth.login(res.user, res.token);
+			if (res.user.must_change_password) {
+				showForceDialog = true;
+			} else {
+				goto('/dashboard');
+			}
+		} catch {
+			// Invalid code: show the ordinary login form.
 		}
 	}
 

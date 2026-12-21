@@ -190,6 +190,63 @@ func STUNQuery(server string, timeout time.Duration) (*STUNResult, error) {
 	}
 }
 
+// STUNQueryFrom sends one Binding Request to server over an EXISTING
+// PacketConn. The caller keeps one socket across servers so the mapped port is
+// comparable — the basis of the EIM/EDM gateway-mapping test. Unlike
+// STUNQuery (a fresh Dial per call), the source port stays fixed.
+func STUNQueryFrom(conn net.PacketConn, server string, timeout time.Duration) (*STUNResult, error) {
+	res := &STUNResult{Server: server}
+	addr, err := normalizeSTUNServer(server)
+	if err != nil {
+		res.Err = err.Error()
+		return res, err
+	}
+	udpAddr, err := net.ResolveUDPAddr("udp4", addr)
+	if err != nil {
+		res.Err = err.Error()
+		return res, err
+	}
+	req, err := BuildSTUNBindingRequest()
+	if err != nil {
+		res.Err = err.Error()
+		return res, err
+	}
+	deadline := time.Now().Add(timeout)
+	if derr := conn.SetDeadline(deadline); derr != nil {
+		res.Err = derr.Error()
+		return res, derr
+	}
+	start := time.Now()
+	if _, werr := conn.WriteTo(req[:], udpAddr); werr != nil {
+		res.Err = werr.Error()
+		return res, werr
+	}
+	var txID [12]byte
+	copy(txID[:], req[8:20])
+	buf := make([]byte, 1024)
+	for {
+		n, raddr, rerr := conn.ReadFrom(buf)
+		if rerr != nil {
+			res.Err = rerr.Error()
+			return res, rerr
+		}
+		if raddr.String() != udpAddr.String() {
+			continue // a late reply for a previous server on this socket
+		}
+		if ip, port, perr := ParseSTUNBindingResponse(buf[:n], txID); perr == nil {
+			res.RTT = time.Since(start)
+			res.RTTms = float64(res.RTT.Microseconds()) / 1000.0
+			res.MappedIP = ip.String()
+			res.MappedPort = port
+			return res, nil
+		}
+		if time.Now().After(deadline) {
+			res.Err = "stun timeout"
+			return res, errors.New("stun timeout")
+		}
+	}
+}
+
 // normalizeSTUNServer validates "host" / "host:port" (bare stun: URIs
 // rejected — callers carry plain endpoints) and resolves to a UDP dial
 // address with 3478 implied.

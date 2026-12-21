@@ -44,6 +44,17 @@ type HostReport struct {
 	// behavior every active scan relies on: a scan that observed no services
 	// DOES clear stale ones.
 	Passive bool
+	// Proxied marks a report whose MAC was stripped because it is a proxy-ARP
+	// alias (one host answering for an address it routes to). The persisted
+	// identity must be REPLACED from this report — the row may currently carry
+	// the proxy host's name/brand/attributes, which fill-when-empty and a
+	// json_patch merge would keep forever.
+	Proxied bool
+	// NoServiceData marks a scan whose pipeline ran no service/port stage: the
+	// absence of services is NOT an observation that the host has none, so the
+	// persisted service columns must be preserved. Honest "observed none" uses
+	// the normal empty JSON instead.
+	NoServiceData bool
 }
 
 // OrchestratorConfig tunes orchestrator behavior.
@@ -219,29 +230,38 @@ func (o *Orchestrator) Run(ctx context.Context, ip string, hint ProbeHint) HostR
 	// Post-gather MAC re-read: the concurrent ARPProbe may have run before the
 	// ICMP/TCP probes populated the kernel's neighbour cache, missing the entry
 	// on a cold scan. By now gather has completed, so re-query the cache and
-	// synthesize a "mac" evidence if one wasn't already collected. This lifts
-	// cold-scan MAC coverage from ~3% to ~60%+ in testing. The resolver also
-	// carries the OUI-derived vendor so the synthesized evidence matches the
-	// shape ARPProbe emits.
-	if o.macResolver != nil && !hasEvidenceKind(evidence, "mac") {
+	// synthesize a "mac" evidence. This lifts cold-scan MAC coverage from ~3%
+	// to ~60%+ in testing. The resolver also carries the OUI-derived vendor so
+	// the synthesized evidence matches the shape ARPProbe emits.
+	//
+	// The resolver's answer is CURRENT L2 truth and outranks every passive
+	// seed: a DHCP lease / mDNS cache entry for this IP may name its PREVIOUS
+	// occupant. The report builder takes the FIRST "mac" evidence, so a stale
+	// seed used to win whenever the ARP probe missed, moving a live device onto
+	// an address it no longer held (field-seen: .150/.41 shadow rows that made
+	// the real host disappear from the inventory). Always ask the resolver and
+	// put its answer first.
+	if o.macResolver != nil {
 		if mac, dev, vendor, ouiPrefix := o.macResolver(ip); mac != "" {
-			raw := map[string]string{"mac": mac, "device": dev}
-			if vendor != "" {
-				raw["vendor"] = vendor
-				raw["oui_prefix"] = ouiPrefix
-				raw["oui_vendor"] = vendor
+			if firstMAC(evidence) != mac {
+				raw := map[string]string{"mac": mac, "device": dev}
+				if vendor != "" {
+					raw["vendor"] = vendor
+					raw["oui_prefix"] = ouiPrefix
+					raw["oui_vendor"] = vendor
+				}
+				ev := Evidence{
+					Source:     "active:arp",
+					Kind:       "mac",
+					IP:         ip,
+					Protocol:   "arp",
+					RawData:    raw,
+					Confidence: 1.0,
+					ObservedAt: time.Now(),
+				}
+				evidence = append([]Evidence{ev}, evidence...)
+				report.Evidence = evidence
 			}
-			ev := Evidence{
-				Source:     "active:arp",
-				Kind:       "mac",
-				IP:         ip,
-				Protocol:   "arp",
-				RawData:    raw,
-				Confidence: 1.0,
-				ObservedAt: time.Now(),
-			}
-			evidence = append(evidence, ev)
-			report.Evidence = evidence
 		}
 	}
 
@@ -259,6 +279,18 @@ func (o *Orchestrator) Run(ctx context.Context, ip string, hint ProbeHint) HostR
 	o.dispatch(ctx, &report, hint)
 
 	return report
+}
+
+// firstMAC returns the MAC carried by the first "mac" evidence, or "" when
+// none does. The report builder's first-mac-wins rule makes this the identity
+// authority, so callers prepend the freshest evidence.
+func firstMAC(ev []Evidence) string {
+	for _, e := range ev {
+		if e.Kind == "mac" {
+			return e.RawData["mac"]
+		}
+	}
+	return ""
 }
 
 // hasEvidenceKind reports whether any evidence in ev has the given Kind.

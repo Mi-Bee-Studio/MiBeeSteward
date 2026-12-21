@@ -66,6 +66,22 @@ func TestAgentTokenService_CreateStampsNetworkAgentID(t *testing.T) {
 	require.Equal(t, "agent-a", row.AgentID, "stored row holds the hash, never the plaintext")
 }
 
+func TestAgentTokenService_PeerTokenDoesNotClaimNetwork(t *testing.T) {
+	svc, queries := setupAgentTokenService(t)
+	ctx := context.Background()
+	net := mustCreateNetwork(t, queries, "lan-peer")
+
+	_, err := svc.Create(ctx, domain.CreateAgentTokenRequest{
+		AgentID: "peer-lan-63", NetworkID: net.ID,
+	}, fixedMinter("plain", "hash"))
+	require.NoError(t, err)
+
+	after, err := queries.GetNetwork(ctx, net.ID)
+	require.NoError(t, err)
+	require.True(t, after.AgentID == nil || *after.AgentID == "",
+		"peer token must not make the network agent-managed (no command channel)")
+}
+
 func TestAgentTokenService_CreateValidation(t *testing.T) {
 	svc, queries := setupAgentTokenService(t)
 	ctx := context.Background()

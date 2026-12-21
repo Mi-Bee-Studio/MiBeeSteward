@@ -43,7 +43,10 @@ type Service struct {
 	// contract (CI runners under -coverpkg instrumentation walk to max_ttl).
 	traceHost func(ctx context.Context, host string, port int, method string) TraceResult
 	cfg       config.ProbeConfig
-	logger    *slog.Logger
+	// centerNetworkName is the center's own logical network (config network.name).
+	// It lets the center vantage appear on the same network card as agent vantages.
+	centerNetworkName string
+	logger            *slog.Logger
 	// settings is the settings-center overlay (nil ⇒ YAML config only); the
 	// probe.egress row carries the web-editable recording switch only, merged
 	// in tick() at the point of use (ADR-035 pattern, same as quality/autogen).
@@ -305,7 +308,7 @@ func (s *Service) EgressSnapshot(ctx context.Context) ([]EgressVantageView, erro
 	}
 	names := s.agentNetworkNames(ctx)
 	for i := range views {
-		views[i].NetworkName = vantageDisplayName(views[i].Vantage, views[i].NetworkName, names)
+		views[i].NetworkName = vantageDisplayName(views[i].Vantage, views[i].NetworkName, s.centerNetworkName, names)
 	}
 	return views, nil
 }
@@ -326,11 +329,25 @@ func (s *Service) agentNetworkNames(ctx context.Context) map[string]string {
 	return names
 }
 
-// vantageDisplayName resolves an agent vantage token to its network name,
-// leaving existing names and the center track untouched.
-func vantageDisplayName(vantage, current string, names map[string]string) string {
+// SetCenterNetworkName records the center's own logical network name so the
+// center vantage can be attributed in the UI like any agent vantage.
+func (s *Service) SetCenterNetworkName(name string) { s.centerNetworkName = name }
+
+// ApplyEgressPolicy applies the web-editable egress switch at runtime. The
+// next 30s probeext tick picks it up; no restart and no YAML edit needed.
+func (s *Service) ApplyEgressPolicy(p config.ProbeEgressPolicy) {
+	s.cfg.Egress = p.Apply(s.cfg.Egress)
+}
+
+// vantageDisplayName resolves a vantage token to its network name: the center
+// vantage uses the configured center network name, agent vantages use their
+// bound network, and a previously resolved name always wins.
+func vantageDisplayName(vantage, current, centerName string, names map[string]string) string {
 	if current != "" {
 		return current
+	}
+	if vantage == domain.ProbeVantageCenter {
+		return centerName
 	}
 	if id, ok := strings.CutPrefix(vantage, domain.ProbeVantageAgentPrefix); ok {
 		return names[id]
@@ -363,7 +380,7 @@ func (s *Service) PathsSnapshot(ctx context.Context) ([]map[string]any, error) {
 			"visible_hops": p.VisibleHops, "hops": p.Hops, "trigger": p.Trigger,
 			"err": p.Err, "traced_at": p.TracedAt,
 		}
-		if name := vantageDisplayName(p.Vantage, "", names); name != "" {
+		if name := vantageDisplayName(p.Vantage, "", s.centerNetworkName, names); name != "" {
 			row["network_name"] = name
 		}
 		if t, ok := byID[p.TargetID]; ok {

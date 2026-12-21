@@ -252,6 +252,11 @@ type IdentityWrite struct {
 	Roamed       bool
 	TakeOver     bool  // new MAC force-taking an occupied (ip, network) slot; no row to offline
 	ParkHolderID int64 // slot holder to park (ip='') before create/roam; randomized-MAC guard
+	// ForceIdentity rewrites name/type/brand/scan_attributes from THIS report
+	// instead of fill-when-empty + json_patch merge. Used for proxied rows,
+	// whose stored identity may belong to the proxy host and can never heal
+	// through the merge paths.
+	ForceIdentity bool
 
 	// Origin.
 	IP        string

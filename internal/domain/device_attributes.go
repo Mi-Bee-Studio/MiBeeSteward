@@ -84,6 +84,11 @@ type ScanAttributes struct {
 	SNMP *SNMPDiscovery `json:"snmp,omitempty"`
 	STP  *STPDiscovery  `json:"stp,omitempty"`
 
+	// ProxyServices marks a device whose service columns were observed through
+	// a proxy ARP alias (one MAC answering for several IPs). The services may
+	// belong to the device behind the proxy, not to this host row.
+	ProxyServices bool `json:"proxy_services,omitempty"`
+
 	// GatewayProfile is the router's capability half (#752/#753): UPnP IGD
 	// facts + the NAT mapping-behavior verdict, written by the gateway_probe
 	// command ingest (the agent-rs gateway.rs report lands here verbatim).

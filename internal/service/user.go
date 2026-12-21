@@ -444,6 +444,22 @@ func (s *UserService) GetProfile(ctx context.Context, userID int64) (*domain.Use
 	return &resp, nil
 }
 
+// GatewayAdmin resolves the account the fnOS desktop signs in as: the
+// bootstrap "admin" account. Usernames are not editable (only the email is),
+// so the lookup is stable; a missing account means SSO is unavailable and the
+// desktop falls back to the ordinary login page.
+func (s *UserService) GatewayAdmin(ctx context.Context) (*domain.UserResponse, error) {
+	user, err := s.queries.GetUserByUsername(ctx, "admin")
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrUserNotFound
+		}
+		return nil, fmt.Errorf("failed to get gateway admin: %w", err)
+	}
+	resp := toUserResponse(user)
+	return &resp, nil
+}
+
 // UpdateProfile updates the email of the user with the given ID.
 func (s *UserService) UpdateProfile(ctx context.Context, userID int64, email string) (*domain.UserResponse, error) {
 	user, err := s.queries.GetUserByID(ctx, userID)

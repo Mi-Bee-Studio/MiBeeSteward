@@ -1,14 +1,14 @@
 name: Backfill Docker Hub
 
 # Manual maintenance job: copy EVERY image tag already on ghcr to Docker Hub
-# (docker.io/mibeestudio/mibee-steward). Complements release.yml's
+# (docker.io/mibeestudio/mibee-steward + mibeestudio/mibeesteward). Complements release.yml's
 # mirror-to-dockerhub, which only mirrors future release tags — this one
 # replicates the full existing history (used once when the Hub mirror was
 # introduced, and reusable any time old tags need re-syncing, e.g. after
 # re-running an older release's docker job).
 #
 # Requires org/repo Secrets DOCKERHUB_USERNAME / DOCKERHUB_TOKEN with
-# read/write on the mibee-steward Hub repository. The ghcr side reads with
+# read/write on both Hub repositories. The ghcr side reads with
 # the workflow's own GITHUB_TOKEN. ghcr remains the source of truth: tags
 # are copied verbatim (--all = whole multi-arch manifest list), so Hub
 # aliases end up pointing at exactly what ghcr points at.
@@ -26,14 +26,13 @@ jobs:
         env:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HUB_REPO: docker.io/mibeestudio/mibee-steward
+          HUB_REPOS: ${{ vars.DOCKERHUB_REPOS || 'mibeestudio/mibee-steward mibeestudio/mibeesteward' }}
           HUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq skopeo
           SRC="docker://ghcr.io/mi-bee-studio/mibeesteward"
-          DST="docker://${HUB_REPO}"
           # Copy every ghcr tag except the ephemeral sha- build tags (noise on
           # the Hub; version/minor/latest aliases carry the real history).
           # Prerelease tags (semver -suffix) are copied under their exact
@@ -44,12 +43,25 @@ jobs:
           echo "::group::Tags to copy ($(echo "${tags}" | wc -l))"
           echo "${tags}"
           echo "::endgroup::"
-          for tag in ${tags}; do
-            echo "::group::Copy ${tag}"
-            skopeo copy --all --retry-times 3 \
-              "${SRC}:${tag}" "${DST}:${tag}" \
-              --src-creds "${GHCR_USER}:${GHCR_TOKEN}" \
-              --dest-creds "${HUB_USERNAME}:${HUB_TOKEN}"
-            echo "::endgroup::"
+          failed=""
+          for repo in ${HUB_REPOS}; do
+            DST="docker://docker.io/${repo}"
+            for tag in ${tags}; do
+              echo "::group::Copy ${repo}:${tag}"
+              if skopeo copy --all --retry-times 3 \
+                "${SRC}:${tag}" "${DST}:${tag}" \
+                --src-creds "${GHCR_USER}:${GHCR_TOKEN}" \
+                --dest-creds "${HUB_USERNAME}:${HUB_TOKEN}"; then
+                echo "ok: ${repo}:${tag}"
+              else
+                echo "::warning::copy failed for ${repo}:${tag}"
+                failed="${failed} ${repo}:${tag}"
+              fi
+              echo "::endgroup::"
+            done
           done
-          echo "Backfill complete: $(echo "${tags}" | wc -l) tags mirrored."
+          if [[ -n "${failed}" ]]; then
+            echo "::error::Docker Hub backfill failed for:${failed}"
+            exit 1
+          fi
+          echo "Backfill complete: $(echo "${tags}" | wc -l) tags x ${HUB_REPOS} mirrored."

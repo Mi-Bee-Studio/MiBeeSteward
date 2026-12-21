@@ -94,19 +94,52 @@
 		await loadEnrichment();
 	}
 
+	// The devices API caps limit at 100 (ParsePagination max), so a single
+	// "limit=500" request silently returned the first page only: the summary
+	// and every per-network card computed their totals from a truncated
+	// registry (field-found 2026-12-14: the page showed "设备 100 在线 70"
+	// while the real registry had 149 devices / 94 online). Page through the
+	// whole set; the count is LAN-scale (a few hundred rows).
+	async function fetchAllDevices(): Promise<DeviceRow[]> {
+		const pageSize = 100;
+		const all: DeviceRow[] = [];
+		for (let offset = 0; ; offset += pageSize) {
+			const r = await api.get<{ devices: DeviceRow[]; total: number }>(
+				`/devices?limit=${pageSize}&offset=${offset}`
+			);
+			const page = r.devices || [];
+			all.push(...page);
+			if (page.length < pageSize || all.length >= (r.total ?? all.length)) break;
+			if (offset > 10000) break;
+		}
+		return all;
+	}
+
 	async function loadEnrichment() {
 		// /probe-egress reads the probe_ext side database, which is the one
 		// source here that can stall behind the path tracer / retention sweep.
 		// Bound it at 10s: it only feeds the egress panel, and failing fast
 		// keeps the 60s-refresh budget from stacking hung requests.
 		await Promise.all([
-			api.get<{ devices: DeviceRow[]; total: number }>('/devices?limit=500')
-				.then(r => { devices = r.devices || []; }).catch(() => {}),
+			fetchAllDevices().then(list => { devices = list; }).catch(() => {}),
 			api.get<QualityReport>('/probe-quality?window=30').then(r => { quality = r; }).catch(() => {}),
 			api.get<EgressReport>('/probe-egress', { timeoutMs: 10_000 }).then(r => { egress = r; }).catch(() => {}),
 			api.get<MatrixReport>('/probe-matrix?window=30').then(r => { matrix = r; }).catch(() => {}),
 			api.get<{ agents: FleetAgent[] }>('/agents/status').then(r => { fleet = r.agents || []; }).catch(() => {})
 		]);
+	}
+
+	// Verdict and stale labels are backend enums; reuse the probes page's
+	// bilingual verdict copy so this page follows the 中/EN language switch.
+	function verdictLabel(verdict: string): string {
+		switch (verdict) {
+			case 'ok': return m['probes.Verdict Ok']();
+			case 'degraded': return m['probes.Verdict Degraded']();
+			case 'egress_down': return m['probes.Verdict Egress Down']();
+			case 'dns_fault': return m['probes.Verdict Dns Fault']();
+			case 'upstream_resolver': return m['probes.Verdict Upstream Resolver']();
+			default: return m['probes.Verdict Insufficient']();
+		}
 	}
 
 	function netName(id: number | null): string {
@@ -123,7 +156,10 @@
 	// collector it is — the same mapping the quality panel itself uses.
 	function networkForVantage(v: string): string | null {
 		const bare = v.startsWith('agent:') ? v.slice(6) : v;
-		if (bare === 'center') return null;
+		// The center vantage is attributed to the center's own network by the
+		// backend (probe-egress network_name). Fall through to that lookup
+		// instead of dropping it — otherwise the center network card stays
+		// empty even though egress/quality data exists.
 		const net = networks.find(n => n.agent_id === bare || n.id.toString() === bare);
 		if (net) return net.name;
 		const vantageData = egress?.vantages?.find(e => e.vantage === v);
@@ -368,7 +404,7 @@
 					</div>
 					<span style="font-size:12px;color:var(--color-text-muted)">{m['networkCenter.Quality']()} {c.quality.vantages.length ? Math.round(c.quality.vantages.reduce((a,v)=>a+(v.score||0),0)/c.quality.vantages.length) : '—'}</span>
 				</div>
-				<div class="nc-card-foot"><span>{c.agent}{c.agentStale ? ' · stale' : ''}</span><span class="nc-go">{m['networkCenter.Card Cta']()} <ChevronRight /></span></div>
+				<div class="nc-card-foot"><span>{c.agent}{c.agentStale ? ` ⚠ ${m['networks.Agent Stale']()}` : ''}</span><span class="nc-go">{m['networkCenter.Card Cta']()} <ChevronRight /></span></div>
 			</div>
 			{/each}
 
@@ -411,7 +447,7 @@
 					{#each selected.quality.vantages as v}
 						<div class="nc-vrow">
 							<span class="vn">{v.network_name || networkForVantage(v.vantage) || v.vantage}</span>
-							<span class="nc-badge {v.verdict === 'ok' ? 'nc-b-ok' : v.verdict === 'degraded' ? 'nc-b-warn' : 'nc-b-neutral'}"><span class="dot"></span>{v.verdict}</span>
+							<span class="nc-badge {v.verdict === 'ok' ? 'nc-b-ok' : v.verdict === 'degraded' ? 'nc-b-warn' : 'nc-b-neutral'}"><span class="dot"></span>{verdictLabel(v.verdict)}</span>
 							<span style="font-family:var(--font-mono);font-size:12px">{v.score}</span>
 						</div>
 					{/each}

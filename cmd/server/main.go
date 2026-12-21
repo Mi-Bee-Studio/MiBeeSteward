@@ -25,6 +25,7 @@ import (
 	"syscall"
 	"time"
 
+	"mibee-steward/internal/api/middleware"
 	"mibee-steward/internal/api/routes"
 	"mibee-steward/internal/config"
 	"mibee-steward/internal/dbopen"
@@ -170,7 +171,10 @@ func runCLI(args []string) error {
 	if err := probehist.Migrate(context.Background(), dbPath, historyPath); err != nil {
 		return fmt.Errorf("probe history migration: %w", err)
 	}
-	db, err := dbopen.OpenWithAttach(dbPath, probehist.InitSQL(historyPath), pragmas...)
+	// Immediate transactions: scan/heartbeat/discovery writers overlap, and a
+	// deferred read-then-write transaction fails its lock upgrade with
+	// SQLITE_BUSY_SNAPSHOT (517) which busy_timeout cannot absorb.
+	db, err := dbopen.OpenWithAttachTxLock(dbPath, "immediate", probehist.InitSQL(historyPath), pragmas...)
 	if err != nil {
 		return fmt.Errorf("failed to open database %s: %w", dbPath, err)
 	}
@@ -243,11 +247,42 @@ func serveHTTP(cfg *config.Config, db *sql.DB, stop <-chan struct{}) error {
 	// repeats hundreds of times (observed 625 restarts on the test VM). A short
 	// retry window lets the port release so one transient failure doesn't become
 	// a restart storm.
-	serverErr := make(chan error, 1)
+	// Buffered for TWO servers: the TCP listener and the optional gateway
+	// socket listener both report here, and whichever error the select does
+	// not consume must not leak its goroutine.
+	serverErr := make(chan error, 2)
 	go func() {
 		slog.Info("listening", "address", addr)
 		serverErr <- listenAndServeWithRetry(srv)
 	}()
+
+	// fnOS unified gateway (optional): a second listener on a Unix socket.
+	// Only requests arriving here are wrapped with GatewayAuth, so the NAS
+	// gateway's X-Trim-* identity headers are trusted on this listener and
+	// ignored on the TCP one (direct access keeps the normal JWT login).
+	var gwSrv *http.Server
+	if sock := cfg.Server.UnixSocket; sock != "" {
+		_ = os.Remove(sock) // stale socket from an unclean stop
+		ln, err := net.Listen("unix", sock)
+		if err != nil {
+			return fmt.Errorf("listen unix %s: %w", sock, err)
+		}
+		// The fnOS gateway runs under a different user than this app's
+		// dedicated run-as user; the app directory is the access boundary.
+		if err := os.Chmod(sock, 0o666); err != nil { // #nosec G302 -- deliberate: gateway connects cross-user
+			slog.Warn("gateway socket chmod failed", "path", sock, "error", err)
+		}
+		gwSrv = &http.Server{
+			Handler:      middleware.GatewayAuth(router),
+			ReadTimeout:  readTO,
+			WriteTimeout: writeTO,
+			IdleTimeout:  idleTO,
+		}
+		go func() {
+			slog.Info("gateway listening", "socket", sock)
+			serverErr <- gwSrv.Serve(ln)
+		}()
+	}
 
 	select {
 	case <-stop:
@@ -275,6 +310,13 @@ func serveHTTP(cfg *config.Config, db *sql.DB, stop <-chan struct{}) error {
 	// os.Exit right after serve returns, which would skip deferred calls and
 	// leak the timeout context's resources.
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	if gwSrv != nil {
+		if err := gwSrv.Shutdown(ctx); err != nil {
+			cancel()
+			return fmt.Errorf("gateway forced to shutdown: %w", err)
+		}
+		_ = os.Remove(cfg.Server.UnixSocket)
+	}
 	if err := srv.Shutdown(ctx); err != nil {
 		cancel()
 		return fmt.Errorf("server forced to shutdown: %w", err)

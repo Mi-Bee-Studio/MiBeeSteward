@@ -132,19 +132,14 @@ func TestApplyDeviceBridge_HeuristicTypeIsRefinable(t *testing.T) {
 		"heuristic-stored type must accept a stronger later verdict")
 }
 
-// TestApplyDeviceBridge_RoamToOccupiedIP_Characterization pins the ACTUAL
-// behavior (captured by this baseline test) when a MAC-bearing device roams to
-// an IP occupied by a stale mac-less placeholder: the bridge does NOT evict the
-// placeholder in this scenario, the roaming device stays on its old IP and the
-// placeholder persists, yielding a SPLIT (2 devices for 1 physical host). The
-// roam-retry eviction path (device_bridge.go:261-286) is intended to handle
-// exactly this, but the survey found it does not fire here. This test locks the
-// current (buggy) behavior so #159 PR 2 can decide whether to fix it or preserve
-// it, silently changing it during the SQL consolidation would be wrong either way.
-//
-// NOTE: this is a KNOWN-GAP characterization, not a correctness assertion. If
-// #159 PR 2 fixes the eviction, this test should be flipped to assert count==1.
-func TestApplyDeviceBridge_RoamToOccupiedIP_Characterization(t *testing.T) {
+// TestApplyDeviceBridge_RoamToOccupiedIP_EvictsPlaceholder pins the 2026-12-14
+// fix for the split this file used to characterize: a MAC-bearing device roams
+// to an IP occupied by a stale MAC-less placeholder. The resolver now marks the
+// scan as a roam (the placeholder is the same addressed asset), and the
+// apply-time retry evicts it, so the physical host ends as ONE row at the
+// scanned IP with its real MAC. The old behavior left two rows and kept the
+// host at its previous IP.
+func TestApplyDeviceBridge_RoamToOccupiedIP_EvictsPlaceholder(t *testing.T) {
 	rn, _, conn := setupChangeDetectDB(t)
 	ctx := context.Background()
 
@@ -160,20 +155,17 @@ func TestApplyDeviceBridge_RoamToOccupiedIP_Characterization(t *testing.T) {
 		rn.networkID, baselineNow(), baselineNow(), baselineNow(), baselineNow(), baselineNow())
 	require.NoError(t, err)
 
-	// The .10 device roams to .20 (same MAC). Current behavior: the roam target
-	// (.20) is occupied by the mac-less placeholder; the eviction-retry path
-	// does NOT fire, so the device splits into two rows.
+	// The .10 device roams to .20 (same MAC).
 	_, _ = rn.applyDeviceBridge(ctx,
 		reportFor("192.168.1.20", "camera", "hikvision", "de:ad:be:ef:10:10"),
 		rn.networkID, "")
 
-	require.Equal(t, 2, countDevices(t, conn),
-		"characterization: roam to an occupied IP currently SPLITS (eviction does not fire): known gap")
-	// The original device keeps its MAC + old IP (the bridge updated its other
-	// fields but could not relocate the IP).
-	orig := fetchBaselineDevice(t, conn, "192.168.1.10")
-	require.Equal(t, "de:ad:be:ef:10:10", orig.MAC,
-		"the original device row keeps its MAC (identity stable), just didn't relocate")
+	require.Equal(t, 1, countDevices(t, conn),
+		"roam onto a MAC-less placeholder consolidates to one row")
+	relocated := fetchBaselineDevice(t, conn, "192.168.1.20")
+	require.Equal(t, "de:ad:be:ef:10:10", relocated.MAC,
+		"the real identity survives the relocation")
+	require.Equal(t, "192.168.1.20", relocated.IP)
 }
 
 // TestApplyDeviceBridge_NullNetworkID pins the legacy single-instance identity

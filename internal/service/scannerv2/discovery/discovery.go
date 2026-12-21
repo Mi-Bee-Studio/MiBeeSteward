@@ -266,18 +266,41 @@ func (s *Service) Observe(ip string, evs ...scannerv2.Evidence) {
 			}
 		}
 	}
-	merged := make([]scannerv2.Evidence, 0, len(s.obs[ip])+len(evs))
-	merged = append(merged, s.obs[ip]...)
+	// A new MAC for the same IP means the address changed hands (DHCP
+	// reassignment, a roaming client): the older MAC observations for this IP
+	// are stale identity evidence and must not survive to seed a scan.
+	existing := s.obs[ip]
+	for _, ev := range evs {
+		if ev.Kind != "mac" {
+			continue
+		}
+		mac := ev.RawData["mac"]
+		if mac == "" {
+			continue
+		}
+		kept := existing[:0]
+		for _, old := range existing {
+			if old.Kind == "mac" && old.RawData["mac"] != mac {
+				continue
+			}
+			kept = append(kept, old)
+		}
+		existing = kept
+	}
+	// Newest first: consumers take the FIRST evidence of a kind (first-mac-wins,
+	// first-hostname-wins), so the latest announcement must lead.
+	merged := make([]scannerv2.Evidence, 0, len(evs)+len(existing))
 	merged = append(merged, evs...)
+	merged = append(merged, existing...)
 	if excess := len(merged) - maxObsPerIP; excess > 0 {
-		merged = merged[excess:]
+		merged = merged[:len(merged)-excess] // drop the oldest (tail) entries
 	}
 	s.obs[ip] = merged
 }
 
-// EvidenceFor returns the cached passive observations for an IP (latest
-// first within each burst, oldest dropped at the cap). The engine's seed hook
-// calls this at scan time; an empty slice means "nothing overheard".
+// EvidenceFor returns the cached passive observations for an IP, newest first
+// (oldest dropped at the cap). The engine's seed hook calls this at scan time;
+// an empty slice means "nothing overheard".
 func (s *Service) EvidenceFor(ip string) []scannerv2.Evidence {
 	s.obsMu.Lock()
 	defer s.obsMu.Unlock()

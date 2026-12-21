@@ -22,9 +22,11 @@ import (
 )
 
 var (
-	ErrDeviceNotFound     = errors.New("device not found")
-	ErrInvalidIP          = errors.New("invalid IP address")
-	ErrDeviceNameRequired = errors.New("device name is required")
+	ErrDeviceNotFound = errors.New("device not found")
+	ErrInvalidIP      = errors.New("invalid IP address")
+	// ErrDeviceNetworkConflict: target network already has a live row at this IP.
+	ErrDeviceNetworkConflict = errors.New("target network already has a live device at this IP; archive the duplicate first")
+	ErrDeviceNameRequired    = errors.New("device name is required")
 	// ErrInvalidLifecycleState: the asset-ledger lifecycle must be one of
 	// in_use/spare/repair/lent/retired (#669).
 	ErrInvalidLifecycleState = errors.New("invalid lifecycle_state")
@@ -171,6 +173,7 @@ func (s *DeviceService) Update(ctx context.Context, id int64, req domain.UpdateD
 		PurchaseDate:   existing.PurchaseDate,
 		WarrantyExpiry: existing.WarrantyExpiry,
 		Tags:           existing.Tags,
+		NetworkID:      existing.NetworkID,
 		// The ledger fields are NOT NULL with defaults; seed from the existing
 		// row so a partial update keeps them (schema CHECK backs the enum).
 		LifecycleState: existing.LifecycleState,
@@ -219,6 +222,37 @@ func (s *DeviceService) Update(ctx context.Context, id int64, req domain.UpdateD
 	}
 	if req.Tags != nil {
 		params.Tags = *req.Tags
+	}
+	// Network reassignment (#network-ownership): 0 clears the assignment,
+	// a positive id must exist so devices never point at a dangling network.
+	if req.NetworkID != nil {
+		if *req.NetworkID < 0 {
+			return nil, ErrNetworkNotFound
+		}
+		if *req.NetworkID == 0 {
+			params.NetworkID = nil
+		} else {
+			// Existence-only check avoids DATETIME scan differences across
+			// SQLite builds (networks.created_at is DATETIME).
+			var exists int
+			if err := s.repo.dbConn.QueryRowContext(ctx, `SELECT 1 FROM networks WHERE id = ?`, *req.NetworkID).Scan(&exists); err != nil {
+				if errors.Is(err, sql.ErrNoRows) {
+					return nil, ErrNetworkNotFound
+				}
+				return nil, fmt.Errorf("failed to resolve network: %w", err)
+			}
+			var conflict int
+			err := s.repo.dbConn.QueryRowContext(ctx,
+				`SELECT 1 FROM devices WHERE ip_address = ? AND network_id = ? AND archived_at IS NULL AND id != ? LIMIT 1`,
+				existing.IpAddress, *req.NetworkID, id).Scan(&conflict)
+			if err == nil {
+				return nil, ErrDeviceNetworkConflict
+			}
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return nil, fmt.Errorf("failed to check network conflict: %w", err)
+			}
+			params.NetworkID = req.NetworkID
+		}
 	}
 	// Asset-ledger fields (#669): lifecycle is enum-checked (the schema CHECK
 	// would reject bad values, but a typed error beats a raw SQLite message);

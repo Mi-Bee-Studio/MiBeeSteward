@@ -13,7 +13,9 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -33,11 +35,20 @@ type UserHandler struct {
 	cfg       *config.Config
 	auditRepo *service.AuditRepository
 	blacklist *service.TokenBlacklist
+	// gatewayCodes mints/verifies the one-time SSO codes the fnOS desktop
+	// launch path hands to the SPA (see GatewayLaunch / GatewayExchange).
+	gatewayCodes *service.GatewayCodeIssuer
 }
 
 // NewUserHandler creates a new UserHandler.
 func NewUserHandler(svc *service.UserService, cfg *config.Config, auditRepo *service.AuditRepository, blacklist *service.TokenBlacklist) *UserHandler {
-	return &UserHandler{svc: svc, cfg: cfg, auditRepo: auditRepo, blacklist: blacklist}
+	return &UserHandler{
+		svc:          svc,
+		cfg:          cfg,
+		auditRepo:    auditRepo,
+		blacklist:    blacklist,
+		gatewayCodes: service.NewGatewayCodeIssuer(cfg.Auth.JWTSecret),
+	}
 }
 
 // Routes returns a Chi router with all user/auth routes registered.
@@ -47,6 +58,12 @@ func (h *UserHandler) Routes() chi.Router {
 	// Public routes
 	r.Post("/login", h.Login)
 	r.Post("/logout", h.Logout)
+	// fnOS desktop SSO: the gateway launch route (registered by routes.go at
+	// /app/mibee-steward) redirects here with a one-time code in the URL
+	// fragment; the SPA exchanges it for a normal session. Code-authenticated
+	// (the code IS the credential), so it is public like /login, and it sits
+	// under the same login rate limiter.
+	r.Post("/gateway-exchange", h.GatewayExchange)
 	// First-run setup (public): when the bootstrap admin was seeded with an
 	// EMPTY password (auth.initial_admin_password unset, the installer's
 	// default), the login page polls setup-status and renders the
@@ -182,23 +199,113 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 	})
 
 	// Set HttpOnly cookie
-	sameSite := http.SameSiteStrictMode
-	if h.cfg.Auth.CookieSameSite == "lax" {
-		sameSite = http.SameSiteLaxMode
-	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     "token",
-		Value:    resp.Token,
-		Path:     "/",
-		MaxAge:   h.cookieMaxAge(),
-		HttpOnly: true,
-		Secure:   h.cfg.Auth.CookieSecure,
-		SameSite: sameSite,
-		Domain:   h.cfg.Auth.CookieDomain,
-	})
+	h.setAuthCookie(w, resp.Token)
 
 	Success(w, resp)
 	slog.Info("login success", "username", req.Username, "ip", r.RemoteAddr)
+}
+
+// GatewayLaunch is the fnOS desktop entry (registered at /app/mibee-steward):
+// the NAS gateway forwards the desktop request here with a verified X-Trim-*
+// identity, trusted only on the Unix-socket listener (middleware.GatewayAuth).
+// For a NAS admin it mints a one-time code and redirects the desktop iframe to
+// this app's own port with the code in the URL fragment; the SPA redeems it at
+// /auth/gateway-exchange for a normal session. Non-admins, and direct TCP
+// requests where no gateway identity exists, get the ordinary login page with
+// no code.
+func (h *UserHandler) GatewayLaunch(w http.ResponseWriter, r *http.Request) {
+	target := h.appRootURL(r) + "login"
+	id := middleware.GatewayIdentityFrom(r.Context())
+	if id == nil || !id.Admin {
+		http.Redirect(w, r, target, http.StatusSeeOther)
+		return
+	}
+	admin, err := h.svc.GatewayAdmin(r.Context())
+	if err != nil {
+		slog.Warn("fnOS gateway launch: no admin account for SSO", "error", err)
+		http.Redirect(w, r, target, http.StatusSeeOther)
+		return
+	}
+	code, err := h.gatewayCodes.Mint(admin.ID, admin.Role)
+	if err != nil {
+		slog.Warn("fnOS gateway launch: mint code failed", "error", err)
+		http.Redirect(w, r, target, http.StatusSeeOther)
+		return
+	}
+	slog.Info("fnOS gateway launch: SSO code issued", "fnos_user", id.Username, "user_id", admin.ID)
+	http.Redirect(w, r, target+"#sso="+url.QueryEscape(code), http.StatusSeeOther)
+}
+
+// GatewayExchange redeems the one-time code from GatewayLaunch and returns the
+// same LoginResponse + cookie shape as /auth/login. Single use: the code's jti
+// is blacklisted before the session is issued, so a replay (or a leaked URL
+// fragment) cannot mint a second session.
+func (h *UserHandler) GatewayExchange(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Code string `json:"code"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Code == "" {
+		Error(w, http.StatusBadRequest, "code is required")
+		return
+	}
+	userID, _, jti, err := h.gatewayCodes.Verify(req.Code)
+	if err != nil {
+		Error(w, http.StatusUnauthorized, "invalid or expired code")
+		return
+	}
+	if h.blacklist != nil {
+		if h.blacklist.IsBlacklisted(jti) {
+			Error(w, http.StatusUnauthorized, "code already used")
+			return
+		}
+		// Consume before any further fallible step: a failure after this
+		// point must not leave the code redeemable again.
+		h.blacklist.Add(jti, service.GatewayCodeTTL)
+	}
+	user, err := h.svc.GetProfile(r.Context(), userID)
+	if err != nil {
+		Error(w, http.StatusUnauthorized, "unknown user")
+		return
+	}
+	token, err := h.svc.GenerateTokenForUser(r.Context(), user.ID, user.Role, user.MustChangePassword)
+	if err != nil {
+		Error(w, http.StatusInternalServerError, "failed to create session")
+		return
+	}
+	h.setAuthCookie(w, token)
+	if h.auditRepo != nil {
+		h.auditRepo.Log(r.Context(), service.AuditLog{
+			UserID:       &user.ID,
+			Action:       "auth.login.success",
+			ResourceType: "user",
+			ResourceID:   strconv.FormatInt(user.ID, 10),
+			IPAddress:    r.RemoteAddr,
+			UserAgent:    r.UserAgent(),
+			Details:      "gateway_sso",
+		})
+	}
+	Success(w, domain.LoginResponse{Token: token, User: *user})
+	slog.Info("fnOS gateway SSO login", "username", user.Username, "ip", r.RemoteAddr)
+}
+
+// appRootURL is where the app itself is reachable as a browser URL ending in
+// "/": the host the request came in on (the NAS) plus this app's port, scheme
+// following TLS / auth.cookie_secure. The gateway runs on a different port of
+// that same host, so the desktop iframe is redirected here.
+func (h *UserHandler) appRootURL(r *http.Request) string {
+	scheme := "http"
+	if r.TLS != nil || h.cfg.Auth.CookieSecure {
+		scheme = "https"
+	}
+	host := r.Host
+	if hp, _, err := net.SplitHostPort(host); err == nil {
+		host = hp
+	}
+	port := h.cfg.Server.Port
+	if port == 0 {
+		port = 8080
+	}
+	return scheme + "://" + net.JoinHostPort(host, strconv.Itoa(port)) + "/"
 }
 
 // GetSetupStatus handles GET /api/v1/auth/setup-status, reports whether the
@@ -251,20 +358,7 @@ func (h *UserHandler) PostSetup(w http.ResponseWriter, r *http.Request) {
 		UserAgent:    r.UserAgent(),
 	})
 
-	sameSite := http.SameSiteStrictMode
-	if h.cfg.Auth.CookieSameSite == "lax" {
-		sameSite = http.SameSiteLaxMode
-	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     "token",
-		Value:    resp.Token,
-		Path:     "/",
-		MaxAge:   h.cookieMaxAge(),
-		HttpOnly: true,
-		Secure:   h.cfg.Auth.CookieSecure,
-		SameSite: sameSite,
-		Domain:   h.cfg.Auth.CookieDomain,
-	})
+	h.setAuthCookie(w, resp.Token)
 
 	Success(w, resp)
 	slog.Info("first-run setup completed", "username", resp.User.Username, "ip", r.RemoteAddr)
@@ -494,20 +588,7 @@ func (h *UserHandler) ForceChangePassword(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	sameSite := http.SameSiteStrictMode
-	if h.cfg.Auth.CookieSameSite == "lax" {
-		sameSite = http.SameSiteLaxMode
-	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     "token",
-		Value:    token,
-		Path:     "/",
-		MaxAge:   h.cookieMaxAge(),
-		HttpOnly: true,
-		Secure:   h.cfg.Auth.CookieSecure,
-		SameSite: sameSite,
-		Domain:   h.cfg.Auth.CookieDomain,
-	})
+	h.setAuthCookie(w, token)
 
 	Success(w, map[string]string{
 		"message": "password changed successfully",
@@ -628,6 +709,27 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 // Precedence: CookieMaxAge config → TokenExpiry config → 86400 (24h default).
 func (h *UserHandler) cookieMaxAge() int {
 	return authCookieMaxAge(h.cfg)
+}
+
+// setAuthCookie issues the session cookie shared by every path that logs a
+// user in (password login, first-run setup, forced password change, fnOS
+// gateway SSO). SameSite follows auth.cookie_same_site, Secure follows
+// auth.cookie_secure (false on the plain-HTTP LAN deployments).
+func (h *UserHandler) setAuthCookie(w http.ResponseWriter, token string) {
+	sameSite := http.SameSiteStrictMode
+	if h.cfg.Auth.CookieSameSite == "lax" {
+		sameSite = http.SameSiteLaxMode
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     "token",
+		Value:    token,
+		Path:     "/",
+		MaxAge:   h.cookieMaxAge(),
+		HttpOnly: true,
+		Secure:   h.cfg.Auth.CookieSecure,
+		SameSite: sameSite,
+		Domain:   h.cfg.Auth.CookieDomain,
+	})
 }
 
 // authCookieMaxAge is the config-driven auth-cookie MaxAge shared by the

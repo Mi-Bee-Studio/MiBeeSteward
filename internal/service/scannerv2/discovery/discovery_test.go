@@ -451,8 +451,8 @@ func TestObservationCache(t *testing.T) {
 	if len(evs) != maxObsPerIP {
 		t.Fatalf("per-IP history capped at maxObsPerIP, got %d", len(evs))
 	}
-	if want := fmt.Sprintf("%d", maxObsPerIP+2); evs[len(evs)-1].RawData["n"] != want {
-		t.Errorf("newest observation retained: got %s want %s", evs[len(evs)-1].RawData["n"], want)
+	if want := fmt.Sprintf("%d", maxObsPerIP+2); evs[0].RawData["n"] != want {
+		t.Errorf("newest observation leads: got %s want %s", evs[0].RawData["n"], want)
 	}
 
 	evs[0].Kind = "mutated"
@@ -463,5 +463,32 @@ func TestObservationCache(t *testing.T) {
 	svc.Observe("10.0.0.2") // no evidence attached -> no-op
 	if evs := svc.EvidenceFor("10.0.0.2"); evs != nil {
 		t.Errorf("empty Observe must be a no-op, got %d", len(evs))
+	}
+}
+
+// TestObservationCache_MACChangeSupersedes: when the same IP is later observed
+// with a different MAC (DHCP reassignment), the old MAC observation is dropped
+// instead of seeding scans with the address's previous occupant.
+func TestObservationCache_MACChangeSupersedes(t *testing.T) {
+	svc, _, _, _ := newTestService(t, false)
+	mk := func(mac string) scannerv2.Evidence {
+		return scannerv2.Evidence{Kind: "mac", IP: "10.0.0.12",
+			RawData: map[string]string{"mac": mac}}
+	}
+	svc.Observe("10.0.0.12", mk("aa:bb:cc:dd:ee:01"))
+	svc.Observe("10.0.0.12", mk("aa:bb:cc:dd:ee:02"))
+
+	evs := svc.EvidenceFor("10.0.0.12")
+	macRows := 0
+	for _, e := range evs {
+		if e.Kind == "mac" {
+			macRows++
+		}
+	}
+	if macRows != 1 {
+		t.Fatalf("stale MAC observation must be dropped, got %d mac rows", macRows)
+	}
+	if got := evs[0].RawData["mac"]; got != "aa:bb:cc:dd:ee:02" {
+		t.Fatalf("newest MAC must lead, got %q", got)
 	}
 }

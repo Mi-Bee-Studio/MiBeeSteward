@@ -31,6 +31,7 @@ import (
 	"sync"
 	"time"
 
+	"mibee-steward/internal/cidrutil"
 	"mibee-steward/internal/domain"
 
 	"mibee-steward/internal/db"
@@ -384,11 +385,15 @@ func (r *SQLiteRepository) RecordDevice(ctx context.Context, ip string, d scanne
 			extra[k] = v
 		}
 	}
-	if openPorts == "" {
-		openPorts = "[]"
+	// "Observed none" ("[]"/"{}") is not allowed to clear here: the bridge
+	// runs immediately after with the authoritative result (and knows whether
+	// the task observed services at all). The enrich pass only updates when it
+	// actually has service data to contribute.
+	if openPorts == "[]" {
+		openPorts = ""
 	}
-	if detectedServices == "" {
-		detectedServices = "[]"
+	if detectedServices == "[]" || detectedServices == "{}" {
+		detectedServices = ""
 	}
 	// scan_attributes built from the DeviceRef Fields. The runner's
 	// device_bridge.go produces the authoritative full ScanAttributes (with
@@ -474,18 +479,18 @@ func (r *SQLiteRepository) RecordDevice(ctx context.Context, ip string, d scanne
 			    brand = CASE WHEN ? != '' THEN ? ELSE brand END,
 			    model = CASE WHEN ? != '' THEN ? ELSE model END,
 			    mac_address = CASE WHEN ? != '' AND mac_address = '' THEN ? ELSE mac_address END,
-			    open_ports = ?,
-			    detected_services = ?,
+			    open_ports = CASE WHEN ? != '' THEN ? ELSE open_ports END,
+			    detected_services = CASE WHEN ? != '' THEN ? ELSE detected_services END,
 			    prometheus_url = ?,
 			    node_exporter_url = ?,
-			    scan_attributes = ?,
+			    scan_attributes = json_patch(scan_attributes, ?),
 			    last_seen = ?,
 			    last_scanned_at = ?,
 			    updated_at = ?
 			WHERE id = ?`,
 		brand, brand, model, model,
 		mac, mac,
-		openPorts, detectedServices, promURL, neURL, string(scanAttrsJSON),
+		openPorts, openPorts, detectedServices, detectedServices, promURL, neURL, string(scanAttrsJSON),
 		now, now, now, existingID); err != nil {
 		r.logger.Warn("enrich device failed", "ip", ip, "mac", mac, "error", err)
 	}
@@ -557,6 +562,18 @@ func (r *SQLiteRepository) ResolveDeviceIdentity(ctx context.Context, mac, ip st
 				ip).Scan(&targetID)
 		}
 		if err == sql.ErrNoRows {
+			// Network adoption for MAC-less observations: an agent that cannot
+			// report a MAC must not mint a duplicate beside an asset the center
+			// already knows at this IP. If the only live row at this address sits
+			// in an UNATTRIBUTED network (no cidr, the legacy "default" pool),
+			// adopt it and migrate it into the reporting network below. The
+			// scoped vantage is the segment that actually observed the host.
+			if networkID.Valid {
+				if id, ok := r.findUnattributedDeviceAtIP(ctx, ip); ok &&
+					r.networkContainsIP(ctx, networkID.Int64, ip) {
+					return scannerv2.IdentityResolution{TargetID: id, Roamed: true}, nil
+				}
+			}
 			return scannerv2.IdentityResolution{IsNew: true}, nil
 		}
 		if err != nil {
@@ -693,6 +710,19 @@ func (r *SQLiteRepository) ResolveDeviceIdentity(ctx context.Context, mac, ip st
 		return scannerv2.IdentityResolution{TargetID: targetID}, nil
 	}
 	if macRowIP == ip || scannerv2.CarriesNoLocation(ip) {
+		// Network adoption: the MAC-matched row still lives in an unattributed
+		// network (no cidr, the legacy "default" pool) while a network-scoped
+		// vantage sees it at the same address. Migrate the row into the
+		// observing network instead of leaving the asset unassigned forever
+		// (field-found 2026-12-13: a center-scanned "default" row and its
+		// agent-reported lan-62 twin both showed up in the registry).
+		if !scannerv2.CarriesNoLocation(ip) && networkID.Valid &&
+			(!macRowNet.Valid || macRowNet.Int64 != networkID.Int64) &&
+			!r.networkHasCIDR(ctx, macRowNet) &&
+			r.networkContainsIP(ctx, networkID.Int64, ip) &&
+			!r.slotHeldByDifferentMAC(ctx, networkID.Int64, ip, targetID, mac) {
+			return scannerv2.IdentityResolution{TargetID: targetID, Roamed: true}, nil
+		}
 		return scannerv2.IdentityResolution{TargetID: targetID}, nil // same ip (or no ip info): normal update.
 	}
 
@@ -731,11 +761,15 @@ func (r *SQLiteRepository) ResolveDeviceIdentity(ctx context.Context, mac, ip st
 		// Lookup error → don't speculate; fall back to the plain MAC match.
 		return scannerv2.IdentityResolution{TargetID: targetID}, nil
 	}
-	// Replacement requires the ip-holder to have its OWN mac differing from the
-	// scanned one. An empty-mac ip-holder is a MAC-less placeholder: leave it to
-	// be filled, do not treat as a replacement conflict.
+	// A MAC-less holder is a placeholder for the same addressed asset; a
+	// holder with the SAME MAC is a duplicate identity (both rows describe the
+	// scanned device). Neither is a genuine replacement: roam the MAC-matched
+	// row onto the scanned IP and let the apply-time eviction remove the
+	// placeholder/duplicate. The old plain-match here left the scanned slot
+	// offline and made scan-alive hosts vanish from the online count
+	// (field-found 2026-12-14: four alive lan-63 hosts never flipped online).
 	if ipHolderMAC == "" || ipHolderMAC == mac {
-		return scannerv2.IdentityResolution{TargetID: targetID}, nil
+		return scannerv2.IdentityResolution{TargetID: targetID, Roamed: true}, nil
 	}
 	// #472 anti-flap (same rule as the take-over branch): when the scanned
 	// MAC is a recorded alias of the ip-holder, the two rows are one
@@ -808,6 +842,52 @@ func replacementIdentityUpdate() string {
 		WHERE id = ?`
 }
 
+// forcedIdentityUpdate is the UPDATE for a proxied/shadow row: the stored
+// identity may describe the proxy host (its rDNS name, OUI brand, attributes),
+// so name/type/brand and the WHOLE scan_attributes snapshot are replaced from
+// this report. Unlike the normal path it does not json_patch, because a merge
+// would keep exactly the proxy-derived keys we are trying to erase. Shares the
+// positional arg order of existing/replacementIdentityUpdate.
+func forcedIdentityUpdate() string {
+	return `
+		UPDATE devices SET
+		    name = CASE WHEN ? != '' THEN ? ELSE name END,
+		    type = CASE WHEN ? != '' THEN ? ELSE type END,
+		    brand = ?,
+		    model = CASE WHEN ? != '' THEN ? ELSE model END,
+		    description = CASE WHEN ? != '' THEN ? ELSE description END,
+		    location = CASE WHEN ? != '' THEN ? ELSE location END,
+		    open_ports = CASE WHEN ? != '' THEN ? ELSE open_ports END,
+		    detected_services = CASE WHEN ? != '' THEN ? ELSE detected_services END,
+		    prometheus_url = CASE WHEN ? != '' THEN ? ELSE prometheus_url END,
+		    node_exporter_url = CASE WHEN ? != '' THEN ? ELSE node_exporter_url END,
+		    scan_attributes = ?,
+		    last_scan_rtt_ms = ?,
+		    last_scanned_at = ?,
+		    updated_at = ?
+		WHERE id = ?`
+}
+
+// forcedIdentityUpdateArgs matches forcedIdentityUpdate: one brand placeholder
+// (the value is written even when empty, to clear a proxy OUI brand) instead of
+// the fill-when-empty pair the other variants use.
+func forcedIdentityUpdateArgs(in scannerv2.IdentityWrite, now string) []any {
+	return []any{
+		in.Name, in.Name,
+		in.Type, in.Type,
+		in.Brand,
+		in.Model, in.Model,
+		in.Description, in.Description,
+		in.Location, in.Location,
+		in.OpenPortsJSON, in.OpenPortsJSON,
+		in.DetectedServicesJSON, in.DetectedServicesJSON,
+		in.PrometheusURL, in.PrometheusURL,
+		in.NodeExporterURL, in.NodeExporterURL,
+		in.ScanAttributesJSON,
+		in.RTTMs, now, now, in.TargetID,
+	}
+}
+
 // identityUpdateArgs builds the positional args matching both
 // existingIdentityUpdate and replacementIdentityUpdate (they share the same
 // placeholder layout for the columns they have in common). Values come from the
@@ -857,9 +937,17 @@ func (r *SQLiteRepository) ApplyDeviceIdentity(ctx context.Context, in scannerv2
 	// holders ≈340 WARNs/day). Sentinels are unique by construction and match
 	// no IP-based lookup, same as '' did.
 	if in.ParkHolderID != 0 {
+		// A parked row has no address, so it cannot be online: flip the status
+		// with the park, or the dashboard counts a device that is nowhere and
+		// the heartbeat prober dials the '#park:<id>' sentinel forever
+		// (field-seen "probe failed ... lookup #park:83" every 30s).
 		if _, err := r.db.ExecContext(ctx,
-			`UPDATE devices SET ip_address = '#park:' || id, updated_at = ? WHERE id = ?`,
-			scannerv2.DBTime(time.Now()), in.ParkHolderID); err != nil {
+			`UPDATE devices SET ip_address = '#park:' || id,
+			   status = CASE WHEN status = 'online' THEN 'offline' ELSE status END,
+			   offline_since = CASE WHEN status = 'online' THEN ? ELSE offline_since END,
+			   updated_at = ?
+			 WHERE id = ?`,
+			scannerv2.DBTime(time.Now()), scannerv2.DBTime(time.Now()), in.ParkHolderID); err != nil {
 			r.logger.Warn("device identity: park holder failed", "holder_id", in.ParkHolderID, "error", err)
 		} else {
 			r.logger.Warn("device identity: randomized MAC claimed a slot held by a real device — holder parked",
@@ -898,6 +986,68 @@ func (r *SQLiteRepository) BackfillHostServiceUUIDs(ctx context.Context) (int64,
 		return 0, err
 	}
 	return res.RowsAffected()
+}
+
+// networkHasCIDR reports whether a network row can own an IP: a non-empty
+// cidr. A NULL/empty cidr is the un-attributed pool (the legacy "default"
+// network, and freshly-created rows before an agent backfills geometry).
+func (r *SQLiteRepository) networkHasCIDR(ctx context.Context, id sql.NullInt64) bool {
+	if !id.Valid {
+		return false
+	}
+	var cidr string
+	if err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(cidr, '') FROM networks WHERE id = ?`, id.Int64).Scan(&cidr); err != nil {
+		// Unknown geometry must never trigger a migration.
+		return true
+	}
+	return strings.TrimSpace(cidr) != ""
+}
+
+// networkContainsIP reports whether the network's cidr contains ip. An empty
+// or invalid cidr can never contain an address.
+func (r *SQLiteRepository) networkContainsIP(ctx context.Context, id int64, ip string) bool {
+	var cidr string
+	if err := r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(cidr, '') FROM networks WHERE id = ?`, id).Scan(&cidr); err != nil {
+		return false
+	}
+	parsed, err := cidrutil.ParseNetwork(cidr)
+	if err != nil || parsed == nil {
+		return false
+	}
+	return cidrutil.ContainsIP(parsed, ip)
+}
+
+// findUnattributedDeviceAtIP returns the freshest live device at ip whose
+// network has no cidr. Used to adopt legacy unassigned rows instead of
+// duplicating them when a MAC-less agent report arrives.
+func (r *SQLiteRepository) findUnattributedDeviceAtIP(ctx context.Context, ip string) (int64, bool) {
+	var id int64
+	err := r.db.QueryRowContext(ctx, `
+		SELECT d.id FROM devices d
+		LEFT JOIN networks n ON n.id = d.network_id
+		WHERE d.ip_address = ? AND d.archived_at IS NULL AND d.identity_merged_into IS NULL
+		  AND (d.network_id IS NULL OR COALESCE(n.cidr, '') = '')
+		ORDER BY d.last_seen DESC LIMIT 1`, ip).Scan(&id)
+	return id, err == nil
+}
+
+// slotHeldByDifferentMAC reports whether (ip, network) is already held by a
+// live row with a DIFFERENT non-empty MAC. Migrating into that slot would
+// either violate the (ip, network) unique index or overwrite a real device, so
+// callers keep the row in place instead. A MAC-less holder is a placeholder
+// and does not block the migration (the roam retry evicts it).
+func (r *SQLiteRepository) slotHeldByDifferentMAC(ctx context.Context, networkID int64, ip string, exceptID int64, mac string) bool {
+	var holderMAC string
+	err := r.db.QueryRowContext(ctx, `
+		SELECT mac_address FROM devices
+		WHERE ip_address = ? AND network_id = ? AND archived_at IS NULL AND identity_merged_into IS NULL AND id != ?
+		LIMIT 1`, ip, networkID, exceptID).Scan(&holderMAC)
+	if err != nil {
+		return false
+	}
+	return holderMAC != "" && !strings.EqualFold(holderMAC, mac)
 }
 
 // createDeviceIdentity inserts a new device row. Ported verbatim from the former
@@ -957,11 +1107,18 @@ func (r *SQLiteRepository) updateDeviceIdentity(ctx context.Context, in scannerv
 	// Only a full device REPLACEMENT (a second, stale row exists) force-
 	// overwrites the identity columns.
 	updateSQL := existingIdentityUpdate()
-	if in.ReplacedID != 0 {
+	switch {
+	case in.ReplacedID != 0:
 		updateSQL = replacementIdentityUpdate()
+	case in.ForceIdentity:
+		updateSQL = forcedIdentityUpdate()
 	}
 	now := scannerv2.DBTime(time.Now())
-	if _, uerr := r.db.ExecContext(ctx, updateSQL, identityUpdateArgs(in, now)...); uerr != nil {
+	args := identityUpdateArgs(in, now)
+	if in.ForceIdentity && in.ReplacedID == 0 {
+		args = forcedIdentityUpdateArgs(in, now)
+	}
+	if _, uerr := r.db.ExecContext(ctx, updateSQL, args...); uerr != nil {
 		r.logger.Warn("device identity: update device failed", "ip", in.IP, "mac", in.MAC, "error", uerr)
 	}
 
@@ -1100,24 +1257,40 @@ func (r *SQLiteRepository) updateDeviceIdentity(ctx context.Context, in scannerv
 			    offline_since=NULL,
 			    last_scanned_at = ?, updated_at = ? WHERE id=?`,
 			roamUpdateArgs(in.Roamed, netClause != "", in.NetworkID, in.IP, in.MAC, now, in.TargetID)...)
+
 		if err != nil && in.Roamed {
 			// The roam UPDATE can fail the (ip_address, network_id) unique constraint
 			// when a mac='' placeholder occupies the target IP. Evict the placeholder
-			// then retry (the real device with this MAC is taking over).
+			// then retry (the real device with this MAC is taking over). The retry
+			// also stamps the target network: a roam that crosses segments (or an
+			// unattributed row adopted by a scoped vantage) must land in the
+			// observing network, not stay behind in the legacy pool.
 			r.logger.Warn("device identity: roam update failed, evicting ip-holder placeholder and retrying",
 				"ip", in.IP, "device_id", in.TargetID, "error", err)
+			retryNet := ""
+			var retryNetArgs []any
 			if netClause, netArg := identityNetworkClause(in.NetworkID); netClause != "" {
+				// Evict a MAC-less placeholder OR a duplicate row carrying the SAME
+				// MAC (the scanned identity); both are the scanned device's stale
+				// twin, never a different real asset (a different real MAC takes the
+				// replacement path before the roam).
+				delArgs := append([]any{in.IP}, netArg...)
+				delArgs = append(delArgs, in.MAC, in.TargetID)
 				_, _ = r.db.ExecContext(ctx,
-					`DELETE FROM devices WHERE ip_address = ? AND `+netClause+` AND mac_address = '' AND archived_at IS NULL AND identity_merged_into IS NULL AND id != ?`,
-					append([]any{in.IP}, append(netArg, in.TargetID)...)...)
+					`DELETE FROM devices WHERE ip_address = ? AND `+netClause+` AND (mac_address = '' OR mac_address = ?) AND archived_at IS NULL AND identity_merged_into IS NULL AND id != ?`,
+					delArgs...)
+				retryNet = ", network_id = ?"
+				retryNetArgs = netArg
 			}
+			args := append([]any{in.IP}, retryNetArgs...)
+			args = append(args, in.MAC, in.MAC, now, now, now, in.TargetID)
 			_, err = r.db.ExecContext(ctx, `
-				UPDATE devices SET status='online', ip_address = ?,
+				UPDATE devices SET status='online', ip_address = ?`+retryNet+`,
 				    mac_address = CASE WHEN ? != '' AND mac_address = '' THEN ? ELSE mac_address END,
 				    last_seen = ?,
 				    offline_since=NULL,
 				    last_scanned_at = ?, updated_at = ? WHERE id=?`,
-				in.IP, in.MAC, in.MAC, now, now, now, in.TargetID)
+				args...)
 			if err != nil {
 				r.logger.Warn("device identity: roam retry failed", "ip", in.IP, "device_id", in.TargetID, "error", err)
 			}
@@ -1876,7 +2049,7 @@ func (r *SQLiteRepository) EnrichDeviceByMAC(ctx context.Context, mac string, fi
 		    brand = CASE WHEN ? != '' THEN ? ELSE brand END,
 		    model = CASE WHEN ? != '' THEN ? ELSE model END,
 		    name = CASE WHEN ? != '' THEN ? ELSE name END,
-		    scan_attributes = ?,
+		    scan_attributes = json_patch(scan_attributes, ?),
 		    updated_at = ?
 		WHERE id = ?`,
 		vendor, vendor, model, model, name, name,

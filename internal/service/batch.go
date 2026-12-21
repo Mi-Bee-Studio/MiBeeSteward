@@ -21,10 +21,11 @@ import (
 )
 
 var (
-	ErrBatchEmptyIDs      = errors.New("no IDs provided")
-	ErrBatchSelfDelete    = errors.New("cannot delete yourself")
-	ErrBatchInvalidStatus = errors.New("invalid device status")
-	ErrBatchPartialDelete = errors.New("some IDs were not found")
+	ErrBatchEmptyIDs       = errors.New("no IDs provided")
+	ErrBatchSelfDelete     = errors.New("cannot delete yourself")
+	ErrBatchInvalidStatus  = errors.New("invalid device status")
+	ErrBatchInvalidNetwork = errors.New("invalid or unknown network")
+	ErrBatchPartialDelete  = errors.New("some IDs were not found")
 
 	// ErrRemoteManagedDevice: the batch touches a device mirrored from an
 	// agent-managed or federated-peer network (#379) - read-only, the whole
@@ -163,6 +164,110 @@ func (s *BatchService) UpdateDeviceStatuses(ctx context.Context, ids []int64, st
 		Details:      fmt.Sprintf("set status=%s for %d devices", status, affected),
 	})
 
+	return affected, nil
+}
+
+// UpdateDeviceNetworks moves multiple devices to another logical network in
+// one transaction. network_id must be a known network; agent-managed devices
+// are rejected because their ownership belongs to the reporting network.
+func (s *BatchService) UpdateDeviceNetworks(ctx context.Context, ids []int64, networkID int64, userID int64) (int64, error) {
+	if remote, err := s.remoteManagedDevices(ctx, ids); err == nil && len(remote) > 0 {
+		return 0, ErrRemoteManagedDevice
+	}
+	if len(ids) == 0 {
+		return 0, ErrBatchEmptyIDs
+	}
+	if networkID <= 0 {
+		return 0, ErrBatchInvalidNetwork
+	}
+	// Existence-only check: networks.created_at is DATETIME and the generated
+	// GetNetwork scan is time.Time-sensitive on some SQLite builds. A 1-column
+	// probe works on every deployment and is all reassignment needs.
+	var exists int
+	if err := s.db.QueryRowContext(ctx, `SELECT 1 FROM networks WHERE id = ?`, networkID).Scan(&exists); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, ErrBatchInvalidNetwork
+		}
+		return 0, fmt.Errorf("failed to resolve network: %w", err)
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// Skip rows that already have a live twin at the same IP in the target
+	// network: the (ip_address, network_id) unique index would reject the
+	// whole batch. Skips are reported, never silent (#network-ownership).
+	conflictRows, err := tx.QueryContext(ctx, `
+		SELECT d.id FROM devices d
+		WHERE d.id IN (`+strings.TrimRight(strings.Repeat("?,", len(ids)), ",")+`)
+		  AND EXISTS (
+			SELECT 1 FROM devices t
+			WHERE t.ip_address = d.ip_address AND t.network_id = ?
+			  AND t.archived_at IS NULL AND t.id != d.id
+		  )`, func() []any {
+		qargs := make([]any, 0, len(ids)+1)
+		for _, id := range ids {
+			qargs = append(qargs, id)
+		}
+		return append(qargs, networkID)
+	}()...)
+	if err != nil {
+		return 0, fmt.Errorf("failed to check network conflicts: %w", err)
+	}
+	skip := map[int64]bool{}
+	for conflictRows.Next() {
+		var id int64
+		if err := conflictRows.Scan(&id); err == nil {
+			skip[id] = true
+		}
+	}
+	_ = conflictRows.Close()
+
+	movable := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		if !skip[id] {
+			movable = append(movable, id)
+		}
+	}
+	if len(movable) == 0 {
+		return 0, nil
+	}
+	ids = movable
+
+	placeholders := make([]string, len(ids))
+	args := make([]interface{}, 0, len(ids)+1)
+	args = append(args, networkID)
+	for i, id := range ids {
+		placeholders[i] = "?"
+		args = append(args, id)
+	}
+	query := fmt.Sprintf(
+		`UPDATE devices SET network_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id IN (%s)`,
+		strings.Join(placeholders, ","),
+	)
+	result, err := tx.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, fmt.Errorf("failed to update device networks: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+	affected, _ := result.RowsAffected()
+
+	idStrs := make([]string, len(ids))
+	for i, id := range ids {
+		idStrs[i] = fmt.Sprintf("%d", id)
+	}
+	s.audit.Log(ctx, AuditLog{
+		UserID:       &userID,
+		Action:       "admin.device.batch_update_network",
+		ResourceType: "device",
+		ResourceID:   strings.Join(idStrs, ","),
+		Details:      fmt.Sprintf("moved %d devices to network=%d", affected, networkID),
+	})
 	return affected, nil
 }
 

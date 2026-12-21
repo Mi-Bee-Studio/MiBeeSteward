@@ -47,6 +47,7 @@ func buildScanAttributes(rep scannerv2.HostReport) domain.ScanAttributes {
 		Hostname:            firstNonEmpty(f["node_hostname"], f["sys_name"]),
 		ScanSource:          "scanner_v2",
 		LastScanRttMs:       rep.RTTMs,
+		ProxyServices:       f["proxy_services"] == "1",
 	}
 
 	// node_exporter-sourced numeric fields (previously discarded by the bridge).

@@ -1795,7 +1795,15 @@
 						{@const parsedServices = dedupeBy(parseJsonArray(device.detected_services) as Array<{port?: number; name?: string; protocol?: string; version?: string}>, serviceKey)}
 						{@const parsedPorts = parseJsonArray(device.open_ports) as Array<{port?: number; service?: string}>}
 						<div class="scan-info-field">
-							<span class="scan-info-label">{m['scaninfo.Detected Services']()}</span>
+							<span class="scan-info-label flex items-center gap-2">
+								{m['scaninfo.Detected Services']()}
+								{#if device.scan_attributes?.proxy_services}
+									<span
+										class="badge badge-warning !text-[0.625rem] !px-1.5"
+										title={m['scaninfo.Proxy Services Note']()}
+									>{m['scaninfo.Proxy Services']()}</span>
+								{/if}
+							</span>
 							<div class="flex flex-wrap gap-1 mt-1">
 								{#if parsedServices.length > 0}
 									{#each parsedServices as svc (serviceKey(svc))}
@@ -2070,7 +2078,15 @@
 				<!-- Services & ports (prefer typed scan_attributes) -->
 				{#if (sa.detected_services && sa.detected_services.length > 0) || (sa.open_ports && sa.open_ports.length > 0)}
 					<div class="mt-3 pt-3 border-t border-border">
-						<h4 class="scan-info-label mb-2">{m['scaninfo.Detected Services']()}</h4>
+						<h4 class="scan-info-label mb-2 flex items-center gap-2">
+							{m['scaninfo.Detected Services']()}
+							{#if sa.proxy_services}
+								<span
+									class="badge badge-warning !text-[0.625rem] !px-1.5"
+									title={m['scaninfo.Proxy Services Note']()}
+								>{m['scaninfo.Proxy Services']()}</span>
+							{/if}
+						</h4>
 						<div class="flex flex-wrap gap-1">
 							{#each dedupeBy(sa.detected_services ?? [], serviceKey) as svc (serviceKey(svc))}
 								<span class="service-badge inline-flex items-center gap-1">

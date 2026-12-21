@@ -823,3 +823,45 @@ func TestAgentReport_HashSkip_ReconcilesWipedServices(t *testing.T) {
 	require.Equal(t, true, out3["stable"])
 	require.Equal(t, float64(0), out3["reconciled"], "healed row no longer matches the reconcile predicate")
 }
+
+// TestAgentReport_HashSkip_HealsMissingAndOfflineRows: the anti-entropy hash
+// covers only the alive IP set, so a stable report used to leave a parked or
+// deleted device row broken forever. The fast path must heal row presence and
+// status for the unchanged set, not just refresh leases.
+func TestAgentReport_HashSkip_HealsMissingAndOfflineRows(t *testing.T) {
+	srv, db, token, _ := setupAgentIngestServer(t)
+	body := domain.AgentReport{
+		AgentID: "agent-62",
+		Hosts: []domain.ReportedHost{
+			{IP: "192.168.2.60", Alive: true, MAC: "08:00:27:aa:bb:60", InferredType: "camera"},
+			{IP: "192.168.2.61", Alive: true, MAC: "08:00:27:aa:bb:61", InferredType: "camera"},
+		},
+	}
+	const hash = "stable-heal-hash"
+
+	status, out := postReportWithHeader(t, srv, token, "X-Network-State-Hash", hash, body)
+	require.Equal(t, http.StatusOK, status, "body=%v", out)
+	require.Equal(t, float64(2), out["added"])
+
+	// Break both rows behind the unchanged alive set.
+	var id60 int64
+	require.NoError(t, db.QueryRow(`SELECT id FROM devices WHERE ip_address='192.168.2.60'`).Scan(&id60))
+	_, err := db.Exec(`UPDATE devices SET ip_address = '#park:' || id, status='offline' WHERE id = ?`, id60)
+	require.NoError(t, err)
+	_, err = db.Exec(`DELETE FROM devices WHERE ip_address='192.168.2.61'`)
+	require.NoError(t, err)
+
+	// Same hash: the fast path runs, and the row-presence heal repairs both.
+	status2, out2 := postReportWithHeader(t, srv, token, "X-Network-State-Hash", hash, body)
+	require.Equal(t, http.StatusOK, status2, "body=%v", out2)
+	require.Equal(t, true, out2["stable"])
+
+	var ip, rowStatus string
+	require.NoError(t, db.QueryRow(`SELECT ip_address, status FROM devices WHERE id = ?`, id60).Scan(&ip, &rowStatus))
+	require.Equal(t, "192.168.2.60", ip, "parked row must return to its reported address")
+	require.Equal(t, "online", rowStatus, "reported-alive row must be online")
+
+	var n int
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM devices WHERE ip_address='192.168.2.61'`).Scan(&n))
+	require.Equal(t, 1, n, "deleted row must be recreated from the stable report")
+}

@@ -50,12 +50,16 @@ MiBee Steward 使用 YAML 配置文件，支持环境变量覆盖。本文档涵
 | `server.write_timeout` | duration | "5m" | 响应生命周期上限。**必须超过最慢的同步端点**（POST `/scanner/scan`）。若配置过低会自动上调至 `scanner.default_timeout×2+30s`，确保同步扫描永不被截断。 |
 | `server.idle_timeout` | duration | "120s" | keep-alive 空闲超时 |
 | `server.trusted_proxies` | []string | [] | 可信代理 CIDR 列表。仅当 TCP 对端在此列表中时，`X-Forwarded-For` 头才会被信任--否则使用 TCP 对端地址作为客户端 IP。空列表 = 信任无代理（直接暴露时安全）。部署在 nginx 后方时，设为代理的源地址范围。 |
+| `server.frame_ancestors` | []string | [] | 允许以 iframe 嵌入 Web UI 的额外 CSP `frame-ancestors` 来源。NAS 桌面就是这样打开应用的：飞牛 fnOS 在 NAS 自身来源（通常与本应用不同端口）的 iframe 窗口中打开应用。空 = 不可被嵌入（`X-Frame-Options: DENY`）。字面量 `{host}` 会按请求替换为请求主机名（去掉端口），因此 `["http://{host}:*", "https://{host}:*"]` 无需硬编码 NAS 地址即可允许本机任意端口。每项必须是单个 CSP 来源（不含空格或分号）。 |
+| `server.unix_socket` | string | "" | 在该 Unix domain socket 上再开一个 HTTP 监听。供飞牛统一网关使用：NAS 校验桌面登录态后把请求转发到这里，并通过 `X-Trim-*` 头带上已验证用户；这些头**只**在该监听器上被信任。TCP 监听器保持不变（正常 JWT 登录）。空 = 不启用 socket 监听。 |
 
 **环境变量：**
 - `MIBEE_SERVER_PORT`
 - `MIBEE_SERVER_HOST`
 - `MIBEE_SERVER_READ_TIMEOUT`、`MIBEE_SERVER_WRITE_TIMEOUT`、`MIBEE_SERVER_IDLE_TIMEOUT`
 - `MIBEE_SERVER_TRUSTED_PROXIES`（逗号分隔的可信代理列表）
+- `MIBEE_SERVER_FRAME_ANCESTORS`（逗号分隔的 CSP frame-ancestors 来源）
+- `MIBEE_SERVER_UNIX_SOCKET`
 
 **示例：**
 ```yaml
@@ -67,6 +71,8 @@ server:
   idle_timeout: "120s"
   trusted_proxies:
     - "172.16.0.0/12"
+  # 允许 NAS 桌面（本机任意端口）嵌入 UI：
+  frame_ancestors: ["http://{host}:*", "https://{host}:*"]
 
 # 环境变量覆盖
 export MIBEE_SERVER_PORT=3000

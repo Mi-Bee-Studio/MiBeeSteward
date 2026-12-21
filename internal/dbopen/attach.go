@@ -14,6 +14,7 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"fmt"
+	"strings"
 
 	_ "modernc.org/sqlite" // registers the driver used by the template handle
 )
@@ -30,9 +31,29 @@ import (
 // it and leaves the rest of the pool without the views (the same lesson as the
 // DSN pragmas, #252).
 func OpenWithAttach(path string, initSQL []string, pragmas ...string) (*sql.DB, error) {
+	return OpenWithAttachTxLock(path, "", initSQL, pragmas...)
+}
+
+// OpenWithAttachTxLock is OpenWithAttach plus modernc.org/sqlite's _txlock DSN
+// parameter ("immediate" or "deferred"). "immediate" makes every explicit
+// transaction take the write lock at BEGIN, so a read-then-write transaction
+// cannot fail its lock upgrade with SQLITE_BUSY_SNAPSHOT (517) when another
+// writer commits in between (the field-seen "database is locked (517)" that
+// busy_timeout cannot retry; see OpenTxLock).
+func OpenWithAttachTxLock(path, txlock string, initSQL []string, pragmas ...string) (*sql.DB, error) {
+	if txlock != "" && strings.ContainsAny(txlock, "()&#?= ") {
+		return nil, fmt.Errorf("dbopen: invalid txlock %q", txlock)
+	}
 	dsn, err := DSN(path, pragmas...)
 	if err != nil {
 		return nil, err
+	}
+	if txlock != "" {
+		sep := "&"
+		if !strings.Contains(dsn, "?") {
+			sep = "?"
+		}
+		dsn += sep + "_txlock=" + txlock
 	}
 	// Reuse the driver instance registered by modernc (including any global
 	// registrations) instead of constructing a fresh one.

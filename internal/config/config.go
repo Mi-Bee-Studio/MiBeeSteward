@@ -405,6 +405,24 @@ type ServerConfig struct {
 	// Populate with your reverse proxy's source range when deployed behind
 	// nginx/another proxy (e.g. ["127.0.0.1/32"] for localhost nginx).
 	TrustedProxies []string `koanf:"trusted_proxies"`
+	// FrameAncestors lists extra CSP frame-ancestors sources allowed to
+	// embed the web UI in an iframe. NAS desktop shells do this: fnOS opens
+	// an app in an iframe window served from the NAS's own origin, usually on
+	// a different port than the app itself. Empty (default) keeps the UI
+	// unframeable (X-Frame-Options: DENY). The literal {host} is replaced per
+	// request with the request's hostname (port dropped), so a package can
+	// allow "this NAS, any port" without knowing the NAS address at install
+	// time:
+	//   frame_ancestors: ["http://{host}:*", "https://{host}:*"]
+	FrameAncestors []string `koanf:"frame_ancestors"`
+	// UnixSocket starts a SECOND HTTP listener on a Unix domain socket at
+	// this path, alongside the TCP listener. It exists for the fnOS unified
+	// gateway: the NAS validates the desktop session and forwards requests
+	// here, injecting the verified user as X-Trim-* headers. Those headers
+	// are trusted ONLY on this listener (see middleware.GatewayAuth); on the
+	// TCP listener they are ignored, so direct access keeps the normal JWT
+	// login. Empty = no socket listener (every other deployment).
+	UnixSocket string `koanf:"unix_socket"`
 }
 
 type DatabaseConfig struct {
@@ -900,6 +918,14 @@ func Validate(cfg *Config) error {
 	// Validation warnings for insecure configurations
 	if !cfg.Auth.CookieSecure {
 		fmt.Fprintf(os.Stderr, "WARNING: auth.cookie_secure is false: cookies will be sent over HTTP. Set true for production.\n")
+	}
+	// frame_ancestors entries are spliced into the CSP header verbatim: a
+	// semicolon or whitespace would end the frame-ancestors directive and
+	// inject other CSP directives, so reject instead of guessing.
+	for _, src := range cfg.Server.FrameAncestors {
+		if src == "" || strings.ContainsAny(src, "; \t\r\n") {
+			return fmt.Errorf("server.frame_ancestors entry %q is not a single CSP source", src)
+		}
 	}
 	for _, origin := range cfg.CORS.AllowedOrigins {
 		if strings.Contains(origin, "localhost") || strings.Contains(origin, "127.0.0.1") {

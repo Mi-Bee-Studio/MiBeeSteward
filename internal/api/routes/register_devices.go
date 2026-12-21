@@ -47,6 +47,7 @@ func registerDeviceRoutes(r chi.Router, exportHandler *handler.ExportHandler, de
 			r.With(fence...).Delete("/{id}", deviceHandler.Delete)
 			r.Post("/batch-delete", batchHandler.BatchDeleteDevices)
 			r.Post("/batch-update-status", batchHandler.BatchUpdateDeviceStatus)
+			r.Post("/batch-update-network", batchHandler.BatchUpdateDeviceNetwork)
 		})
 	})
 }

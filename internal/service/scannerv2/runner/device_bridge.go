@@ -188,25 +188,31 @@ func (rn *Runner) applyDeviceBridge(ctx context.Context, rep scannerv2.HostRepor
 			rn.heartbeat.ResetFailures(devID)
 		}
 		// Seed heartbeat configs (new devices only, matching v1 behavior).
-		if rn.heartbeat != nil {
-			if len(rep.Heartbeats) > 0 {
-				if herr := rn.heartbeat.CreateConfigs(ctx, devID, rep.Heartbeats); herr != nil {
-					rn.logger.Warn("device bridge: seed heartbeats failed", "ip", rep.IP, "error", herr)
+		// ALWAYS include an ICMP config beside the service-specific ones: the
+		// heartbeat verdict is "online when ANY config succeeds", so a device
+		// whose only config is a TCP service port goes offline when that service
+		// stops — even though the host is up and the scanner just saw it answer
+		// ICMP (field-seen: alive scan IPs stuck offline, 2026-12-14). An ICMP
+		// config makes host liveness independent of service health. A
+		// MAC-anchored chassis row (#522) has no address to probe yet; its ICMP
+		// config is seeded when a scan fills the address.
+		if rn.heartbeat != nil && !scannerv2.CarriesNoLocation(rep.IP) {
+			specs := rep.Heartbeats
+			hasICMP := false
+			for _, spec := range specs {
+				if spec.Method == "icmp" {
+					hasICMP = true
+					break
 				}
-			} else {
-				// No service was identified (no open ports, or ports the classifiers
-				// don't recognize). Without a heartbeat config this device would be
-				// discovered once and then never probed again, it would show
-				// "no heartbeat" forever even though we just proved it's alive.
-				// Fall back to an ICMP config so every discovered host gets at least
-				// liveness monitoring — but only when the report carries a real
-				// address: a MAC-anchored chassis row (#522) has nothing to probe
-				// yet; the ICMP config is seeded when a scan fills the address.
-				if scannerv2.CarriesNoLocation(rep.IP) {
-					rn.logger.Debug("device bridge: chassis-anchored device awaits an address, heartbeat deferred",
-						"mac", mac)
-				} else if herr := rn.heartbeat.CreateDefaultConfig(ctx, devID, rep.IP); herr != nil {
-					rn.logger.Warn("device bridge: seed ICMP fallback heartbeat failed", "ip", rep.IP, "error", herr)
+			}
+			if !hasICMP {
+				specs = append(specs, scannerv2.HeartbeatSpec{
+					Method: "icmp", Target: rep.IP, IntervalSeconds: 30, TimeoutSeconds: 5,
+				})
+			}
+			if len(specs) > 0 {
+				if herr := rn.heartbeat.CreateConfigs(ctx, devID, specs); herr != nil {
+					rn.logger.Warn("device bridge: seed heartbeats failed", "ip", rep.IP, "error", herr)
 				}
 			}
 		}
@@ -339,6 +345,11 @@ func (rn *Runner) applyDeviceBridge(ctx context.Context, rep scannerv2.HostRepor
 // former createDevice + existingUpdateArgs derivation that lived inline here.
 func (rn *Runner) buildIdentityWrite(rep scannerv2.HostReport, mac, devType, brand, descr, location string, networkID sql.NullInt64) scannerv2.IdentityWrite {
 	ports, services := deviceScanInfoJSON(rep)
+	if rep.NoServiceData {
+		// No port/service stage ran: "not observed" is an empty string, which
+		// the store's CASE reads as "keep the existing columns".
+		ports, services = "", ""
+	}
 	if rep.Passive {
 		// A passive report never looked at ports (#612): empty string is the
 		// "not observed" marker the store's CASE-WHEN reads as "keep the
@@ -347,11 +358,18 @@ func (rn *Runner) buildIdentityWrite(rep scannerv2.HostReport, mac, devType, bra
 		// wiped devices.open_ports/detected_services network-wide.
 		ports, services = "", ""
 	}
+	name := deviceDisplayName(rep, mac)
+	if rep.Device.Fields["keep_name"] == "1" {
+		// A proxied report with no hostname identity of its own must not force
+		// the IP over an already-learned name (mibee-eye, an SBC label, …).
+		name = ""
+	}
 	return scannerv2.IdentityWrite{
+		ForceIdentity:        rep.Proxied,
 		IP:                   rep.IP,
 		MAC:                  mac,
 		NetworkID:            networkID,
-		Name:                 deviceDisplayName(rep, mac),
+		Name:                 name,
 		Type:                 devType,
 		Brand:                brand,
 		Model:                rep.Device.Fields["inferred_model"],

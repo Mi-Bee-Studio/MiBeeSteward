@@ -75,3 +75,61 @@ func TestOrchestrator_MACResolverPostScanSynthesis(t *testing.T) {
 		t.Fatalf("expected the original probe evidence only, got %d", len(rep.Evidence))
 	}
 }
+
+// TestOrchestrator_ARPOutranksStaleSeedMAC pins the identity precedence: a
+// passive seed naming the address's previous occupant must never override the
+// post-scan ARP answer. Field-seen as .150/.41 rows that vanished because a
+// stale DHCP lease MAC moved another device onto their address.
+func TestOrchestrator_ARPOutranksStaleSeedMAC(t *testing.T) {
+	repo := newRecordRepo()
+	reg := NewRegistry()
+	reg.RegisterProbe(stubProbe{name: "active:tcp", ev: []Evidence{
+		{Kind: "port_open", IP: "192.168.63.150", Port: 22, Protocol: "tcp"},
+	}})
+	orch := NewOrchestrator(reg, repo, OrchestratorConfig{MaxConcurrentHosts: 1}, nil)
+	orch.SetSeedEvidence(func(ip string) []Evidence {
+		return []Evidence{{
+			Kind: "mac", Source: "dhcp_leases", IP: ip,
+			RawData: map[string]string{"mac": "d6:4e:ab:15:d5:8f"},
+		}}
+	})
+	orch.SetMACResolver(func(string) (string, string, string, string) {
+		return "94:a1:a2:bc:d4:f2", "", "Apple", "94:a1:a2"
+	})
+
+	rep := orch.Run(context.Background(), "192.168.63.150", ProbeHint{Timeout: time.Second})
+	if got := rep.Device.Fields["mac"]; got != "94:a1:a2:bc:d4:f2" {
+		t.Fatalf("ARP MAC must win over the stale seed: got %q", got)
+	}
+	if len(rep.Evidence) == 0 || rep.Evidence[0].Source != "active:arp" {
+		t.Fatalf("authoritative ARP evidence must lead, got %+v", rep.Evidence)
+	}
+}
+
+// TestOrchestrator_MACResolverSameMACNoDuplicate: when the seed already carries
+// the same MAC, the resolver adds no second evidence row.
+func TestOrchestrator_MACResolverSameMACNoDuplicate(t *testing.T) {
+	repo := newRecordRepo()
+	reg := NewRegistry()
+	reg.RegisterProbe(stubProbe{name: "active:tcp", ev: []Evidence{
+		{Kind: "port_open", IP: "10.0.0.8", Port: 22, Protocol: "tcp"},
+	}})
+	orch := NewOrchestrator(reg, repo, OrchestratorConfig{MaxConcurrentHosts: 1}, nil)
+	orch.SetSeedEvidence(func(ip string) []Evidence {
+		return []Evidence{{Kind: "mac", Source: "dhcp_leases", IP: ip,
+			RawData: map[string]string{"mac": "aa:bb:cc:dd:ee:08"}}}
+	})
+	orch.SetMACResolver(func(string) (string, string, string, string) {
+		return "aa:bb:cc:dd:ee:08", "", "", ""
+	})
+	rep := orch.Run(context.Background(), "10.0.0.8", ProbeHint{Timeout: time.Second})
+	macRows := 0
+	for _, e := range rep.Evidence {
+		if e.Kind == "mac" {
+			macRows++
+		}
+	}
+	if macRows != 1 {
+		t.Fatalf("same MAC must not be duplicated, got %d mac evidence rows", macRows)
+	}
+}

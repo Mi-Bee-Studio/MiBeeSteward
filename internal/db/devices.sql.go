@@ -514,11 +514,95 @@ func (q *Queries) GetDeviceByMAC(ctx context.Context, scanAttributes string) (De
 	return i, err
 }
 
+const getDeviceByMACAddress = `-- name: GetDeviceByMACAddress :one
+SELECT id, name, mac_address, ip_address, status,
+       CAST(COALESCE(json_extract(scan_attributes, '$.hostname'), '') AS TEXT) AS hostname
+FROM devices
+WHERE mac_address = ? AND identity_merged_into IS NULL
+ORDER BY id
+LIMIT 1
+`
+
+type GetDeviceByMACAddressRow struct {
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	MacAddress string `json:"mac_address"`
+	IpAddress  string `json:"ip_address"`
+	Status     string `json:"status"`
+	Hostname   string `json:"hostname"`
+}
+
+// Authoritative owner lookup by the devices column. The scan's pre-strip
+// enrich can stamp the scanned (proxy) MAC into another row's
+// scan_attributes.mac; the column is the identity the bridge actually uses,
+// so it must win over the JSON copy (field-seen .41/.51: the ip-holder's JSON
+// copy shadowed the real owner and the shadow row was force-retyped).
+func (q *Queries) GetDeviceByMACAddress(ctx context.Context, macAddress string) (GetDeviceByMACAddressRow, error) {
+	row := q.db.QueryRowContext(ctx, getDeviceByMACAddress, macAddress)
+	var i GetDeviceByMACAddressRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.MacAddress,
+		&i.IpAddress,
+		&i.Status,
+		&i.Hostname,
+	)
+	return i, err
+}
+
+const getDeviceByMACOrAddress = `-- name: GetDeviceByMACOrAddress :one
+SELECT id, name, mac_address, ip_address, status,
+       CAST(COALESCE(json_extract(scan_attributes, '$.hostname'), '') AS TEXT) AS hostname
+FROM devices
+WHERE (mac_address = ? OR json_extract(scan_attributes, '$.mac') = ?)
+  AND identity_merged_into IS NULL
+ORDER BY id
+LIMIT 1
+`
+
+type GetDeviceByMACOrAddressParams struct {
+	MacAddress     string `json:"mac_address"`
+	ScanAttributes string `json:"scan_attributes"`
+}
+
+type GetDeviceByMACOrAddressRow struct {
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	MacAddress string `json:"mac_address"`
+	IpAddress  string `json:"ip_address"`
+	Status     string `json:"status"`
+	Hostname   string `json:"hostname"`
+}
+
+// Shared-MAC/proxy owner lookup for the scan batch guard: matches the devices
+// column as well as the scan_attributes JSON copy. Rows created before the
+// attribute fold (or healed rows whose attrs.mac was cleared) still carry the
+// identity in mac_address; matching only the JSON left the owner unanchored and
+// the row ping-ponged across the proxied addresses (field-seen .11/.128).
+func (q *Queries) GetDeviceByMACOrAddress(ctx context.Context, arg GetDeviceByMACOrAddressParams) (GetDeviceByMACOrAddressRow, error) {
+	row := q.db.QueryRowContext(ctx, getDeviceByMACOrAddress, arg.MacAddress, arg.ScanAttributes)
+	var i GetDeviceByMACOrAddressRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.MacAddress,
+		&i.IpAddress,
+		&i.Status,
+		&i.Hostname,
+	)
+	return i, err
+}
+
 const getGatewayDeviceForNetwork = `-- name: GetGatewayDeviceForNetwork :one
 SELECT id, name, scan_attributes
 FROM devices
 WHERE network_id = ? AND type = 'router' AND archived_at IS NULL AND identity_merged_into IS NULL
-ORDER BY id
+  AND ip_address <> '' AND ip_address NOT LIKE '#park:%'
+ORDER BY
+  CASE WHEN status = 'online' THEN 0 ELSE 1 END,
+  CASE WHEN ip_address LIKE '%.1' THEN 0 ELSE 1 END,
+  id
 LIMIT 1
 `
 
@@ -529,7 +613,11 @@ type GetGatewayDeviceForNetworkRow struct {
 }
 
 // The network's primary router device for the gateway-profile ingest
-// (#753): first live router-type row by id. No row = no ingest target.
+// (#753): the live router most likely to BE the gateway. Parked placeholders
+// (ip_address "#park:N") are identity slots, never gateways; an online row
+// outranks an offline one; and within that the conventional
+// "network address + 1" address wins over a mesh AP or a secondary router.
+// No row = no ingest target.
 func (q *Queries) GetGatewayDeviceForNetwork(ctx context.Context, networkID *int64) (GetGatewayDeviceForNetworkRow, error) {
 	row := q.db.QueryRowContext(ctx, getGatewayDeviceForNetwork, networkID)
 	var i GetGatewayDeviceForNetworkRow
@@ -685,6 +773,97 @@ func (q *Queries) ListDevicesForProbeAutogen(ctx context.Context) ([]ListDevices
 	return items, nil
 }
 
+const listGatewayProfileRows = `-- name: ListGatewayProfileRows :many
+SELECT id, scan_attributes
+FROM devices
+WHERE network_id = ? AND identity_merged_into IS NULL
+  AND scan_attributes LIKE '%"gateway"%'
+`
+
+type ListGatewayProfileRowsRow struct {
+	ID             int64  `json:"id"`
+	ScanAttributes string `json:"scan_attributes"`
+}
+
+// Every device in a network that still carries scan_attributes.gateway. The
+// profile is network-scoped evidence, so only the gateway row may keep it:
+// AttachGatewayProfile clears the rest (a stale or previously mis-selected
+// target must not hold a second copy).
+func (q *Queries) ListGatewayProfileRows(ctx context.Context, networkID *int64) ([]ListGatewayProfileRowsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listGatewayProfileRows, networkID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListGatewayProfileRowsRow{}
+	for rows.Next() {
+		var i ListGatewayProfileRowsRow
+		if err := rows.Scan(&i.ID, &i.ScanAttributes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNetworkDevicePresenceState = `-- name: ListNetworkDevicePresenceState :many
+SELECT id, ip_address, mac_address, status, network_id, name,
+       CAST(COALESCE(json_extract(scan_attributes, '$.hostname'), '') AS TEXT) AS hostname
+FROM devices
+WHERE network_id = ? AND archived_at IS NULL AND identity_merged_into IS NULL
+`
+
+type ListNetworkDevicePresenceStateRow struct {
+	ID         int64  `json:"id"`
+	IpAddress  string `json:"ip_address"`
+	MacAddress string `json:"mac_address"`
+	Status     string `json:"status"`
+	NetworkID  *int64 `json:"network_id"`
+	Name       string `json:"name"`
+	Hostname   string `json:"hostname"`
+}
+
+// Lightweight presence projection for the agent-report anti-entropy heal: a
+// stable alive set skips the device bridge by design, but a row that is
+// missing, parked or offline behind an unchanged address list must still be
+// repaired. Only live (non-archived, non-merged) rows are candidates.
+func (q *Queries) ListNetworkDevicePresenceState(ctx context.Context, networkID *int64) ([]ListNetworkDevicePresenceStateRow, error) {
+	rows, err := q.db.QueryContext(ctx, listNetworkDevicePresenceState, networkID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListNetworkDevicePresenceStateRow{}
+	for rows.Next() {
+		var i ListNetworkDevicePresenceStateRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.IpAddress,
+			&i.MacAddress,
+			&i.Status,
+			&i.NetworkID,
+			&i.Name,
+			&i.Hostname,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNetworkDeviceServiceState = `-- name: ListNetworkDeviceServiceState :many
 SELECT ip_address, open_ports, detected_services
 FROM devices
@@ -800,7 +979,7 @@ const updateDevice = `-- name: UpdateDevice :one
 UPDATE devices
 SET name = ?, type = ?, brand = ?, model = ?, location = ?, purpose = ?, description = ?,
     status = ?, ip_address = ?, mac_address = ?, serial_number = ?,
-    purchase_date = ?, warranty_expiry = ?, tags = ?,
+    purchase_date = ?, warranty_expiry = ?, tags = ?, network_id = ?,
     lifecycle_state = ?, owner = ?, asset_no = ?, updated_at = CURRENT_TIMESTAMP
 WHERE id = ?
 RETURNING id, device_uuid, name, type, brand, model, location, purpose, description, status, ip_address, mac_address, serial_number, purchase_date, warranty_expiry, tags, scan_source, prometheus_labels, last_scanned_at, last_scan_task_id, open_ports, detected_services, prometheus_url, node_exporter_url, last_scan_rtt_ms, scan_attributes, user_attributes, scan_vendor, scan_mac, scan_os, scan_hostname, network_id, ssh_credential_id, first_seen, last_seen, offline_since, archived_at, archive_pin, archive_offline_days_override, identity_merged_into, online_since, periodic, periodic_cycle_days, lifecycle_state, owner, asset_no, created_at, updated_at
@@ -821,6 +1000,7 @@ type UpdateDeviceParams struct {
 	PurchaseDate   string `json:"purchase_date"`
 	WarrantyExpiry string `json:"warranty_expiry"`
 	Tags           string `json:"tags"`
+	NetworkID      *int64 `json:"network_id"`
 	LifecycleState string `json:"lifecycle_state"`
 	Owner          string `json:"owner"`
 	AssetNo        string `json:"asset_no"`
@@ -846,6 +1026,7 @@ func (q *Queries) UpdateDevice(ctx context.Context, arg UpdateDeviceParams) (Dev
 		arg.PurchaseDate,
 		arg.WarrantyExpiry,
 		arg.Tags,
+		arg.NetworkID,
 		arg.LifecycleState,
 		arg.Owner,
 		arg.AssetNo,

@@ -12,6 +12,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"mibee-steward/internal/db"
 	"mibee-steward/internal/domain"
@@ -75,11 +76,18 @@ func (s *AgentTokenService) Create(ctx context.Context, req domain.CreateAgentTo
 		return domain.AgentTokenCreatedResponse{}, ErrAgentIDTaken
 	}
 
-	agentIDStr := req.AgentID
-	_ = s.queries.SetNetworkAgentID(ctx, db.SetNetworkAgentIDParams{
-		AgentID: &agentIDStr,
-		ID:      req.NetworkID,
-	})
+	// A peer reporter is REPORT-ONLY: it has no command channel, so claiming
+	// the network's agent_id would make scan dispatch target a non-existent
+	// agent and silently stop local scanning. Peer reporters mint with the
+	// "peer-" prefix (see routes.go NewReporter default); keep the network
+	// locally scanned for them. Real scanner agents still stamp as before.
+	if !strings.HasPrefix(req.AgentID, "peer-") {
+		agentIDStr := req.AgentID
+		_ = s.queries.SetNetworkAgentID(ctx, db.SetNetworkAgentIDParams{
+			AgentID: &agentIDStr,
+			ID:      req.NetworkID,
+		})
+	}
 
 	return domain.AgentTokenCreatedResponse{
 		AgentTokenResponse: domain.AgentTokenResponse{
