@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-func TestNoopRecorderRecord(t *testing.T) {
+func TestNoopRecorderRecord(_ *testing.T) {
 	// Must be a no-op for every event shape, including the zero value.
 	NoopRecorder{}.Record(context.Background(), ChangeEvent{})
 }

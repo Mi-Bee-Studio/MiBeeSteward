@@ -11,7 +11,7 @@ package archive
 
 import "testing"
 
-func TestStopBeforeStartIsNoop(t *testing.T) {
+func TestStopBeforeStartIsNoop(_ *testing.T) {
 	s := &Service{}
 	s.Stop() // must neither block nor panic before Start
 }
