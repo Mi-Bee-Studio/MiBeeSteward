@@ -87,4 +87,17 @@ describe('DeviceMetricsSection', () => {
 			expect(container.textContent).toContain(r);
 		}
 	});
+
+	it('keeps the successful panels when one panel request fails', async () => {
+		mockGet.mockImplementation((url: string) => {
+			if (url.includes('panel=disk')) return Promise.reject(new Error('upstream timeout'));
+			const m = /panel=([a-z]+)/.exec(url);
+			return Promise.resolve(panelResult(m?.[1] ?? 'cpu', 'ok'));
+		});
+		const { container } = render(DeviceMetricsSection, { deviceId: 4 });
+		await vi.waitFor(() => expect(container.textContent).toContain('CPU'));
+		expect(container.textContent).toContain('Memory');
+		expect(container.textContent).toContain('Network I/O');
+		await vi.waitFor(() => expect(container.textContent).toContain('upstream timeout'));
+	});
 });

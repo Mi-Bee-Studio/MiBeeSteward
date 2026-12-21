@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"sort"
 	"time"
 
 	"github.com/go-chi/jwtauth/v5"
@@ -765,11 +766,18 @@ func (s *UserService) getUserByUsernameOrEmail(ctx context.Context, usernameOrEm
 
 // toUserResponse converts a db.User to a domain.UserResponse (omits password hash).
 func toUserResponse(u db.User) domain.UserResponse {
+	capsMap := domain.RoleCapabilities(domain.UserRole(u.Role))
+	caps := make([]string, 0, len(capsMap))
+	for c := range capsMap {
+		caps = append(caps, string(c))
+	}
+	sort.Strings(caps)
 	return domain.UserResponse{
 		ID:                 u.ID,
 		Username:           u.Username,
 		Email:              u.Email,
 		Role:               u.Role,
+		Capabilities:       caps,
 		MustChangePassword: u.MustChangePassword,
 		CreatedAt:          u.CreatedAt,
 		UpdatedAt:          u.UpdatedAt,

@@ -38,12 +38,14 @@
 
 	let range = $state<(typeof RANGES)[number]>('1h');
 	let results = $state<Record<string, DeviceMetricsResult>>({});
+	let errors = $state<Record<string, string>>({});
 	let loading = $state(true);
 	let error = $state('');
 	let status = $state(''); // ok | source_disabled | no_exporter
 	// Monotonic request id: a slow response from an older range is discarded
 	// instead of overwriting the newly selected range's panels.
 	let requestSeq = 0;
+	let hasResults = $derived(Object.keys(results).length > 0);
 
 	const panelLabel = (p: string) =>
 		p === 'cpu'
@@ -98,20 +100,32 @@
 		loading = true;
 		error = '';
 		try {
-			const entries = await Promise.all(
+			const settled = await Promise.allSettled(
 				PANELS.map(async (p) => {
 					const res = await api.get<DeviceMetricsResult>(
 						`/devices/${deviceId}/metrics?panel=${p}&range=${range}`
 					);
-					return [p, res] as const;
+					return [p, res] as [string, DeviceMetricsResult];
 				})
 			);
 			if (seq !== requestSeq) return;
-			results = Object.fromEntries(entries);
-			status = entries[0]?.[1]?.status ?? '';
-		} catch (err) {
-			if (seq !== requestSeq) return;
-			error = getErrorMessage(err);
+			const okEntries: [string, DeviceMetricsResult][] = [];
+			const failedEntries: [string, string][] = [];
+			settled.forEach((r, i) => {
+				const p = PANELS[i];
+				if (r.status === 'fulfilled') {
+					okEntries.push(r.value);
+				} else {
+					failedEntries.push([p, getErrorMessage(r.reason)]);
+				}
+			});
+			results = Object.fromEntries(okEntries);
+			errors = Object.fromEntries(failedEntries);
+			const statuses = okEntries.map(([, res]) => res.status);
+			status = statuses.find((s) => s && s !== 'ok') ?? statuses[0] ?? '';
+			// Only collapse the whole section when nothing succeeded; partial
+			// failures render per panel alongside the successful charts.
+			error = okEntries.length === 0 && failedEntries.length > 0 ? failedEntries[0][1] || 'Failed to load metrics' : '';
 		} finally {
 			if (seq === requestSeq) loading = false;
 		}
@@ -132,7 +146,7 @@
 </script>
 
 <div class="space-y-4">
-	{#if loading && !status && !error}
+	{#if loading && !status && !hasResults && !error}
 		<div class="flex items-center gap-2 text-sm text-muted">
 			<LoaderCircle class="size-4 animate-spin" />
 			{m['common.Loading']()}
@@ -160,7 +174,11 @@
 			{#each PANELS as p}
 				<div class="rounded-lg border border-border p-3">
 					<h4 class="text-sm font-medium text-text mb-2">{panelLabel(p)}</h4>
-					<Chart option={chartOption(results[p])} height="200px" loading={loading} />
+					{#if errors[p]}
+						<div class="flex h-[200px] items-center justify-center px-4 text-center text-sm text-red-500">{errors[p]}</div>
+					{:else}
+						<Chart option={chartOption(results[p])} height="200px" loading={loading} />
+					{/if}
 				</div>
 			{/each}
 		</div>

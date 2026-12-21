@@ -149,6 +149,7 @@ func (s *MetricsSourceService) Resolve() (MetricsSourceSettings, string) {
 		var ms MetricsSourceSettings
 		if s.settings.Get(SettingMetricsSource, &ms) {
 			ms.Secret = s.unsealSecret(ms.Secret)
+			stripURLCredentials(&ms)
 			return ms, MetricsSourceFromOverlay
 		}
 	}
@@ -159,23 +160,37 @@ func (s *MetricsSourceService) Resolve() (MetricsSourceSettings, string) {
 			URL:      raw,
 			AuthType: MetricsSourceAuthNone,
 		}
-		// Legacy YAML URLs may embed basic-auth userinfo. Move it into the
-		// auth fields and strip it from the URL so the masked GET response and
-		// persisted error messages never carry credentials.
-		if u, err := url.Parse(raw); err == nil && u.User != nil {
-			user := u.User.Username()
-			pass, _ := u.User.Password()
-			u.User = nil
-			ms.URL = u.String()
-			if user != "" {
-				ms.AuthType = MetricsSourceAuthBasic
-				ms.Username = user
-				ms.Secret = pass
-			}
-		}
+		stripURLCredentials(&ms)
 		return ms, MetricsSourceFromYAML
 	}
 	return MetricsSourceSettings{}, MetricsSourceFromNone
+}
+
+// stripURLCredentials removes basic-auth userinfo from ms.URL and, when the
+// structured auth fields are still empty, migrates it into Username/Secret so
+// legacy rows (overlay or YAML) keep working without exposing credentials in
+// GET responses or persisted error messages.
+func stripURLCredentials(ms *MetricsSourceSettings) {
+	u, err := url.Parse(ms.URL)
+	if err != nil || u.User == nil {
+		return
+	}
+	user := u.User.Username()
+	pass, _ := u.User.Password()
+	u.User = nil
+	ms.URL = u.String()
+	if user == "" {
+		return
+	}
+	if ms.AuthType == "" || ms.AuthType == MetricsSourceAuthNone {
+		ms.AuthType = MetricsSourceAuthBasic
+	}
+	if ms.Username == "" {
+		ms.Username = user
+	}
+	if ms.Secret == "" {
+		ms.Secret = pass
+	}
 }
 
 // Save validates and persists the overlay settings. An empty Secret keeps the

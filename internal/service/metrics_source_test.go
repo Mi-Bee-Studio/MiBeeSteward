@@ -353,3 +353,21 @@ func TestMetricsSourceResponseSizeLimit(t *testing.T) {
 	require.False(t, status.OK)
 	require.Contains(t, status.Message, "too large")
 }
+
+// TestMetricsSourceResolveLegacyOverlayURLCredentials verifies a historical
+// overlay row saved before URL validation (with embedded userinfo) is cleaned
+// on read: the URL is stripped and credentials migrate to basic auth fields.
+func TestMetricsSourceResolveLegacyOverlayURLCredentials(t *testing.T) {
+	svc, _ := newMetricsSourceFixture(t, nil, config.DashboardConfig{})
+	require.NoError(t, svc.settings.Set(context.Background(), SettingMetricsSource, MetricsSourceSettings{
+		Enabled: true, Kind: MetricsSourceKindPrometheus,
+		URL: "http://legacyuser:legacypass@127.0.0.1:1", AuthType: MetricsSourceAuthNone,
+	}))
+
+	ms, source := svc.Resolve()
+	require.Equal(t, MetricsSourceFromOverlay, source)
+	require.Equal(t, "http://127.0.0.1:1", ms.URL)
+	require.Equal(t, MetricsSourceAuthBasic, ms.AuthType)
+	require.Equal(t, "legacyuser", ms.Username)
+	require.Equal(t, "legacypass", ms.Secret)
+}

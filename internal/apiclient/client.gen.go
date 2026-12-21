@@ -4978,6 +4978,8 @@ type TopologyNodeStatus string
 
 // User defines model for User.
 type User struct {
+	// Capabilities Effective capability list for the user's role (derived server-side; UI gating only, RequireCapability remains authoritative)
+	Capabilities       *[]string `json:"capabilities,omitempty"`
 	CreatedAt          time.Time `json:"created_at"`
 	Email              string    `json:"email"`
 	Id                 int64     `json:"id"`

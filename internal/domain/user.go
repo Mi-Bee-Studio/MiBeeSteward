@@ -51,10 +51,13 @@ type ChangePasswordRequest struct {
 // Response types
 
 type UserResponse struct {
-	ID                 int64     `json:"id"`
-	Username           string    `json:"username"`
-	Email              string    `json:"email"`
-	Role               string    `json:"role"`
+	ID       int64  `json:"id"`
+	Username string `json:"username"`
+	Email    string `json:"email"`
+	Role     string `json:"role"`
+	// Capabilities is the role's effective capability list (for UI gating);
+	// the server remains authoritative via RequireCapability.
+	Capabilities       []string  `json:"capabilities,omitempty"`
 	MustChangePassword bool      `json:"must_change_password"`
 	CreatedAt          time.Time `json:"created_at"`
 	UpdatedAt          time.Time `json:"updated_at"`

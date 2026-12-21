@@ -7893,6 +7893,8 @@ export interface components {
              * @enum {string}
              */
             role: "admin" | "operator" | "viewer" | "user";
+            /** @description Effective capability list for the user's role (derived server-side; UI gating only, RequireCapability remains authoritative) */
+            capabilities?: string[];
             must_change_password: boolean;
             /** Format: date-time */
             created_at: string;

@@ -2846,6 +2846,10 @@ components:
         username: {type: string}
         email: {type: string}
         role: {type: string, enum: [admin, operator, viewer, user], description: "user = legacy alias for viewer"}
+        capabilities:
+          type: array
+          items: {type: string}
+          description: "Effective capability list for the user's role (derived server-side; UI gating only, RequireCapability remains authoritative)"
         must_change_password: {type: boolean}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}

@@ -54,7 +54,7 @@
 	let managedBy = $state('');
 	let test = $state<TestStatus | null>(null);
 
-	let isAdmin = $derived($auth.user?.role === 'admin');
+	let canManage = $derived(($auth.user?.capabilities ?? []).includes('dashboard:manage'));
 
 	async function load() {
 		loading = true;
@@ -155,7 +155,7 @@
 		<div class="space-y-4">
 			<!-- Enabled toggle -->
 			<label class="flex items-center gap-3 cursor-pointer select-none">
-				<input type="checkbox" bind:checked={enabled} disabled={!isAdmin} class="size-4 accent-[var(--color-primary)]" />
+				<input type="checkbox" bind:checked={enabled} disabled={!canManage} class="size-4 accent-[var(--color-primary)]" />
 				<span class="text-sm text-text">{m['metricsSource.Enabled']()}</span>
 			</label>
 			<p class="text-xs text-muted">{managedLine}</p>
@@ -164,7 +164,7 @@
 				<!-- Kind -->
 				<div>
 					<label class="block text-xs font-medium text-muted mb-1" for="ms-kind">{m['metricsSource.Kind']()}</label>
-					<select id="ms-kind" bind:value={kind} disabled={!isAdmin || !enabled}
+					<select id="ms-kind" bind:value={kind} disabled={!canManage || !enabled}
 						class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:border-primary focus:outline-none disabled:opacity-50">
 						<option value="prometheus">Prometheus</option>
 						<option value="victoriametrics">VictoriaMetrics</option>
@@ -173,14 +173,14 @@
 				<!-- URL -->
 				<div>
 					<label class="block text-xs font-medium text-muted mb-1" for="ms-url">{m['metricsSource.URL']()}</label>
-					<input id="ms-url" type="text" bind:value={url} disabled={!isAdmin || !enabled}
+					<input id="ms-url" type="text" bind:value={url} disabled={!canManage || !enabled}
 						placeholder="http://192.168.60.1:8428"
 						class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:border-primary focus:outline-none disabled:opacity-50" />
 				</div>
 				<!-- Auth type -->
 				<div>
 					<label class="block text-xs font-medium text-muted mb-1" for="ms-auth">{m['metricsSource.AuthType']()}</label>
-					<select id="ms-auth" bind:value={authType} disabled={!isAdmin || !enabled}
+					<select id="ms-auth" bind:value={authType} disabled={!canManage || !enabled}
 						class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:border-primary focus:outline-none disabled:opacity-50">
 						<option value="none">{m['metricsSource.AuthNone']()}</option>
 						<option value="basic">{m['metricsSource.AuthBasic']()}</option>
@@ -191,7 +191,7 @@
 				{#if authType === 'basic'}
 					<div>
 						<label class="block text-xs font-medium text-muted mb-1" for="ms-user">{m['metricsSource.Username']()}</label>
-						<input id="ms-user" type="text" bind:value={username} disabled={!isAdmin || !enabled}
+						<input id="ms-user" type="text" bind:value={username} disabled={!canManage || !enabled}
 							class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:border-primary focus:outline-none disabled:opacity-50" />
 					</div>
 				{/if}
@@ -201,7 +201,7 @@
 			{#if authType !== 'none'}
 				<div>
 					<label class="block text-xs font-medium text-muted mb-1" for="ms-secret">{m['metricsSource.Secret']()}</label>
-					<input id="ms-secret" type="password" bind:value={secret} disabled={!isAdmin || !enabled}
+					<input id="ms-secret" type="password" bind:value={secret} disabled={!canManage || !enabled}
 						placeholder={hasSecret ? m['metricsSource.SecretKeepHint']() : ''}
 						class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:border-primary focus:outline-none disabled:opacity-50" />
 					{#if hasSecret}
@@ -214,7 +214,7 @@
 			<p class="text-xs text-muted">{testLine}</p>
 
 			<!-- Actions -->
-			{#if isAdmin}
+			{#if canManage}
 				<div class="flex items-center gap-3">
 					<button type="button" onclick={save} disabled={saving || !enabled}
 						class="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm hover:opacity-90 disabled:opacity-50">
