@@ -50,8 +50,6 @@ func newMetricsSourceFixture(t *testing.T, cipher *crypto.Cipher, dashCfg config
 // overlay governs entirely when present (enabled=false means explicitly OFF,
 // not fall back); yaml applies only with no overlay row.
 func TestMetricsSourceResolveChain(t *testing.T) {
-	ctx := context.Background()
-
 	// Nothing anywhere.
 	svc, ctx := newMetricsSourceFixture(t, nil, config.DashboardConfig{})
 	ms, source := svc.Resolve()
@@ -67,7 +65,7 @@ func TestMetricsSourceResolveChain(t *testing.T) {
 	require.Equal(t, MetricsSourceKindPrometheus, ms.Kind)
 
 	// Overlay overrides yaml — including explicit OFF.
-	svcOverlay, ctx := newMetricsSourceFixture(t, nil, config.DashboardConfig{PrometheusURL: "http://vm:8428"})
+	svcOverlay, _ := newMetricsSourceFixture(t, nil, config.DashboardConfig{PrometheusURL: "http://vm:8428"})
 	require.NoError(t, svcOverlay.Save(ctx, MetricsSourceSettings{Enabled: false, Kind: MetricsSourceKindVictoriaMetrics, URL: "http://db:8428", AuthType: MetricsSourceAuthNone}))
 	ms, source = svcOverlay.Resolve()
 	require.Equal(t, MetricsSourceFromOverlay, source)
@@ -75,7 +73,7 @@ func TestMetricsSourceResolveChain(t *testing.T) {
 
 	// Overlay enabled.
 	require.NoError(t, svcOverlay.Save(ctx, MetricsSourceSettings{Enabled: true, Kind: MetricsSourceKindVictoriaMetrics, URL: "http://db:8428/", AuthType: MetricsSourceAuthNone}))
-	ms, source = svcOverlay.Resolve()
+	ms, _ = svcOverlay.Resolve()
 	require.True(t, ms.Enabled)
 	require.Equal(t, "http://db:8428", ms.URL, "trailing slash trimmed")
 }

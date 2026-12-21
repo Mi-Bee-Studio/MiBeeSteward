@@ -180,9 +180,10 @@ func (s *MetricsSourceService) Save(ctx context.Context, ms MetricsSourceSetting
 			return badParam("url must be an absolute http(s) URL")
 		}
 	}
-	if ms.AuthType == MetricsSourceAuthNone {
+	switch {
+	case ms.AuthType == MetricsSourceAuthNone:
 		ms.Secret = ""
-	} else if strings.TrimSpace(ms.Secret) == "" {
+	case strings.TrimSpace(ms.Secret) == "":
 		// Preserve the stored secret when the caller didn't send a new one.
 		if s.settings != nil {
 			var old MetricsSourceSettings
@@ -190,7 +191,7 @@ func (s *MetricsSourceService) Save(ctx context.Context, ms MetricsSourceSetting
 				ms.Secret = old.Secret
 			}
 		}
-	} else {
+	default:
 		ms.Secret = s.sealSecret(strings.TrimSpace(ms.Secret))
 	}
 	if s.settings == nil {
