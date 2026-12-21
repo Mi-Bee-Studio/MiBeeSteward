@@ -180,7 +180,12 @@ func applyNetworkLabels(labels map[string]string, netName, netSite map[int64]str
 // (devices.node_exporter_url — only devices the scanner CONFIRMED carry an
 // exporter) plus scan results (node_exporter_detected=1). Registered rows win
 // the dedup: their labels are owner-curated (name/type/location), scanner-only
-// rows fill in whatever a GetDeviceByIP lookup can enrich.
+// rows are enriched from the already-loaded device list (no per-row lookup).
+//
+// The dedup key is the scrapeable host:port address (the identity Prometheus
+// uses for one target): two entries on the same address with different
+// scheme/path cannot coexist as distinct scrape targets, so the registered
+// device row intentionally wins.
 //
 // Each target carries __scheme__ + __metrics_path__ so a Prometheus/vmagent
 // http_sd_config needs NO relabel rules:
@@ -205,7 +210,7 @@ func (h *SDHandler) buildNodeExporterTargets(ctx context.Context, devices []db.D
 			"device_name":      d.Name,
 			"device_type":      d.Type,
 			"location":         d.Location,
-			"__source":         "device",
+			"source":           "device",
 			"__scheme__":       scheme,
 			"__metrics_path__": path,
 		}
@@ -231,6 +236,19 @@ func (h *SDHandler) buildNodeExporterTargets(ctx context.Context, devices []db.D
 		return targets
 	}
 
+	// Index registered devices by IP once instead of calling GetDeviceByIP per
+	// scan result (N+1). The loaded list is already status-filtered; that only
+	// affects enrichment, never whether a scanner row is emitted.
+	byIP := make(map[string]db.Device, len(devices))
+	for _, d := range devices {
+		if d.IpAddress == "" {
+			continue
+		}
+		if _, ok := byIP[d.IpAddress]; !ok {
+			byIP[d.IpAddress] = d
+		}
+	}
+
 	for _, r := range results {
 		if r.NodeExporterDetected != 1 {
 			continue
@@ -242,13 +260,13 @@ func (h *SDHandler) buildNodeExporterTargets(ctx context.Context, devices []db.D
 		}
 		seen[addr] = true
 		labels := map[string]string{
-			"__source":          "scanner",
+			"source":            "scanner",
 			"__scheme__":        scheme,
 			"__metrics_path__":  path,
 			"has_node_exporter": "true",
 		}
 		// Best-effort enrichment from a registered device on the same IP.
-		if device, devErr := h.queries.GetDeviceByIP(ctx, r.Ip); devErr == nil {
+		if device, ok := byIP[r.Ip]; ok {
 			if device.Name != "" {
 				labels["device_name"] = device.Name
 			}
@@ -380,7 +398,7 @@ func BuildScannerTargets(ctx context.Context, queries *db.Queries) []SDTarget {
 		// Layer 2: dynamic labels from scan data.
 		dynamicLabels := map[string]string{
 			"scan_task_name": taskName,
-			"__source":       "scanner",
+			"source":         "scanner",
 		}
 		if result.NodeExporterDetected == 1 {
 			dynamicLabels["has_node_exporter"] = "true"

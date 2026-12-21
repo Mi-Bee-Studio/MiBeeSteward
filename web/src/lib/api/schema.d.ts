@@ -7629,7 +7629,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description node_exporter — only confirmed exporter endpoints (devices with node_exporter_url ∪ scan_results.node_exporter_detected), rendered directly scrapeable: normalized host:port targets plus __scheme__/__metrics_path__ labels (honored by Prometheus and vmagent without relabel rules). Any other value (or none) keeps the historical mixed output. Also honors ?status=. */
+                    /** @description node_exporter — only confirmed exporter endpoints (devices with node_exporter_url ∪ scan_results.node_exporter_detected), rendered directly scrapeable: normalized host:port targets plus __scheme__/__metrics_path__ labels (honored by Prometheus and vmagent without relabel rules). Any other value (or none) keeps the historical mixed output. The optional ?status= filter applies to registered-device rows only (scanner-discovered rows have no device status). */
                     kind?: "node_exporter";
                 };
                 header?: never;
