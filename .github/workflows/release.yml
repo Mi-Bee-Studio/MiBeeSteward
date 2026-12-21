@@ -33,7 +33,7 @@ jobs:
         run: |
           npm ci
           npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: frontend-dist
           path: web/dist
@@ -119,7 +119,7 @@ jobs:
           [ "${{ matrix.variant }}" = full ] && BIN="${BIN}-full"
           file ${BIN}
       - name: Upload binary artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: binary-${{ matrix.goos }}-${{ matrix.goarch }}-${{ matrix.variant }}
           path: |
@@ -154,7 +154,7 @@ jobs:
           make package-openwrt package-openwrt-ipk package-openwrt-apk
           ls -la bin/
           (cd bin && sha256sum *.tar.gz *.ipk *.apk > SHA256SUMS.openwrt)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: openwrt-packages
           path: |
@@ -228,7 +228,7 @@ jobs:
           # stored layout, hiding the router packages from the publish globs.)
           cp bin/mibee-agent-openwrt-arm64-*.tar.gz bin/mibee-agent_*_arm64.ipk bin/mibee-agent_*_arm64.apk .
           sha256sum mibee-agent-linux-* mibee-agent-openwrt-arm64-*.tar.gz mibee-agent_*_arm64.ipk mibee-agent_*_arm64.apk > SHA256SUMS.agent-rs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: agent-rs-binaries
           path: |
@@ -290,7 +290,7 @@ jobs:
           done
           ls -la bin/
           (cd bin && sha256sum *.deb *.rpm > SHA256SUMS.deb-rpm)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: deb-rpm-packages
           path: |
@@ -481,7 +481,7 @@ jobs:
           mv mibee-steward.fpk \
             "deploy/fnos/dist/mibee-steward_${{ steps.ver.outputs.version }}_${PLAT}.fpk"
           find deploy/fnos/dist -name "*.fpk" -print
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fnos-fpk-${{ matrix.arch }}
           path: deploy/fnos/dist/*.fpk
