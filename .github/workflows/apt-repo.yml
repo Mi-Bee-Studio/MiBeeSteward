@@ -42,7 +42,7 @@ jobs:
 
       - name: Checkout gh-pages (repo root)
         if: env.HAS_KEY == '1'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: gh-pages
           path: repo-pages
