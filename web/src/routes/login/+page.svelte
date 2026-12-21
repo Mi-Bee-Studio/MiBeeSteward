@@ -67,12 +67,14 @@
 			return;
 		}
 		// fnOS desktop SSO: the gateway launch redirects here with a
-		// one-time code in the URL fragment (#sso=...). Redeem it before
-		// anything else; the fragment is cleared immediately so the code
-		// never lingers in history or gets copied with the URL.
-		const sso = new URLSearchParams(location.hash.slice(1)).get('sso');
+		// one-time code (?sso=..., query first: the desktop iframe drops URL
+		// fragments across the cross-origin redirect; the fragment form is
+		// kept for direct links). Redeem it before anything else and clear it
+		// immediately so the code never lingers in history or gets copied.
+		const params = new URLSearchParams(location.search);
+		const sso = params.get('sso') ?? new URLSearchParams(location.hash.slice(1)).get('sso');
 		if (sso) {
-			history.replaceState(null, '', location.pathname + location.search);
+			history.replaceState(null, '', location.pathname);
 			void handleGatewaySSO(sso);
 			return;
 		}

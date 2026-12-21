@@ -3,10 +3,11 @@
     "mibee-steward.Application": {
       "title": "MiBee Steward",
       "icon": "images/icon_{0}.png",
-      "type": "url",
-      "protocol": "http",
-      "port": "8080",
-      "url": "/",
+      "type": "iframe",
+      "protocol": "",
+      "gatewayPrefix": "/app/mibee-steward",
+      "gatewaySocket": "app.sock",
+      "url": "/app/mibee-steward",
       "allUsers": true
     }
   }

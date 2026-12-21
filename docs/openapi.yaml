@@ -2660,7 +2660,7 @@ paths:
             directly scrapeable: normalized host:port targets plus
             __scheme__/__metrics_path__ labels (honored by Prometheus and
             vmagent without relabel rules). Any other value (or none) keeps
-            the historical mixed output. Also honors ?status=.
+            the historical mixed output. The optional ?status= filter applies to registered-device rows only (scanner-discovered rows have no device status).
       responses:
         "200": {description: SD target group JSON}
 

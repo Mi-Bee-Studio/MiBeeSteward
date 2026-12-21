@@ -39,6 +39,10 @@ func TestNormalizeExporterAddress(t *testing.T) {
 		{name: "non-http scheme rejected", raw: "ftp://10.0.0.5:9100", wantAddr: "", wantSche: "", wantPath: ""},
 		{name: "unparsable rejected", raw: "http://[bad", wantAddr: "", wantSche: "", wantPath: ""},
 		{name: "custom path kept", raw: "http://10.0.0.5:9100/metrics/tail", wantAddr: "10.0.0.5:9100", wantSche: "http", wantPath: "/metrics/tail"},
+		{name: "port above 65535 rejected", raw: "http://10.0.0.5:99999/metrics", wantAddr: "", wantSche: "", wantPath: ""},
+		{name: "port zero rejected", raw: "http://10.0.0.5:0/metrics", wantAddr: "", wantSche: "", wantPath: ""},
+		{name: "bare host port above 65535 rejected", raw: "10.0.0.5:70000", wantAddr: "", wantSche: "", wantPath: ""},
+		{name: "max valid port kept", raw: "http://10.0.0.5:65535/metrics", wantAddr: "10.0.0.5:65535", wantSche: "http", wantPath: "/metrics"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

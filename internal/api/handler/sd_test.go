@@ -200,7 +200,7 @@ func TestBuildScannerTargets(t *testing.T) {
 			require.Equal(t, "aws", tgt.Labels["cloud"])
 			// Dynamic labels.
 			require.Equal(t, "daily-scan", tgt.Labels["scan_task_name"])
-			require.Equal(t, "scanner", tgt.Labels["__source"])
+			require.Equal(t, "scanner", tgt.Labels["source"])
 			require.Equal(t, "true", tgt.Labels["has_node_exporter"])
 			require.Equal(t, "ssh,http,prometheus", tgt.Labels["discovered_services"])
 			// Device type from device record.
@@ -219,7 +219,7 @@ func TestBuildScannerTargets(t *testing.T) {
 			require.Equal(t, "infra", tgt.Labels["team"], "unregistered device should use static team")
 			require.Equal(t, "production", tgt.Labels["env"])
 			require.Equal(t, "daily-scan", tgt.Labels["scan_task_name"])
-			require.Equal(t, "scanner", tgt.Labels["__source"])
+			require.Equal(t, "scanner", tgt.Labels["source"])
 			// node_exporter_detected=0, so no has_node_exporter.
 			_, ok := tgt.Labels["has_node_exporter"]
 			require.False(t, ok, "should not have has_node_exporter when not detected")
@@ -316,7 +316,7 @@ func TestSDIncludesScannerTargets(t *testing.T) {
 	for _, tgt := range targets {
 		if len(tgt.Targets) > 0 && tgt.Targets[0] == "10.0.2.20:9090" {
 			hasScanner = true
-			require.Equal(t, "scanner", tgt.Labels["__source"])
+			require.Equal(t, "scanner", tgt.Labels["source"])
 			require.Equal(t, "test-scan", tgt.Labels["scan_task_name"])
 			require.Equal(t, "test", tgt.Labels["env"])
 			require.Equal(t, "prometheus", tgt.Labels["discovered_services"])
@@ -461,19 +461,19 @@ func TestSDNodeExporterKind(t *testing.T) {
 
 	devTgt, ok := byAddr["10.0.1.1:9100"]
 	require.True(t, ok, "registered device target missing")
-	require.Equal(t, "device", devTgt.Labels["__source"])
+	require.Equal(t, "device", devTgt.Labels["source"])
 	require.Equal(t, "http", devTgt.Labels["__scheme__"])
 	require.Equal(t, "router-01", devTgt.Labels["device_name"])
 	require.Equal(t, "rack", devTgt.Labels["location"])
 
 	scanTgt, ok := byAddr["10.0.2.20:9100"]
 	require.True(t, ok, "scan result target missing")
-	require.Equal(t, "scanner", scanTgt.Labels["__source"])
+	require.Equal(t, "scanner", scanTgt.Labels["source"])
 	require.Equal(t, "true", scanTgt.Labels["has_node_exporter"])
 
 	fbTgt, ok := byAddr["10.0.2.21:9100"]
 	require.True(t, ok, "url-less scan result must fall back to ip:9100")
-	require.Equal(t, "scanner", fbTgt.Labels["__source"])
+	require.Equal(t, "scanner", fbTgt.Labels["source"])
 
 	_, ok = byAddr["10.0.2.99:9100"]
 	require.False(t, ok, "undetected host must be excluded")

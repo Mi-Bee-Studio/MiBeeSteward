@@ -11,6 +11,7 @@ package service
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -29,7 +30,7 @@ const (
 // http without an explicit port maps to 9100 (the exporter default, NOT :80
 // — a node_exporter is practically never there); https maps to 443. Returns
 // empty strings for anything unusable (empty input, unparsable URL,
-// non-http(s) scheme). Used by the /sd?kind=node_exporter view.
+// non-http(s) scheme, or a port outside 1-65535). Used by the /sd?kind=node_exporter view.
 func NormalizeExporterAddress(rawURL, fallbackIP string) (addr, scheme, path string) {
 	candidate := strings.TrimSpace(rawURL)
 	if candidate == "" {
@@ -62,6 +63,9 @@ func NormalizeExporterAddress(rawURL, fallbackIP string) (addr, scheme, path str
 		} else {
 			port = DefaultExporterPort
 		}
+	}
+	if p, err := strconv.Atoi(port); err != nil || p < 1 || p > 65535 {
+		return "", "", ""
 	}
 	// Bracket IPv6 hosts so the host:port form stays parseable downstream.
 	if strings.Contains(host, ":") {

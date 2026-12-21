@@ -5648,7 +5648,7 @@ type GetScannerTasksIdRunsParams struct {
 
 // GetSdParams defines parameters for GetSd.
 type GetSdParams struct {
-	// Kind node_exporter — only confirmed exporter endpoints (devices with node_exporter_url ∪ scan_results.node_exporter_detected), rendered directly scrapeable: normalized host:port targets plus __scheme__/__metrics_path__ labels (honored by Prometheus and vmagent without relabel rules). Any other value (or none) keeps the historical mixed output. Also honors ?status=.
+	// Kind node_exporter — only confirmed exporter endpoints (devices with node_exporter_url ∪ scan_results.node_exporter_detected), rendered directly scrapeable: normalized host:port targets plus __scheme__/__metrics_path__ labels (honored by Prometheus and vmagent without relabel rules). Any other value (or none) keeps the historical mixed output. The optional ?status= filter applies to registered-device rows only (scanner-discovered rows have no device status).
 	Kind *GetSdParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
 }
 
