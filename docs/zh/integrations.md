@@ -1,6 +1,6 @@
 # 生态集成
 
-MiBee Steward 专注于设备发现与资产管理，同时为周边可观测生态提供官方桥梁：面向其导出指标的 Grafana 面板、面向团队常用聊天平台的通知渠道，以及面向自动化工具的 webhook 示例。
+MiBee Steward 专注于设备发现与资产管理，同时为周边可观测生态提供官方桥梁：面向其导出指标的 Grafana 面板、原生 Prometheus HTTP 服务发现、面向团队常用聊天平台的通知渠道、面向 CMDB / 监控系统（NetBox、Zabbix、GLPI）的资产同步教程，以及面向自动化工具的 webhook 示例。
 
 ## Grafana
 
@@ -92,6 +92,186 @@ Grafana → Dashboards → Import → 粘贴 JSON 文件内容 → 选择 Promet
 这是一个刻意保持通用的契约：Steward 不为任何接收方做特判。任何能摄取 `{type, severity, title, body, dedup_key, resolved}` JSON 的告警中心都可以对接——例如自部署的 [MiBeeBell](https://github.com/Mi-Bee-Studio/MiBeeBell)：在 Bell 注册一个 `default_source: mibee-steward` 的摄取 token，把渠道 URL 指向 `http://<bell>:9080/api/ingest/webhook/<token>`、格式选 `alert`，Steward 事件即经 Bell 的去抖/冷却/静默管道流向 Bell 的渠道（企微/钉钉/飞书/Telegram/SMTP……）。
 
 每个渠道在 UI（设置 → 通知 → 渠道行）都有**测试发送**按钮，绑定规则前先用它验证连通性。
+
+## 资产同步：NetBox、Zabbix、GLPI
+
+Steward 负责**发现与识别**；CMDB 与监控系统负责生命周期管理和告警。本节演示的同步方向是 Steward → 目标系统：一个小型定时脚本从 Steward REST API 拉取资产清单，upsert 进目标系统。反方向同样可行——`POST /api/v1/devices` 手工建资产，`POST /api/v1/scanner/add-devices` 把扫描结果导入为资产。
+
+无论目标是哪个系统，Steward 侧的做法都一样：
+
+1. `POST /api/v1/auth/login`，body `{"username", "password"}` → `{"token"}`（JWT，以 `Authorization: Bearer <token>` 发送）。令牌有效期由 `auth.token_expiry` 决定（默认 24h，生产常见 1h），因此**每次运行登录一次**——登录接口限 10 次/分，全 API 限 600 次/分/IP，对分页循环都绰绰有余。
+2. `GET /api/v1/devices?limit=100&offset=N` 分页遍历资产；响应封套为 `{devices, total, limit, offset}`（页大小钳制到 100）。过滤参数与 UI 一致：`status`、`type`、`network_id`、`tag_id`、`lifecycle_state`……
+3. 一次性导出的替代方案：`GET /api/v1/devices/export?format=json|csv`（同样的过滤参数；默认 `csv`）。
+
+公共拉取助手（Python 3.9+，`requests`）：
+
+```python
+import requests
+
+STEWARD = "http://192.0.2.10:8080"     # MiBee Steward center
+STEWARD_USER, STEWARD_PASS = "CHANGE_THIS", "CHANGE_THIS"
+
+http = requests.Session()
+
+def all_devices() -> list[dict]:
+    token = http.post(f"{STEWARD}/api/v1/auth/login",
+                      json={"username": STEWARD_USER, "password": STEWARD_PASS},
+                      timeout=10).json()["token"]
+    hdr = {"Authorization": f"Bearer {token}"}
+    devices, offset = [], 0
+    while True:
+        page = http.get(f"{STEWARD}/api/v1/devices", headers=hdr,
+                        params={"limit": 100, "offset": offset},
+                        timeout=30).json()
+        devices += page["devices"]
+        offset += 100
+        if offset >= page["total"]:
+            return devices
+```
+
+值得映射的字段（完整设备对象见 [API 参考](api.md)）：
+
+| Steward 字段 | 含义 | NetBox | Zabbix | GLPI |
+|---|---|---|---|---|
+| `name` | 设备名称 | `dns_name`（IPAM）/ 设备名 | `host` / 显示 `name` | `Computer.name` |
+| `type` | `pc`/`server`/`switch`/… | 设备角色（手动） | 主机组 / inventory type | 类型（下拉） |
+| `brand`、`model` | 厂商 / 型号 | 设备类型 | inventory `hardware` | 制造商 / 产品 |
+| `ip_address` | 主 IP | IPAM 地址 | agent 接口 `ip` | NetworkPort → IPAddress |
+| `mac_address` | 主 MAC | 接口 MAC | inventory `macaddress_a` | NetworkPort `mac` |
+| `serial_number` | 序列号 | 设备 `serial` | inventory `serialno_a` | `Computer.serial` |
+| `location` | 自由文本 | site / rack | inventory `location` | `Location` |
+| `network_name` | 逻辑网段 | site / tenant | 主机组 | `Location` |
+| `detected_services` | `ssh,http,…` | — | — | comment |
+| `status` | `online`/`offline` | —（在线状态归监控） | —（在线状态归监控） | —（生命周期归属） |
+
+> **按哪个键 upsert？** 稳定标识优于显示名：目标系统存了 MAC / 序列号就优先用它们；下方示例为简洁起见按 name/IP 匹配。
+
+### NetBox
+
+幂等 IPAM 同步——每台设备一个 IP 地址，按主机地址 upsert。先在 NetBox → 用户资料 → API tokens 建一个 API token：
+
+```python
+NETBOX = "http://192.0.2.20"
+NB_TOKEN = "CHANGE_THIS"
+
+nb = requests.Session()
+nb.headers.update({"Authorization": f"Token {NB_TOKEN}"})
+
+for d in all_devices():
+    if not d["ip_address"]:
+        continue
+    body = {
+        # NetBox 要求带掩码长度；按你的地址规划调整
+        "address": f"{d['ip_address']}/24",
+        "dns_name": d["name"],
+        "description": f"{d['type']} {d['brand']} {d['model']} [{d['status']}] via mibee-steward",
+    }
+    found = nb.get(f"{NETBOX}/api/ipam/ip-addresses/",
+                   params={"address": d["ip_address"]}, timeout=30).json()
+    if found["count"]:
+        nb.patch(f"{NETBOX}/api/ipam/ip-addresses/{found['results'][0]['id']}/",
+                 json=body, timeout=30)
+    else:
+        nb.post(f"{NETBOX}/api/ipam/ip-addresses/", json=body, timeout=30)
+```
+
+要做到 CMDB 级同步（设备类型、角色、站点、接口），先建好这些父对象，设备按 MAC 做键，并给脚本管辖的行打上 tag 或自定义字段（`mibee` 来源标记），保证清理逻辑永不触碰手工维护的资产。
+
+### Zabbix
+
+JSON-RPC 走 `api_jsonrpc.php`。适用于 6.0–7.x；Zabbix 6.4+ 登录字段写作 `username`（≤ 6.2 为 `user`），Zabbix 7.2+ 还可用预签发的 API token 以 `Authorization: Bearer` 头替代 `user.login`。先按名称查目标主机组，脚本不依赖具体安装环境：
+
+```python
+ZABBIX = "http://192.0.2.21"
+ZBX_USER, ZBX_PASS = "CHANGE_THIS", "CHANGE_THIS"
+
+def zbx(method, params, auth=None):
+    payload = {"jsonrpc": "2.0", "method": method, "params": params, "id": 1}
+    if auth:
+        payload["auth"] = auth
+    data = requests.post(f"{ZABBIX}/api_jsonrpc.php", json=payload,
+                         timeout=30).json()
+    if "error" in data:
+        raise RuntimeError(data["error"])
+    return data["result"]
+
+auth = zbx("user.login", {"username": ZBX_USER, "password": ZBX_PASS})
+group = zbx("hostgroup.get", {"filter": {"name": ["Linux servers"]}}, auth)[0]
+
+for d in all_devices():
+    if not d["ip_address"]:
+        continue
+    iface = [{"type": 1, "main": 1, "useip": 1, "ip": d["ip_address"],
+              "dns": "", "port": "10050"}]   # type 1 = Zabbix agent，按 IP
+    inv = {"location": d["location"], "serialno_a": d["serial_number"],
+           "macaddress_a": d["mac_address"]}
+    found = zbx("host.get", {"filter": {"host": d["name"]}}, auth)
+    if found:
+        zbx("host.update", {"hostid": found[0]["hostid"],
+                            "interfaces": iface, "inventory": inv}, auth)
+    else:
+        zbx("host.create", {"host": d["name"],
+                            "groups": [{"groupid": group["groupid"]}],
+                            "interfaces": iface,
+                            "status": 1,           # 仅做资产：保持不监控
+                            "inventory_mode": 1,   # 手动模式——API 写入的 inventory 才会保留
+                            "inventory": inv}, auth)
+
+zbx("user.logout", [], auth)
+```
+
+注意：`host.update` 会**整体替换**接口列表——只有当本脚本是这些主机的唯一写入方时才安全。没有真装 agent 的设备应保持 `status: 1`（不监控），部署了 agent 再切为监控。不要把 Steward 的 `online`/`offline` 同步进 Zabbix——可用性是 Zabbix 自己的职责，两边抢写会破坏触发器逻辑。
+
+### GLPI
+
+GLPI 10 REST API（`apirest.php`）。先启用 API 并添加 API client（设置 → 常规 → API）拿到 `App-Token`；用户级 token 在 我的设置 → API：
+
+```python
+GLPI = "http://192.0.2.22/apirest.php"
+GLPI_APP_TOKEN = "CHANGE_THIS"
+GLPI_USER_TOKEN = "CHANGE_THIS"
+
+glp = requests.Session()
+glp.headers.update({"App-Token": GLPI_APP_TOKEN,
+                    "Authorization": f"user_token {GLPI_USER_TOKEN}"})
+glp.headers["Session-Token"] = glp.get(f"{GLPI}/initSession/",
+                                       timeout=30).json()["session_token"]
+
+fleet = glp.get(f"{GLPI}/Computer/", params={"range": "0-999"},
+                timeout=30).json()          # 超过 1000 行时对 range 分页
+by_name = {c["name"]: c["id"] for c in fleet}
+
+for d in all_devices():
+    body = {"entities_id": 0, "name": d["name"],
+            "comment": (f"type={d['type']} brand={d['brand']} model={d['model']} "
+                        f"status={d['status']} ip={d['ip_address']} "
+                        f"mac={d['mac_address']} (via mibee-steward)")}
+    if d["serial_number"]:
+        body["serial"] = d["serial_number"]
+    cid = by_name.get(d["name"])
+    if cid:
+        glp.put(f"{GLPI}/Computer/{cid}", json=body, timeout=30)
+    else:
+        glp.post(f"{GLPI}/Computer/", json=body, timeout=30)
+
+glp.get(f"{GLPI}/killSession/", timeout=30)
+```
+
+示例为易读把网络映射并入了 `comment`；生产环境应通过 `NetworkPort` + `NetworkName` + `IPAddress` 子对象规范地挂 IP，并按序列号或自有资产编号做 upsert 键。GLPI 11 换用了重新设计的 API（`/api.php`）——请按其要求调整认证头。
+
+## Prometheus 服务发现
+
+监控方向甚至不需要脚本：Steward 对「哪些设备跑着哪些 exporter」的认知以 Prometheus **HTTP 服务发现**文件的形式暴露在 `GET /sd`（公开、免鉴权）。`?kind=node_exporter` 视图只输出已确认、可直接抓取的 node_exporter 端点——`host:port` 目标带原生 `__scheme__` / `__metrics_path__` 标签，Prometheus 或 vmagent 无需任何 relabel 规则：
+
+```yaml
+scrape_configs:
+  - job_name: node-exporter
+    http_sd_configs:
+      - url: http://steward:8080/sd?kind=node_exporter
+        refresh_interval: 1m
+```
+
+扫描新确认的 exporter 会在下次刷新时自动出现——无需改配置。完整标签集与默认混合视图见 [API 参考](api.md#get-sdkindnode_exporter)。
 
 ## 自动化示例
 

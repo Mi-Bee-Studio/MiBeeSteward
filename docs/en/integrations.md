@@ -1,6 +1,6 @@
 # Integrations
 
-MiBee Steward stays focused on device discovery and inventory, but it ships official bridges to the surrounding observability ecosystem: Grafana dashboards for the metrics it exports, notification channels for the chat platforms your team already uses, and webhook examples for automation tools.
+MiBee Steward stays focused on device discovery and inventory, but it ships official bridges to the surrounding observability ecosystem: Grafana dashboards for the metrics it exports, native Prometheus HTTP service discovery, notification channels for the chat platforms your team already uses, asset-sync tutorials for CMDB / monitoring systems (NetBox, Zabbix, GLPI), and webhook examples for automation tools.
 
 ## Grafana
 
@@ -92,6 +92,186 @@ Semantics of the envelope:
 This is a deliberately generic contract: no receiver is special-cased in Steward. Any alert center that ingests `{type, severity, title, body, dedup_key, resolved}` JSON works — for example a self-hosted [MiBeeBell](https://github.com/Mi-Bee-Studio/MiBeeBell) instance: register an ingest token with `default_source: mibee-steward`, point the channel URL at `http://<bell>:9080/api/ingest/webhook/<token>`, set the format to `alert`, and Steward events flow through Bell's dedup/cooldown/silence pipeline out to Bell's channels (WeCom/DingTalk/Feishu/Telegram/SMTP/…).
 
 Every channel has a **Test send** button in the UI (Settings → Notifications → channel row), use it to verify delivery before wiring rules.
+
+## Asset Sync: NetBox, Zabbix, GLPI
+
+Steward owns **discovery and identification**; your CMDB and monitoring systems own lifecycle management and alerting. The sync direction shown here is Steward → target: a small scheduled script pulls the asset list from Steward's REST API and upserts it into the target system. The reverse direction exists too — `POST /api/v1/devices` creates a manual device, `POST /api/v1/scanner/add-devices` imports scan results as assets.
+
+The Steward side is identical for every target system:
+
+1. `POST /api/v1/auth/login` with `{"username", "password"}` → `{"token"}` (JWT, sent as `Authorization: Bearer <token>`). Tokens expire after `auth.token_expiry` (default 24h, production commonly 1h), so **log in once per run** — the login endpoint is rate-limited to 10 requests/min and the whole API to 600 requests/min/IP, both far above what a pagination loop needs.
+2. `GET /api/v1/devices?limit=100&offset=N` pages through the fleet; the envelope is `{devices, total, limit, offset}` (page size clamps at 100). Filters mirror the UI: `status`, `type`, `network_id`, `tag_id`, `lifecycle_state`, …
+3. One-shot alternative: `GET /api/v1/devices/export?format=json|csv` (same filters; default `csv`).
+
+Shared fetch helper (Python 3.9+, `requests`):
+
+```python
+import requests
+
+STEWARD = "http://192.0.2.10:8080"     # MiBee Steward center
+STEWARD_USER, STEWARD_PASS = "CHANGE_THIS", "CHANGE_THIS"
+
+http = requests.Session()
+
+def all_devices() -> list[dict]:
+    token = http.post(f"{STEWARD}/api/v1/auth/login",
+                      json={"username": STEWARD_USER, "password": STEWARD_PASS},
+                      timeout=10).json()["token"]
+    hdr = {"Authorization": f"Bearer {token}"}
+    devices, offset = [], 0
+    while True:
+        page = http.get(f"{STEWARD}/api/v1/devices", headers=hdr,
+                        params={"limit": 100, "offset": offset},
+                        timeout=30).json()
+        devices += page["devices"]
+        offset += 100
+        if offset >= page["total"]:
+            return devices
+```
+
+Fields worth mapping (the full device object is in the [API reference](api.md)):
+
+| Steward field | Meaning | NetBox | Zabbix | GLPI |
+|---|---|---|---|---|
+| `name` | device name | `dns_name` (IPAM) / device name | `host` / visible `name` | `Computer.name` |
+| `type` | `pc`/`server`/`switch`/… | device role (manual) | host group / inventory type | type (dropdown) |
+| `brand`, `model` | vendor / model | device type | inventory `hardware` | manufacturer / product |
+| `ip_address` | primary IP | IPAM address | agent interface `ip` | NetworkPort → IPAddress |
+| `mac_address` | primary MAC | interface MAC | inventory `macaddress_a` | NetworkPort `mac` |
+| `serial_number` | serial | device `serial` | inventory `serialno_a` | `Computer.serial` |
+| `location` | free text | site / rack | inventory `location` | `Location` |
+| `network_name` | logical LAN | site / tenant | host group | `Location` |
+| `detected_services` | `ssh,http,…` | — | — | comment |
+| `status` | `online`/`offline` | — (monitoring owns up/down) | — (monitoring owns) | — (lifecycle owns) |
+
+> **Which key to upsert on?** Stable identity beats display name: prefer MAC or serial wherever the target stores them; the examples below match on name/IP for brevity.
+
+### NetBox
+
+Idempotent IPAM sync — one IP address per device, upserted by host address. Create an API token under NetBox → user profile → API tokens:
+
+```python
+NETBOX = "http://192.0.2.20"
+NB_TOKEN = "CHANGE_THIS"
+
+nb = requests.Session()
+nb.headers.update({"Authorization": f"Token {NB_TOKEN}"})
+
+for d in all_devices():
+    if not d["ip_address"]:
+        continue
+    body = {
+        # NetBox requires a mask length; adjust to your addressing plan
+        "address": f"{d['ip_address']}/24",
+        "dns_name": d["name"],
+        "description": f"{d['type']} {d['brand']} {d['model']} [{d['status']}] via mibee-steward",
+    }
+    found = nb.get(f"{NETBOX}/api/ipam/ip-addresses/",
+                   params={"address": d["ip_address"]}, timeout=30).json()
+    if found["count"]:
+        nb.patch(f"{NETBOX}/api/ipam/ip-addresses/{found['results'][0]['id']}/",
+                 json=body, timeout=30)
+    else:
+        nb.post(f"{NETBOX}/api/ipam/ip-addresses/", json=body, timeout=30)
+```
+
+For CMDB-grade sync (device types, roles, sites, interfaces), create those parent objects first, key devices on MAC, and mark script-owned rows with a tag or custom field (`mibee` provenance) so deletes never touch manually curated assets.
+
+### Zabbix
+
+JSON-RPC at `api_jsonrpc.php`. Works on 6.0–7.x; Zabbix 6.4+ spells the login field `username` (≤ 6.2: `user`), and Zabbix 7.2+ also accepts a pre-minted API token sent as `Authorization: Bearer` instead of `user.login`. Look up the target host group by name first so the script is install-independent:
+
+```python
+ZABBIX = "http://192.0.2.21"
+ZBX_USER, ZBX_PASS = "CHANGE_THIS", "CHANGE_THIS"
+
+def zbx(method, params, auth=None):
+    payload = {"jsonrpc": "2.0", "method": method, "params": params, "id": 1}
+    if auth:
+        payload["auth"] = auth
+    data = requests.post(f"{ZABBIX}/api_jsonrpc.php", json=payload,
+                         timeout=30).json()
+    if "error" in data:
+        raise RuntimeError(data["error"])
+    return data["result"]
+
+auth = zbx("user.login", {"username": ZBX_USER, "password": ZBX_PASS})
+group = zbx("hostgroup.get", {"filter": {"name": ["Linux servers"]}}, auth)[0]
+
+for d in all_devices():
+    if not d["ip_address"]:
+        continue
+    iface = [{"type": 1, "main": 1, "useip": 1, "ip": d["ip_address"],
+              "dns": "", "port": "10050"}]   # type 1 = Zabbix agent, by IP
+    inv = {"location": d["location"], "serialno_a": d["serial_number"],
+           "macaddress_a": d["mac_address"]}
+    found = zbx("host.get", {"filter": {"host": d["name"]}}, auth)
+    if found:
+        zbx("host.update", {"hostid": found[0]["hostid"],
+                            "interfaces": iface, "inventory": inv}, auth)
+    else:
+        zbx("host.create", {"host": d["name"],
+                            "groups": [{"groupid": group["groupid"]}],
+                            "interfaces": iface,
+                            "status": 1,           # inventory-only: keep unmonitored
+                            "inventory_mode": 1,   # manual — API values persist
+                            "inventory": inv}, auth)
+
+zbx("user.logout", [], auth)
+```
+
+Notes: `host.update` **replaces** the whole interface set — safe only when this script is the sole writer of these hosts. Devices without a real agent should stay `status: 1` (unmonitored); flip to monitored when the agent is deployed. Don't sync Steward's `online`/`offline` into Zabbix — availability is Zabbix's own job, and fighting over it breaks trigger logic.
+
+### GLPI
+
+GLPI 10 REST API (`apirest.php`). Enable the API and add an API client (Setup → General → API) to get the `App-Token`; the per-user token lives under My settings → API:
+
+```python
+GLPI = "http://192.0.2.22/apirest.php"
+GLPI_APP_TOKEN = "CHANGE_THIS"
+GLPI_USER_TOKEN = "CHANGE_THIS"
+
+glp = requests.Session()
+glp.headers.update({"App-Token": GLPI_APP_TOKEN,
+                    "Authorization": f"user_token {GLPI_USER_TOKEN}"})
+glp.headers["Session-Token"] = glp.get(f"{GLPI}/initSession/",
+                                       timeout=30).json()["session_token"]
+
+fleet = glp.get(f"{GLPI}/Computer/", params={"range": "0-999"},
+                timeout=30).json()          # page the range for >1000 rows
+by_name = {c["name"]: c["id"] for c in fleet}
+
+for d in all_devices():
+    body = {"entities_id": 0, "name": d["name"],
+            "comment": (f"type={d['type']} brand={d['brand']} model={d['model']} "
+                        f"status={d['status']} ip={d['ip_address']} "
+                        f"mac={d['mac_address']} (via mibee-steward)")}
+    if d["serial_number"]:
+        body["serial"] = d["serial_number"]
+    cid = by_name.get(d["name"])
+    if cid:
+        glp.put(f"{GLPI}/Computer/{cid}", json=body, timeout=30)
+    else:
+        glp.post(f"{GLPI}/Computer/", json=body, timeout=30)
+
+glp.get(f"{GLPI}/killSession/", timeout=30)
+```
+
+The example folds the network mapping into `comment` for readability; a production setup attaches IPs properly via `NetworkPort` + `NetworkName` + `IPAddress` child objects and keys the upsert on serial or your own asset number. GLPI 11 ships a redesigned API (`/api.php`) — adapt the auth headers accordingly.
+
+## Prometheus Service Discovery
+
+No script at all for the monitoring direction: Steward's knowledge of which devices run which exporters is exposed as a Prometheus **HTTP service discovery** file at `GET /sd` (public, no auth). The `?kind=node_exporter` view emits only confirmed, directly scrapeable node_exporter endpoints — `host:port` targets with native `__scheme__` / `__metrics_path__` labels, so Prometheus or vmagent needs zero relabel rules:
+
+```yaml
+scrape_configs:
+  - job_name: node-exporter
+    http_sd_configs:
+      - url: http://steward:8080/sd?kind=node_exporter
+        refresh_interval: 1m
+```
+
+Newly confirmed exporters appear on the next refresh — no config edits. See the [API reference](api.md#get-sdkindnode_exporter) for the full label set and the default mixed view.
 
 ## Automation Examples
 
