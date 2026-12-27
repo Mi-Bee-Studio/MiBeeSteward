@@ -66,6 +66,22 @@ jobs:
             goarch: arm64
             variant: full
             tags: "WITH_LLDP,WITH_CDP,WITH_ARPSCAN"
+          # Desktop/Windows targets for the package channels (#winget/brew):
+          # default variant only — the -full extras are Linux-network-
+          # operator features (CAP_NET_RAW frame listeners), meaningless on
+          # windows/darwin. Cross-compiles are verified CGO-free.
+          - goos: windows
+            goarch: amd64
+            variant: default
+            tags: ""
+          - goos: darwin
+            goarch: amd64
+            variant: default
+            tags: ""
+          - goos: darwin
+            goarch: arm64
+            variant: default
+            tags: ""
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
@@ -88,12 +104,16 @@ jobs:
         run: |
           VERSION=${GITHUB_REF_NAME}
           SUFFIX=""
+          EXT=""
           TAG_ARGS=()
           if [ -n "${BUILD_TAGS}" ]; then SUFFIX="-full"; TAG_ARGS=(-tags "${BUILD_TAGS}"); fi
+          if [ "${GOOS}" = "windows" ]; then EXT=".exe"; fi
           go build "${TAG_ARGS[@]}" -ldflags "-s -w -X mibee-steward/internal/version.Version=${VERSION}" \
-            -o mibee-steward-${GOOS}-${GOARCH}${SUFFIX} ./cmd/server/
-      - name: Verify version (amd64 only)
-        if: matrix.goarch == 'amd64'
+            -o mibee-steward-${GOOS}-${GOARCH}${SUFFIX}${EXT} ./cmd/server/
+      - name: Verify version (linux amd64 only)
+        # windows/darwin binaries are cross-compiled for other platforms —
+        # they cannot execute on the ubuntu runner.
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
         run: |
           BIN=mibee-steward-${{ matrix.goos }}-${{ matrix.goarch }}
           [ "${{ matrix.variant }}" = full ] && BIN="${BIN}-full"
@@ -538,7 +558,7 @@ jobs:
         # Explicit list (#539 item 19): a bare wildcard would silently sweep
         # any future same-named artifact into the manifest.
         run: |
-          sha256sum mibee-steward-linux-amd64 mibee-steward-linux-amd64-full             mibee-steward-linux-arm64 mibee-steward-linux-arm64-full > SHA256SUMS.center
+          sha256sum mibee-steward-linux-amd64 mibee-steward-linux-amd64-full             mibee-steward-linux-arm64 mibee-steward-linux-arm64-full             mibee-steward-windows-amd64.exe mibee-steward-darwin-amd64             mibee-steward-darwin-arm64 > SHA256SUMS.center
       - name: Checksum the fnOS fpk packages
         run: |
           sha256sum mibee-steward_*_aarch64.fpk mibee-steward_*_x86.fpk > SHA256SUMS.fnos
@@ -557,6 +577,9 @@ jobs:
             mibee-steward-linux-amd64-full
             mibee-steward-linux-arm64
             mibee-steward-linux-arm64-full
+            mibee-steward-windows-amd64.exe
+            mibee-steward-darwin-amd64
+            mibee-steward-darwin-arm64
             mibee-agent-linux-amd64
             mibee-agent-linux-arm64
             mibee-agent-linux-armv7
@@ -585,3 +608,39 @@ jobs:
             SHA256SUMS.agent-rs
             SHA256SUMS.deb-rpm
             SHA256SUMS.fnos
+
+  winget-submit:
+    needs: publish
+    # Auto-submit the Windows binary manifest to microsoft/winget-pkgs so
+    # `winget install/upgrade MiBee.Steward` tracks releases. Inline into the
+    # release run (not an on:release workflow): the release is created here
+    # with the default GITHUB_TOKEN, and GITHUB_TOKEN events do not cascade
+    # into other workflows — the MiBeeNvr release chain proved that the hard
+    # way (its winget.yml never fired once). komac can only bump an existing
+    # package — the first version enters via the manual PR (manifests under
+    # manifests/m/MiBee/Steward), so the submit step skips with a notice
+    # until that lands.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the package exists in winget-pkgs
+        id: pkg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh api repos/microsoft/winget-pkgs/contents/manifests/m/MiBee/Steward --jq '.type' 2>/dev/null)" = "dir" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::MiBee.Steward is not in winget-pkgs yet (first manual PR pending); skipping auto-submit"
+          fi
+      - name: Submit manifest to winget-pkgs
+        if: steps.pkg.outputs.exists == 'true'
+        uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: MiBee.Steward
+          installers-regex: '^mibee-steward-windows-.*\.exe$'
+          # The winget-pkgs fork lives under the PAT owner's personal account
+          # (repo owner is an org and cannot hold the fork).
+          fork-user: mickeyzzc
+          token: ${{ secrets.WINGET_PAT }}
