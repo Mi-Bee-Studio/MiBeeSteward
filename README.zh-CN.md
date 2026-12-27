@@ -155,7 +155,7 @@ MIBEE_RESET_PASSWORD=newpass ./mibee-steward reset-admin-password -config config
 - [配置参考](docs/zh/configuration.md)，配置参考
 - [部署指南](docs/zh/deployment.md)，生产环境部署（systemd / nginx / Docker / OpenWrt）
 - [分布式指南](docs/zh/distributed.md)，中心 + 采集器多网络模型
-- [生态集成](docs/zh/integrations.md)，Grafana 面板、通知渠道（飞书/企微/Telegram/Discord）、n8n 与 Home Assistant
+- [生态集成](docs/zh/integrations.md)，Grafana 面板、Prometheus HTTP SD、通知渠道（飞书/企微/Telegram/Discord）、NetBox/Zabbix/GLPI 资产同步、n8n 与 Home Assistant
 - [性能基准](docs/zh/benchmark.md)，loadgen 规模压测与 nmap 准确率对比
 - [发现指南](docs/zh/discovery.md)，探测源与识别管线
 - [产品范围](docs/zh/product-scope.md)，是什么 / 不是什么，定位与边界
