@@ -651,6 +651,12 @@ func Load(configPath string) (*Config, error) {
 	if err := k.Unmarshal("", &cfg); err != nil {
 		return nil, err
 	}
+	// STEWARD_LISTEN_HOST pins the bind host (fnOS install wizard: 0.0.0.0 by
+	// default, :: only when public IPv6 is explicitly enabled). Env wins over
+	// the config file so upgrading an existing package picks up the toggle.
+	if host := ListenHost(); host != "" {
+		cfg.Server.Host = host
+	}
 
 	// Apply retention defaults (and the scanner.retention_days back-compat
 	// fallback for scan_results) before validation.

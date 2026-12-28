@@ -164,6 +164,11 @@ jobs:
           name: frontend-dist
           path: web/dist
       - run: go vet ./...
+      # fnOS native package contract: install wizard's IPv6 switch must reach
+      # STEWARD_LISTEN_HOST (default 0.0.0.0 -> tcp4) and the generated config.
+      # Guards against the public-IPv6 exposure fnOS store review rejected.
+      - name: Check fnOS IPv6 bind wiring
+        run: bash tests/fnos-listen-bind.sh
       # Unprivileged ICMP ping sockets for the probeext tracer tests (#719):
       # ubuntu runners ship ping_group_range "1 0" (root-only); the product's
       # installers open the same range on target hosts (deploy postinst /

@@ -253,7 +253,7 @@ func serveHTTP(cfg *config.Config, db *sql.DB, stop <-chan struct{}) error {
 	serverErr := make(chan error, 2)
 	go func() {
 		slog.Info("listening", "address", addr)
-		serverErr <- listenAndServeWithRetry(srv)
+		serverErr <- serveWithRetry(srv, config.ListenNetwork(addr), addr)
 	}()
 
 	// fnOS unified gateway (optional): a second listener on a Unix socket.
@@ -493,9 +493,23 @@ var (
 )
 
 func listenAndServeWithRetry(srv *http.Server) error {
+	return serveWithRetry(srv, "tcp", srv.Addr)
+}
+
+// serveWithRetry binds the listener explicitly with the socket family chosen by
+// config.ListenNetwork, then serves on it. http.Server.ListenAndServe always
+// uses "tcp", which turns 0.0.0.0 into a dual-stack [::] socket on Linux — the
+// public IPv6 exposure fnOS store review rejected on MiBeeNvr 0.17.
+func serveWithRetry(srv *http.Server, network, addr string) error {
 	deadline := time.Now().Add(bindRetryWindow)
 	for {
-		err := srv.ListenAndServe()
+		var err error
+		ln, lerr := net.Listen(network, addr)
+		if lerr == nil {
+			err = srv.Serve(ln)
+		} else {
+			err = lerr
+		}
 		if err == http.ErrServerClosed {
 			return err
 		}
@@ -508,11 +522,11 @@ func listenAndServeWithRetry(srv *http.Server) error {
 			return err
 		}
 		if time.Now().After(deadline) {
-			slog.Error("server: bind retry deadline exceeded", "addr", srv.Addr, "error", err)
+			slog.Error("server: bind retry deadline exceeded", "addr", addr, "error", err)
 			return err
 		}
 		slog.Warn("server: bind failed (address in use), retrying",
-			"addr", srv.Addr, "retry_in", bindRetryInterval, "error", err)
+			"addr", addr, "retry_in", bindRetryInterval, "error", err)
 		time.Sleep(bindRetryInterval)
 	}
 }

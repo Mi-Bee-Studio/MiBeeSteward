@@ -1,0 +1,18 @@
+[
+  {
+    "stepTitle": "网络与访问",
+    "items": [
+      {
+        "type": "switch",
+        "field": "wizard_ipv6",
+        "label": "公网 IPv6 监听",
+        "initValue": "false",
+        "helpText": "关闭时 Web 管理端口（8080）只监听 IPv4（推荐）。开启后同时监听 IPv6；请确保路由器和飞牛防火墙已限制公网访问。"
+      },
+      {
+        "type": "tips",
+        "helpText": "从飞牛桌面打开本应用走统一网关 SSO，无需再次输入密码；浏览器直连 http://NAS_IP:8080 使用普通登录。\n\n• 主动探测使用非特权 ICMP，飞牛默认禁用后会出现 doctor 预检提示，修复方法见包内 README。"
+      }
+    ]
+  }
+]
