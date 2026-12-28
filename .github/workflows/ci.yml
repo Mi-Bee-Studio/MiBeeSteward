@@ -7,7 +7,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   # Build the frontend once, then share the produced web/dist/ as an artifact.
@@ -15,9 +15,10 @@ jobs:
   # test job consume it, so neither has to rebuild independently.
   build-frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -41,6 +42,7 @@ jobs:
   # sqlc-verify job still guards the embedded copies.
   agent-rs:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       # Toolchain comes from agent-rs/rust-toolchain.toml (pinned 1.99.1):
@@ -56,6 +58,7 @@ jobs:
             ~/.cargo/git
             agent-rs/target
           key: agent-rs-${{ runner.os }}-cargo-${{ hashFiles('agent-rs/Cargo.lock') }}
+          restore-keys: agent-rs-${{ runner.os }}-cargo-
       - name: Sync embedded assets (test fixtures read configs/)
         run: make sync-agent-rs-assets
       - name: cargo test
@@ -86,6 +89,7 @@ jobs:
   # up (make coverage-agent-rs-bump re-pins).
   agent-rs-coverage:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       # Pinned to match agent-rs/rust-toolchain.toml: rustc 1.100.0 changed
@@ -103,6 +107,7 @@ jobs:
             ~/.cargo/git
             agent-rs/target
           key: agent-rs-cov-${{ runner.os }}-cargo-${{ hashFiles('agent-rs/Cargo.lock') }}
+          restore-keys: agent-rs-${{ runner.os }}-cargo-
       - name: Install cargo-llvm-cov
         run: cargo install cargo-llvm-cov --locked
       - name: Sync embedded assets (test fixtures read configs/)
@@ -117,9 +122,10 @@ jobs:
   # center build with all three tags.
   optional-tags:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
@@ -141,42 +147,31 @@ jobs:
         run: |
           grep -q -- '-tags WITH_EBPF' internal/service/scannerv2/ebpf/observer_real.go             || { echo '::error::go:generate directive lost -tags WITH_EBPF'; exit 1; }
           test ! -f internal/service/scannerv2/ebpf/tcingress_bpfel.go             || { echo '::error::generated eBPF artifacts must never be committed'; exit 1; }
-          sudo apt-get update -qq && sudo apt-get install -y -qq clang llvm >/dev/null
+          command -v clang >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq clang llvm >/dev/null; }
           mkdir -p web/dist && echo '<!doctype html>' > web/dist/index.html
           go generate -tags WITH_EBPF ./internal/service/scannerv2/ebpf/
           CGO_ENABLED=0 go build ./...                       # default: no ELF leak
           CGO_ENABLED=0 go build -tags WITH_EBPF ./cmd/server/  # tagged: links the loader
           rm -f internal/service/scannerv2/ebpf/tcingress_*
 
-  go:
-    needs: build-frontend
+  # Static Go gates split off from the long -race coverage job so they run in
+  # parallel from t=0 (stub web/dist is enough for go:embed / vet / lint).
+  go-static:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
-      # web/dist/ is gitignored (a build artifact) but go:embed all:dist
-      # requires it at compile time — restore the frontend build here.
-      - uses: actions/download-artifact@v8
-        with:
-          name: frontend-dist
-          path: web/dist
+      - run: mkdir -p web/dist && echo '<!doctype html>' > web/dist/index.html
       - run: go vet ./...
       # fnOS native package contract: install wizard's IPv6 switch must reach
       # STEWARD_LISTEN_HOST (default 0.0.0.0 -> tcp4) and the generated config.
       # Guards against the public-IPv6 exposure fnOS store review rejected.
       - name: Check fnOS IPv6 bind wiring
         run: bash tests/fnos-listen-bind.sh
-      # Unprivileged ICMP ping sockets for the probeext tracer tests (#719):
-      # ubuntu runners ship ping_group_range "1 0" (root-only); the product's
-      # installers open the same range on target hosts (deploy postinst /
-      # OpenWrt install.sh), so this mirrors a deployed host, not a special
-      # CI privilege. Without it the ICMP loopback tests skip and the
-      # coverage ratchet loses the whole ICMP tracer block.
-      - name: Open net.ipv4.ping_group_range
-        run: sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
       - name: Generated Go API client drift check (#274)
         run: |
           make gen-api-go
@@ -190,6 +185,38 @@ jobs:
           # golangci-lint v2 requires golangci-lint-action v7+.
           # Pin to an explicit version — the action rejects ranges like 'v2.x'.
           version: v2.16.0
+
+  go:
+    needs: build-frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      # setup-go caches the module cache; an explicit GOCACHE cache avoids
+      # recompiling the -race standard library + dependencies on every run.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/go-build
+          key: go-build-${{ runner.os }}-race-${{ hashFiles('go.sum', '**/*.go') }}
+          restore-keys: go-build-${{ runner.os }}-race-
+      # web/dist/ is gitignored (a build artifact) but go:embed all:dist
+      # requires it at compile time — restore the frontend build here.
+      - uses: actions/download-artifact@v8
+        with:
+          name: frontend-dist
+          path: web/dist
+      # Unprivileged ICMP ping sockets for the probeext tracer tests (#719):
+      # ubuntu runners ship ping_group_range "1 0" (root-only); the product's
+      # installers open the same range on target hosts (deploy postinst /
+      # OpenWrt install.sh), so this mirrors a deployed host, not a special
+      # CI privilege. Without it the ICMP loopback tests skip and the
+      # coverage ratchet loses the whole ICMP tracer block.
+      - name: Open net.ipv4.ping_group_range
+        run: sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
       # Coverage ratchet gate: cross-package profile (excludes sqlc/oapi-codegen
       # generated code — those have their own drift jobs) + a floor in
       # scripts/coverage-floor.txt that only moves up (`make coverage-bump`).
@@ -211,13 +238,14 @@ jobs:
   windows-build:
     needs: build-frontend
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       CGO_ENABLED: '0'
       GOOS: windows
       GOARCH: amd64
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
@@ -231,9 +259,10 @@ jobs:
   frontend-test:
     needs: build-frontend
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -264,6 +293,7 @@ jobs:
   # drift fails CI instead of a user's first install.
   helm-lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: azure/setup-helm@v5
@@ -278,11 +308,12 @@ jobs:
         run: bash scripts/check-helm.sh
   sqlc-verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - name: Backup wrapper contract
         run: bash scripts/test-backup-wrapper.sh
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Install sqlc
@@ -316,11 +347,12 @@ jobs:
   # to keep CI fast; the release workflow does the full multi-arch build.
   docker-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - name: Build image (no push)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64
@@ -329,6 +361,8 @@ jobs:
           tags: mibee-steward:ci
           build-args: |
             BUILD_TAGS=
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
       - name: Smoke-test the built image
         run: |
           # Boot it, wait for /health, then shut down. Confirms the binary
@@ -382,13 +416,14 @@ jobs:
   # ipk via mkipk.sh — the exact pipeline a release artifact goes through.
   openwrt:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -450,9 +485,10 @@ jobs:
   # CI tool in this repo (sqlc v1.31.1, golangci-lint v2.12.2).
   docs:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - name: markdownlint (MD040 fenced-code-language)
