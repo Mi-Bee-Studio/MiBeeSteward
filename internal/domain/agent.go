@@ -30,9 +30,12 @@ type CreateAgentTokenRequest struct {
 // stored hash (never the plaintext). The plaintext is returned ONLY in
 // AgentTokenCreatedResponse at creation time, there is no way to recover it.
 type AgentTokenResponse struct {
-	ID         int64      `json:"id"`
-	AgentID    string     `json:"agent_id"`
-	NetworkID  *int64     `json:"network_id,omitempty"`
+	ID        int64  `json:"id"`
+	AgentID   string `json:"agent_id"`
+	NetworkID *int64 `json:"network_id,omitempty"`
+	// NetworkIDs lists the additional granted networks for multi-network
+	// agents (E3); empty means single-network mode using NetworkID.
+	NetworkIDs []int64    `json:"network_ids,omitempty"`
 	Name       string     `json:"name,omitempty"`
 	CreatedAt  time.Time  `json:"created_at"`
 	LastUsedAt *time.Time `json:"last_used_at,omitempty"`

@@ -211,6 +211,9 @@ func init() {
 	prometheus.MustRegister(MibeeIdentityUnknownRate)
 	prometheus.MustRegister(MibeeIdentityStaleRate)
 	prometheus.MustRegister(MibeeIdentityEvidenceCoverage)
+	prometheus.MustRegister(MibeeWorkerTicksTotal)
+	prometheus.MustRegister(MibeeWorkerTickDurationSeconds)
+	prometheus.MustRegister(MibeeWorkerLastTickTimestampSeconds)
 }
 
 // RefreshScannerTaskGauges recomputes mibee_scanner_tasks_total{status} from

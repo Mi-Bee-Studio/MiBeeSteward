@@ -34,6 +34,7 @@ import (
 	"mibee-steward/internal/dbopen"
 	"mibee-steward/internal/domain"
 	"mibee-steward/internal/service"
+	"mibee-steward/internal/service/agentnetworks"
 	"mibee-steward/internal/service/agentwatch"
 	"mibee-steward/internal/service/archive"
 	"mibee-steward/internal/service/copilot"
@@ -1120,8 +1121,15 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	// (admin-only capability). The ingestion endpoint (/agents/report below)
 	// authenticates via RequireAgentToken against this table; this block is the
 	// management surface.
+	agentNetworkStore := agentnetworks.NewStore(dbConn)
+	if err := agentnetworks.EnsureSchema(context.Background(), dbConn); err != nil {
+		slog.Warn("multi-network agent grants unavailable; continuing single-network", "error", err)
+		agentNetworkStore = nil
+	}
+	middleware.SetAgentNetworkStore(agentNetworkStore)
 	agentAdminHandler := handler.NewAgentAdminHandler(scanQueries, service.NewAgentTokenService(scanQueries))
-	registerAgentTokenRoutes(r, agentAdminHandler)
+	agentAdminHandler.SetNetworkStore(agentNetworkStore)
+	registerAgentTokenRoutes(r, agentAdminHandler, handler.NewAgentNetworksHandler(agentNetworkStore))
 
 	// --- Agent ingestion (distributed phase) ---
 	// The report endpoint is the center-side counterpart to an agent's reporter:
@@ -1133,6 +1141,7 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	// regimes don't interfere. agentCmdSvc is constructed above (before the
 	// scheduler) so the ScanFunc dispatcher can share the same instance.
 	agentReportHandler := handler.NewAgentReportHandler(scanRunner, scanQueries, dbConn, agentCmdSvc)
+	agentReportHandler.SetNetworkStore(agentNetworkStore)
 	agentCommandHandler := handler.NewAgentCommandHandler(scanQueries, agentCmdSvc, auditRepo)
 	if wakeSvc != nil {
 		agentCommandHandler.SetWakeObserver(wakeSvc)

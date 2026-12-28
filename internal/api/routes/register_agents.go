@@ -18,13 +18,17 @@ import (
 )
 
 // registerAgentTokenRoutes registers /api/v1/agents/tokens.
-func registerAgentTokenRoutes(r chi.Router, agentAdminHandler *handler.AgentAdminHandler) {
+func registerAgentTokenRoutes(r chi.Router, agentAdminHandler *handler.AgentAdminHandler, networksHandler *handler.AgentNetworksHandler) {
 	r.Route("/api/v1/agents/tokens", func(r chi.Router) {
 		r.Use(middleware.RequireCapability(domain.CapAgentManage))
 		r.Post("/", agentAdminHandler.Create)
 		r.Get("/", agentAdminHandler.List)
 		r.Post("/{id}/revoke", agentAdminHandler.Revoke)
 		r.Delete("/{id}", agentAdminHandler.Delete)
+		// Multi-network grants (E3): one agent token may collect for several
+		// networks; CIDR attribution routes each reported host to its network.
+		r.Get("/{id}/networks", networksHandler.Get)
+		r.Put("/{id}/networks", networksHandler.Put)
 	})
 }
 

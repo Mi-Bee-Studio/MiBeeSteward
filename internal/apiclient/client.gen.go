@@ -2614,8 +2614,11 @@ type AgentToken struct {
 	Name       *string    `json:"name,omitempty"`
 
 	// NetworkId Absent when unbound
-	NetworkId *int64     `json:"network_id,omitempty"`
-	RevokedAt *time.Time `json:"revoked_at,omitempty"`
+	NetworkId *int64 `json:"network_id,omitempty"`
+
+	// NetworkIds Additional granted networks (E3)
+	NetworkIds *[]int64   `json:"network_ids,omitempty"`
+	RevokedAt  *time.Time `json:"revoked_at,omitempty"`
 }
 
 // AgentTokenList defines model for AgentTokenList.
@@ -5227,6 +5230,11 @@ type PostAgentsPathReportJSONBody struct {
 	Paths []AgentPathSample `json:"paths"`
 }
 
+// PutAgentsTokensIdNetworksJSONBody defines parameters for PutAgentsTokensIdNetworks.
+type PutAgentsTokensIdNetworksJSONBody struct {
+	NetworkIds []int64 `json:"network_ids"`
+}
+
 // GetArchiveParams defines parameters for GetArchive.
 type GetArchiveParams struct {
 	// Limit Page size (absent/0 → endpoint default; malformed or negative → 400; over-max clamps)
@@ -5767,6 +5775,9 @@ type PostAgentsEgressReportJSONRequestBody PostAgentsEgressReportJSONBody
 
 // PostAgentsPathReportJSONRequestBody defines body for PostAgentsPathReport for application/json ContentType.
 type PostAgentsPathReportJSONRequestBody PostAgentsPathReportJSONBody
+
+// PutAgentsTokensIdNetworksJSONRequestBody defines body for PutAgentsTokensIdNetworks for application/json ContentType.
+type PutAgentsTokensIdNetworksJSONRequestBody PutAgentsTokensIdNetworksJSONBody
 
 // PostAuth2faVerifyJSONRequestBody defines body for PostAuth2faVerify for application/json ContentType.
 type PostAuth2faVerifyJSONRequestBody PostAuth2faVerifyJSONBody
@@ -6488,6 +6499,29 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /agents/tokens/{id} (the `DeleteAgentsTokensId` operationId).
 	DeleteAgentsTokensId(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAgentsTokensIdNetworks Granted networks of an agent token (multi-network agent, E3)
+	//
+	// Corresponds with GET /agents/tokens/{id}/networks (the `GetAgentsTokensIdNetworks` operationId).
+	GetAgentsTokensIdNetworks(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutAgentsTokensIdNetworksWithBody Replace granted networks of an agent token (additive, no restart)
+	//
+	// Declares which networks one agent may collect for. Reported hosts are attributed to the most specific granted CIDR; hosts matching no grant stay on the token's primary network_id. Empty list returns to single-network mode.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /agents/tokens/{id}/networks (the `PutAgentsTokensIdNetworks` operationId).
+	PutAgentsTokensIdNetworksWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutAgentsTokensIdNetworks Replace granted networks of an agent token (additive, no restart)
+	//
+	// Declares which networks one agent may collect for. Reported hosts are attributed to the most specific granted CIDR; hosts matching no grant stay on the token's primary network_id. Empty list returns to single-network mode.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /agents/tokens/{id}/networks (the `PutAgentsTokensIdNetworks` operationId).
+	PutAgentsTokensIdNetworks(ctx context.Context, id Id, body PutAgentsTokensIdNetworksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostAgentsTokensIdRevoke Soft-revoke (keeps the audit trail)
 	//
@@ -8079,6 +8113,59 @@ func (c *Client) PostAgentsTokens(ctx context.Context, reqEditors ...RequestEdit
 // Corresponds with DELETE /agents/tokens/{id} (the `DeleteAgentsTokensId` operationId).
 func (c *Client) DeleteAgentsTokensId(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteAgentsTokensIdRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAgentsTokensIdNetworks Granted networks of an agent token (multi-network agent, E3)
+//
+// Corresponds with GET /agents/tokens/{id}/networks (the `GetAgentsTokensIdNetworks` operationId).
+func (c *Client) GetAgentsTokensIdNetworks(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAgentsTokensIdNetworksRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutAgentsTokensIdNetworksWithBody Replace granted networks of an agent token (additive, no restart)
+//
+// Declares which networks one agent may collect for. Reported hosts are attributed to the most specific granted CIDR; hosts matching no grant stay on the token's primary network_id. Empty list returns to single-network mode.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /agents/tokens/{id}/networks (the `PutAgentsTokensIdNetworks` operationId).
+func (c *Client) PutAgentsTokensIdNetworksWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutAgentsTokensIdNetworksRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutAgentsTokensIdNetworks Replace granted networks of an agent token (additive, no restart)
+//
+// Declares which networks one agent may collect for. Reported hosts are attributed to the most specific granted CIDR; hosts matching no grant stay on the token's primary network_id. Empty list returns to single-network mode.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /agents/tokens/{id}/networks (the `PutAgentsTokensIdNetworks` operationId).
+func (c *Client) PutAgentsTokensIdNetworks(ctx context.Context, id Id, body PutAgentsTokensIdNetworksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutAgentsTokensIdNetworksRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12305,6 +12392,87 @@ func NewDeleteAgentsTokensIdRequest(server string, id Id) (*http.Request, error)
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetAgentsTokensIdNetworksRequest constructs an http.Request for the GetAgentsTokensIdNetworks method
+func NewGetAgentsTokensIdNetworksRequest(server string, id Id) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/agents/tokens/%s/networks", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutAgentsTokensIdNetworksRequest calls the generic PutAgentsTokensIdNetworks builder with application/json body
+func NewPutAgentsTokensIdNetworksRequest(server string, id Id, body PutAgentsTokensIdNetworksJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutAgentsTokensIdNetworksRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPutAgentsTokensIdNetworksRequestWithBody constructs an http.Request for the PutAgentsTokensIdNetworks method, with any body, and a specified content type
+func NewPutAgentsTokensIdNetworksRequestWithBody(server string, id Id, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/agents/tokens/%s/networks", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -21475,6 +21643,31 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /agents/tokens/{id} (the `DeleteAgentsTokensId` operationId).
 	DeleteAgentsTokensIdWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*DeleteAgentsTokensIdResponse, error)
 
+	// GetAgentsTokensIdNetworksWithResponse Granted networks of an agent token (multi-network agent, E3)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /agents/tokens/{id}/networks (the `GetAgentsTokensIdNetworks` operationId).
+	GetAgentsTokensIdNetworksWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*GetAgentsTokensIdNetworksResponse, error)
+
+	// PutAgentsTokensIdNetworksWithBodyWithResponse Replace granted networks of an agent token (additive, no restart)
+	//
+	// Declares which networks one agent may collect for. Reported hosts are attributed to the most specific granted CIDR; hosts matching no grant stay on the token's primary network_id. Empty list returns to single-network mode.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /agents/tokens/{id}/networks (the `PutAgentsTokensIdNetworks` operationId).
+	PutAgentsTokensIdNetworksWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutAgentsTokensIdNetworksResponse, error)
+
+	// PutAgentsTokensIdNetworksWithResponse Replace granted networks of an agent token (additive, no restart)
+	//
+	// Declares which networks one agent may collect for. Reported hosts are attributed to the most specific granted CIDR; hosts matching no grant stay on the token's primary network_id. Empty list returns to single-network mode.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /agents/tokens/{id}/networks (the `PutAgentsTokensIdNetworks` operationId).
+	PutAgentsTokensIdNetworksWithResponse(ctx context.Context, id Id, body PutAgentsTokensIdNetworksJSONRequestBody, reqEditors ...RequestEditorFn) (*PutAgentsTokensIdNetworksResponse, error)
+
 	// PostAgentsTokensIdRevokeWithResponse Soft-revoke (keeps the audit trail)
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -23689,6 +23882,89 @@ func (r DeleteAgentsTokensIdResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteAgentsTokensIdResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAgentsTokensIdNetworksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		NetworkIds []int64 `json:"network_ids"`
+		TokenId    int64   `json:"token_id"`
+		Total      int     `json:"total"`
+	}
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAgentsTokensIdNetworksResponse) GetJSON200() *struct {
+	NetworkIds []int64 `json:"network_ids"`
+	TokenId    int64   `json:"token_id"`
+	Total      int     `json:"total"`
+} {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAgentsTokensIdNetworksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAgentsTokensIdNetworksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAgentsTokensIdNetworksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAgentsTokensIdNetworksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutAgentsTokensIdNetworksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r PutAgentsTokensIdNetworksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutAgentsTokensIdNetworksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutAgentsTokensIdNetworksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutAgentsTokensIdNetworksResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -33180,6 +33456,49 @@ func (c *ClientWithResponses) DeleteAgentsTokensIdWithResponse(ctx context.Conte
 	return ParseDeleteAgentsTokensIdResponse(rsp)
 }
 
+// GetAgentsTokensIdNetworksWithResponse Granted networks of an agent token (multi-network agent, E3)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /agents/tokens/{id}/networks (the `GetAgentsTokensIdNetworks` operationId).
+func (c *ClientWithResponses) GetAgentsTokensIdNetworksWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*GetAgentsTokensIdNetworksResponse, error) {
+	rsp, err := c.GetAgentsTokensIdNetworks(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAgentsTokensIdNetworksResponse(rsp)
+}
+
+// PutAgentsTokensIdNetworksWithBodyWithResponse Replace granted networks of an agent token (additive, no restart)
+//
+// Declares which networks one agent may collect for. Reported hosts are attributed to the most specific granted CIDR; hosts matching no grant stay on the token's primary network_id. Empty list returns to single-network mode.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /agents/tokens/{id}/networks (the `PutAgentsTokensIdNetworks` operationId).
+func (c *ClientWithResponses) PutAgentsTokensIdNetworksWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutAgentsTokensIdNetworksResponse, error) {
+	rsp, err := c.PutAgentsTokensIdNetworksWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutAgentsTokensIdNetworksResponse(rsp)
+}
+
+// PutAgentsTokensIdNetworksWithResponse Replace granted networks of an agent token (additive, no restart)
+//
+// Declares which networks one agent may collect for. Reported hosts are attributed to the most specific granted CIDR; hosts matching no grant stay on the token's primary network_id. Empty list returns to single-network mode.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /agents/tokens/{id}/networks (the `PutAgentsTokensIdNetworks` operationId).
+func (c *ClientWithResponses) PutAgentsTokensIdNetworksWithResponse(ctx context.Context, id Id, body PutAgentsTokensIdNetworksJSONRequestBody, reqEditors ...RequestEditorFn) (*PutAgentsTokensIdNetworksResponse, error) {
+	rsp, err := c.PutAgentsTokensIdNetworks(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutAgentsTokensIdNetworksResponse(rsp)
+}
+
 // PostAgentsTokensIdRevokeWithResponse Soft-revoke (keeps the audit trail)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -36615,6 +36934,55 @@ func ParseDeleteAgentsTokensIdResponse(rsp *http.Response) (*DeleteAgentsTokensI
 	}
 
 	response := &DeleteAgentsTokensIdResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetAgentsTokensIdNetworksResponse parses an HTTP response from a GetAgentsTokensIdNetworksWithResponse call
+func ParseGetAgentsTokensIdNetworksResponse(rsp *http.Response) (*GetAgentsTokensIdNetworksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAgentsTokensIdNetworksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			NetworkIds []int64 `json:"network_ids"`
+			TokenId    int64   `json:"token_id"`
+			Total      int     `json:"total"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParsePutAgentsTokensIdNetworksResponse parses an HTTP response from a PutAgentsTokensIdNetworksWithResponse call
+func ParsePutAgentsTokensIdNetworksResponse(rsp *http.Response) (*PutAgentsTokensIdNetworksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutAgentsTokensIdNetworksResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

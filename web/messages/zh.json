@@ -656,6 +656,8 @@
 		"Expand": "展开",
 		"Collapse": "折叠",
 		"Select Row": "选择 {name}",
+		"Toggle Setting": "切换 {name}",
+		"Load More": "加载更多",
 		"unsaved_changes": "未保存的更改",
 		"unsaved_changes_desc": "您有未保存的更改。确定要关闭吗？",
 		"discard": "放弃",
@@ -1400,6 +1402,8 @@
 	"agents": {
 		"Title": "采集器管理",
 		"Compatibility Title": "集群一致性",
+		"Extra Networks": "额外采集网段",
+		"Extra Networks Desc": "一个采集器可同时负责多个网段，按授权 CIDR 将上报设备归属到对应网段。",
 		"Compatibility Desc": "中心版本、schema 与采集器上报鲜活度 / 指纹库漂移（仅作一致性提示，非告警）。",
 		"Compatibility Healthy": "所有采集器状态一致",
 		"Compatibility Warnings": "{count} 个采集器需要关注",

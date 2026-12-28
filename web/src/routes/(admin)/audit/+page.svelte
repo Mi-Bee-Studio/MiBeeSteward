@@ -347,8 +347,8 @@
 		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
 			<!-- User filter -->
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m["audit.User"]()}</label>
-				<select
+				<label class="block text-xs text-text-muted mb-1" for="fld-src-routes--admin--audit--page-svelte-1">{m["audit.User"]()}</label>
+				<select id="fld-src-routes--admin--audit--page-svelte-1"
 					bind:value={filterUser}
 					class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
 						focus:border-primary focus:outline-none"
@@ -362,8 +362,8 @@
 
 			<!-- Action filter -->
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m["audit.Action"]()}</label>
-				<select
+				<label class="block text-xs text-text-muted mb-1" for="fld-src-routes--admin--audit--page-svelte-2">{m["audit.Action"]()}</label>
+				<select id="fld-src-routes--admin--audit--page-svelte-2"
 					bind:value={filterAction}
 					class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
 						focus:border-primary focus:outline-none"
@@ -377,8 +377,8 @@
 
 			<!-- Resource Type filter -->
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m["audit.Resource Type"]()}</label>
-				<select
+				<label class="block text-xs text-text-muted mb-1" for="fld-src-routes--admin--audit--page-svelte-3">{m["audit.Resource Type"]()}</label>
+				<select id="fld-src-routes--admin--audit--page-svelte-3"
 					bind:value={filterResourceType}
 					class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
 						focus:border-primary focus:outline-none"
@@ -392,8 +392,8 @@
 
 			<!-- Date From -->
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m["audit.Date From"]()}</label>
-				<input
+				<label class="block text-xs text-text-muted mb-1" for="fld-src-routes--admin--audit--page-svelte-4">{m["audit.Date From"]()}</label>
+				<input id="fld-src-routes--admin--audit--page-svelte-4"
 					type="date"
 					bind:value={filterDateFrom}
 					class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
@@ -403,8 +403,8 @@
 
 			<!-- Date To -->
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m["audit.Date To"]()}</label>
-				<input
+				<label class="block text-xs text-text-muted mb-1" for="fld-src-routes--admin--audit--page-svelte-5">{m["audit.Date To"]()}</label>
+				<input id="fld-src-routes--admin--audit--page-svelte-5"
 					type="date"
 					bind:value={filterDateTo}
 					class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text

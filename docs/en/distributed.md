@@ -293,3 +293,11 @@ link points are a phase-2 candidate (the presence/interconnect facts from
 - [Standalone Deployment](deployment.md), single-network scenarios that don't need distribution
 - [OpenWrt Deployment](openwrt.md), Form B is the router variant of the distributed agent
 - [Configuration Reference](configuration.md), all agent and center config options
+
+## General Multi-Network Agent Ownership (E3)
+
+One agent can declaratively collect for **several networks** without running one agent instance per interface/segment:
+
+- **Grant model**: `agent_tokens.network_id` remains the primary network (fully backward-compatible for single-network agents); the additive table `agent_token_networks` stores all networks granted to a token (installed on startup with `CREATE TABLE IF NOT EXISTS`, no SchemaVersion bump).
+- **Management API**: admins call `GET /api/v1/agents/tokens/{id}/networks` and `PUT /api/v1/agents/tokens/{id}/networks` with `{ "network_ids": [1, 2] }` to replace the grant set; an empty list returns to single-network mode. `GET /api/v1/agents/tokens` also includes `network_ids` per token. The Agents page create-token form lets you check additional networks and displays `primary +N` in the list.
+- **Report attribution**: each reported host is attributed by **longest-prefix CIDR match** over the granted networks (e.g. `/24` beats `/16`); hosts matching no grant stay on the primary network. Attribution is derived from the authenticated token, never from the request body, preserving the existing anti-spoofing boundary.

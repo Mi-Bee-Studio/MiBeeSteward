@@ -849,8 +849,8 @@
 	<form onsubmit={handleSubmit} class="space-y-4">
 		<!-- Name -->
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m["notifications.Channel Name"]()} *</label>
-			<input
+			<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-1">{m["notifications.Channel Name"]()} *</label>
+			<input id="fld-nts-settings-NotificationSettings-svelte-1"
 				bind:value={formName}
 				required
 				class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
@@ -860,8 +860,8 @@
 
 		<!-- Type -->
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m["notifications.Channel Type"]()}</label>
-			<select
+			<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-2">{m["notifications.Channel Type"]()}</label>
+			<select id="fld-nts-settings-NotificationSettings-svelte-2"
 				bind:value={formType}
 				disabled={!!editingChannel}
 				class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
@@ -879,8 +879,8 @@
 		<!-- URL field shared by webhook + the chat-platform bot webhooks -->
 		{#if urlFormTypes.includes(formType)}
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m["notifications.Webhook URL"]()} *</label>
-				<input
+				<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-3">{m["notifications.Webhook URL"]()} *</label>
+				<input id="fld-nts-settings-NotificationSettings-svelte-3"
 					bind:value={formUrl}
 					type="url"
 					required
@@ -903,8 +903,8 @@
 		<!-- Webhook payload format: raw Steward JSON vs standardized alert envelope -->
 		{#if formType === 'webhook'}
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m["notifications.Payload Format"]()}</label>
-				<select
+				<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-4">{m["notifications.Payload Format"]()}</label>
+				<select id="fld-nts-settings-NotificationSettings-svelte-4"
 					bind:value={formWebhookFormat}
 					class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
 						focus:border-primary focus:outline-none transition-colors"
@@ -916,8 +916,8 @@
 			</div>
 			{#if formWebhookFormat === 'alert'}
 				<div>
-					<label class="block text-xs text-text-muted mb-1">{m["notifications.Alert Source"]()}</label>
-					<input
+					<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-5">{m["notifications.Alert Source"]()}</label>
+					<input id="fld-nts-settings-NotificationSettings-svelte-5"
 						bind:value={formAlertSource}
 						type="text"
 						placeholder={m["notifications.Alert Source Placeholder"]()}
@@ -932,8 +932,8 @@
 		<!-- Feishu sign secret (optional) -->
 		{#if formType === 'feishu'}
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m["notifications.Sign Secret"]()}</label>
-				<input
+				<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-6">{m["notifications.Sign Secret"]()}</label>
+				<input id="fld-nts-settings-NotificationSettings-svelte-6"
 					bind:value={formFeishuSecret}
 					type="password"
 					autocomplete="off"
@@ -947,8 +947,8 @@
 		<!-- Discord bot username override (optional) -->
 		{#if formType === 'discord'}
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m["notifications.Bot Username"]()}</label>
-				<input
+				<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-7">{m["notifications.Bot Username"]()}</label>
+				<input id="fld-nts-settings-NotificationSettings-svelte-7"
 					bind:value={formDiscordUsername}
 					type="text"
 					placeholder="MiBee Steward"
@@ -961,8 +961,8 @@
 		<!-- Telegram bot credentials -->
 		{#if formType === 'telegram'}
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m["notifications.Bot Token"]()} *</label>
-				<input
+				<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-8">{m["notifications.Bot Token"]()} *</label>
+				<input id="fld-nts-settings-NotificationSettings-svelte-8"
 					bind:value={formTelegramBotToken}
 					type="password"
 					autocomplete="off"
@@ -982,8 +982,8 @@
 				{/if}
 			</div>
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m["notifications.Chat ID"]()} *</label>
-				<input
+				<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-9">{m["notifications.Chat ID"]()} *</label>
+				<input id="fld-nts-settings-NotificationSettings-svelte-9"
 					bind:value={formTelegramChatID}
 					type="text"
 					required
@@ -1007,7 +1007,7 @@
 		{#if formType === 'webhook'}
 			<div>
 				<div class="flex items-center justify-between mb-1">
-					<label class="text-xs text-text-muted">{m["notifications.Headers"]()}</label>
+					<span class="text-xs text-text-muted">{m["notifications.Headers"]()}</span>
 					<button type="button" onclick={addHeaderRow}
 						class="text-xs text-primary hover:underline">{m['notifications.Add Header']()}</button>
 				</div>
@@ -1038,8 +1038,8 @@
 		{#if formType === 'email'}
 			<div class="grid grid-cols-2 gap-3">
 				<div>
-					<label class="block text-xs text-text-muted mb-1">{m["notifications.SMTP Host"]()} *</label>
-					<input
+					<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-10">{m["notifications.SMTP Host"]()} *</label>
+					<input id="fld-nts-settings-NotificationSettings-svelte-10"
 						bind:value={formSmtpHost}
 						required
 						onblur={() => {
@@ -1056,8 +1056,8 @@
 					{/if}
 				</div>
 				<div>
-					<label class="block text-xs text-text-muted mb-1">{m["notifications.SMTP Port"]()}</label>
-					<input
+					<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-11">{m["notifications.SMTP Port"]()}</label>
+					<input id="fld-nts-settings-NotificationSettings-svelte-11"
 						bind:value={formSmtpPort}
 						type="number"
 						min="1"
@@ -1068,16 +1068,16 @@
 				</div>
 			</div>
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m["notifications.SMTP Username"]()}</label>
-				<input
+				<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-12">{m["notifications.SMTP Username"]()}</label>
+				<input id="fld-nts-settings-NotificationSettings-svelte-12"
 					bind:value={formSmtpUsername}
 					class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
 						focus:outline-none focus:border-primary transition-colors"
 				/>
 			</div>
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m["notifications.SMTP Password"]()}</label>
-				<input
+				<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-13">{m["notifications.SMTP Password"]()}</label>
+				<input id="fld-nts-settings-NotificationSettings-svelte-13"
 					bind:value={formSmtpPassword}
 					type="password"
 					placeholder={editingChannel ? '*****' : ''}
@@ -1089,8 +1089,8 @@
 				{/if}
 			</div>
 			<div>
-					<label class="block text-xs text-text-muted mb-1">{m["notifications.From Address"]()} *</label>
-					<input
+					<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-14">{m["notifications.From Address"]()} *</label>
+					<input id="fld-nts-settings-NotificationSettings-svelte-14"
 						bind:value={formFromAddress}
 						type="email"
 						required
@@ -1108,8 +1108,8 @@
 					{/if}
 				</div>
 				<div>
-					<label class="block text-xs text-text-muted mb-1">{m["notifications.To Address"]()} *</label>
-					<input
+					<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-15">{m["notifications.To Address"]()} *</label>
+					<input id="fld-nts-settings-NotificationSettings-svelte-15"
 						bind:value={formToAddress}
 						type="email"
 						required
@@ -1129,14 +1129,14 @@
 		{/if}
 
 		<!-- Enabled -->
-		<div class="flex items-center gap-2">
+		<label class="flex items-center gap-2 text-sm text-text">
 			<input
 				type="checkbox"
 				bind:checked={formEnabled}
 				class="w-4 h-4 rounded border-border accent-[var(--color-primary)]"
 			/>
-			<label class="text-sm text-text">{m["notifications.Enabled"]()}</label>
-		</div>
+			{m["notifications.Enabled"]()}
+		</label>
 
 		<!-- Actions -->
 		<div class="flex gap-3 pt-2">
@@ -1177,14 +1177,14 @@
 	<form onsubmit={handleRuleSubmit} class="space-y-4">
 		<!-- Name -->
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m["notifications.Rule Name"]()} *</label>
-			<input bind:value={ruleName} required class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:outline-none focus:border-primary transition-colors" />
+			<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-16">{m["notifications.Rule Name"]()} *</label>
+			<input id="fld-nts-settings-NotificationSettings-svelte-16" bind:value={ruleName} required class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:outline-none focus:border-primary transition-colors" />
 		</div>
 
 		<!-- Event type -->
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m["notifications.Event Type"]()}</label>
-			<select bind:value={ruleEventType} class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:border-primary focus:outline-none">
+			<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-17">{m["notifications.Event Type"]()}</label>
+			<select id="fld-nts-settings-NotificationSettings-svelte-17" bind:value={ruleEventType} class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:border-primary focus:outline-none">
 				<option value="device_lost">{m["notifications.Event Device Lost"]()}</option>
 				<option value="speaks_with_new">{m["notifications.Event Speaks With New"]()}</option>
 				<option value="listen_port_added">{m["notifications.Event Listen Port Added"]()}</option>
@@ -1202,8 +1202,8 @@
 
 		<!-- Scope -->
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m["notifications.Scope"]()}</label>
-			<select bind:value={ruleScopeType} class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:border-primary focus:outline-none">
+			<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-18">{m["notifications.Scope"]()}</label>
+			<select id="fld-nts-settings-NotificationSettings-svelte-18" bind:value={ruleScopeType} class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:border-primary focus:outline-none">
 				<option value="all">{m["notifications.Scope All"]()}</option>
 				<option value="network">{m["notifications.Scope Network"]()}</option>
 				<option value="device">{m["notifications.Scope Device"]()}</option>
@@ -1211,8 +1211,8 @@
 		</div>
 		{#if ruleScopeType === 'network'}
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m["notifications.Select Network"]()}</label>
-				<select bind:value={ruleScopeNetworkId} class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:border-primary focus:outline-none {ruleFieldErrors.scope_network_id ? '!border-error' : ''}">
+				<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-19">{m["notifications.Select Network"]()}</label>
+				<select id="fld-nts-settings-NotificationSettings-svelte-19" bind:value={ruleScopeNetworkId} class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:border-primary focus:outline-none {ruleFieldErrors.scope_network_id ? '!border-error' : ''}">
 					<option value={null}>{m["notifications.Select Network"]()}</option>
 					{#each networks as n}
 						<option value={n.id}>{n.name} ({n.cidr})</option>
@@ -1223,8 +1223,8 @@
 		{/if}
 		{#if ruleScopeType === 'device'}
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m["notifications.Select Device"]()}</label>
-				<select bind:value={ruleScopeDeviceUuid} class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:border-primary focus:outline-none {ruleFieldErrors.scope_device_uuid ? '!border-error' : ''}">
+				<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-20">{m["notifications.Select Device"]()}</label>
+				<select id="fld-nts-settings-NotificationSettings-svelte-20" bind:value={ruleScopeDeviceUuid} class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:border-primary focus:outline-none {ruleFieldErrors.scope_device_uuid ? '!border-error' : ''}">
 					<option value="">{m["notifications.Select Device"]()}</option>
 					{#each devices as d}
 						<option value={d.device_uuid}>{d.name || d.ip_address} ({d.ip_address})</option>
@@ -1236,8 +1236,8 @@
 
 		<!-- Channel -->
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m["notifications.Channel"]()} *</label>
-			<select bind:value={ruleChannelId} class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:border-primary focus:outline-none {ruleFieldErrors.channel_id ? '!border-error' : ''}">
+			<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-21">{m["notifications.Channel"]()} *</label>
+			<select id="fld-nts-settings-NotificationSettings-svelte-21" bind:value={ruleChannelId} class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:border-primary focus:outline-none {ruleFieldErrors.channel_id ? '!border-error' : ''}">
 				<option value={null}>{m["notifications.Select Channel"]()}</option>
 				{#each channels as c}
 					<option value={c.id}>{c.name} ({c.type})</option>
@@ -1248,8 +1248,8 @@
 
 		<!-- Cooldown -->
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m["notifications.Cooldown Minutes"]()} *</label>
-			<input bind:value={ruleCooldown} type="number" min="1" max="10080" required class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:outline-none focus:border-primary transition-colors" />
+			<label class="block text-xs text-text-muted mb-1" for="fld-nts-settings-NotificationSettings-svelte-22">{m["notifications.Cooldown Minutes"]()} *</label>
+			<input id="fld-nts-settings-NotificationSettings-svelte-22" bind:value={ruleCooldown} type="number" min="1" max="10080" required class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text focus:outline-none focus:border-primary transition-colors" />
 			<p class="mt-1 text-xs text-text-muted">{m["notifications.Cooldown Hint"]()}</p>
 		</div>
 

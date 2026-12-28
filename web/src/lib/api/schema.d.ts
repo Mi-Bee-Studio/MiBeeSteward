@@ -5188,6 +5188,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/tokens/{id}/networks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Granted networks of an agent token (multi-network agent, E3) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Granted network ids */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: int64 */
+                            token_id: number;
+                            network_ids: number[];
+                            total: number;
+                        };
+                    };
+                };
+                /** @description Token not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /**
+         * Replace granted networks of an agent token (additive, no restart)
+         * @description Declares which networks one agent may collect for. Reported hosts are attributed to the most specific granted CIDR; hosts matching no grant stay on the token's primary network_id. Empty list returns to single-network mode.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        network_ids: number[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated grants */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid network id */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Token not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/status": {
         parameters: {
             query?: never;
@@ -9928,6 +10021,8 @@ export interface components {
              * @description Absent when unbound
              */
             network_id?: number;
+            /** @description Additional granted networks (E3) */
+            network_ids?: number[];
             name?: string;
             /** Format: date-time */
             created_at: string;

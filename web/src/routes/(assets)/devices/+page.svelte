@@ -1126,8 +1126,8 @@ interface AddDevicesResponse {
 					data-filter-menu
 				>
 					<div>
-						<label class="block text-xs text-muted mb-1">{m['devices.All Types']()}</label>
-						<select bind:value={typeFilter} onchange={applyFilters} class="input !w-full">
+						<label class="block text-xs text-muted mb-1" for="fld-src-routes--assets--devices--page-svelte-1">{m['devices.All Types']()}</label>
+						<select id="fld-src-routes--assets--devices--page-svelte-1" bind:value={typeFilter} onchange={applyFilters} class="input !w-full">
 							<option value="">{m['devices.All Types']()}</option>
 							<option value="pc">{m['devices.PC']()}</option>
 							<option value="embedded">{m['devices.Embedded']()}</option>
@@ -1145,8 +1145,8 @@ interface AddDevicesResponse {
 					</div>
 					<div>
 						<!-- Lifecycle filter (#669): exact server-side match. -->
-						<label class="block text-xs text-muted mb-1">{m['devices.All Lifecycles']()}</label>
-						<select bind:value={lifecycleFilter} onchange={applyFilters} class="input !w-full">
+						<label class="block text-xs text-muted mb-1" for="fld-src-routes--assets--devices--page-svelte-2">{m['devices.All Lifecycles']()}</label>
+						<select id="fld-src-routes--assets--devices--page-svelte-2" bind:value={lifecycleFilter} onchange={applyFilters} class="input !w-full">
 							<option value="">{m['devices.All Lifecycles']()}</option>
 							<option value="in_use">{m['devices.Lifecycle In Use']()}</option>
 							<option value="spare">{m['devices.Lifecycle Spare']()}</option>
@@ -1156,9 +1156,9 @@ interface AddDevicesResponse {
 						</select>
 					</div>
 					<div>
-						<label class="block text-xs text-muted mb-1">{m['devices.All Networks']()}</label>
+						<label for="fld-device-network-filter" class="block text-xs text-muted mb-1">{m['devices.All Networks']()}</label>
 						{#if networks.length > 0}
-							<select bind:value={networkFilter} onchange={applyFilters} class="input !w-full">
+							<select id="fld-device-network-filter" bind:value={networkFilter} onchange={applyFilters} class="input !w-full">
 								<option value="">{m['devices.All Networks']()}</option>
 								{#each networks as net}
 									<option value={net.id}>{net.name}{net.cidr ? ` (${net.cidr})` : ''}</option>
@@ -1185,8 +1185,8 @@ interface AddDevicesResponse {
 					{#if tagDictionary.length > 0}
 						<!-- Tag filter (#665): dictionary-driven, server-side. -->
 						<div>
-							<label class="block text-xs text-muted mb-1">{m['devices.All Tags']()}</label>
-							<select bind:value={tagFilter} onchange={applyFilters} class="input !w-full">
+							<label class="block text-xs text-muted mb-1" for="fld-src-routes--assets--devices--page-svelte-3">{m['devices.All Tags']()}</label>
+							<select id="fld-src-routes--assets--devices--page-svelte-3" bind:value={tagFilter} onchange={applyFilters} class="input !w-full">
 								<option value="">{m['devices.All Tags']()}</option>
 								{#each tagDictionary as tag (tag.id)}
 									<option value={tag.id}>{tag.name}</option>
@@ -1310,13 +1310,13 @@ interface AddDevicesResponse {
 		<div class="mb-4 p-4 bg-surface border border-border rounded-lg">
 			<div class="flex flex-wrap gap-3 items-end">
 				<div>
-					<label class="block text-xs text-muted mb-1">{m['devices.Date From']()}</label>
-					<input type="date" bind:value={dateFrom}
+					<label class="block text-xs text-muted mb-1" for="fld-src-routes--assets--devices--page-svelte-4">{m['devices.Date From']()}</label>
+					<input id="fld-src-routes--assets--devices--page-svelte-4" type="date" bind:value={dateFrom}
 						class="input" />
 				</div>
 				<div>
-					<label class="block text-xs text-muted mb-1">{m['devices.Date To']()}</label>
-					<input type="date" bind:value={dateTo}
+					<label class="block text-xs text-muted mb-1" for="fld-src-routes--assets--devices--page-svelte-5">{m['devices.Date To']()}</label>
+					<input id="fld-src-routes--assets--devices--page-svelte-5" type="date" bind:value={dateTo}
 						class="input" />
 				</div>
 				<button onclick={applyFilters} class="btn btn-primary">
@@ -1690,8 +1690,8 @@ interface AddDevicesResponse {
 <Modal bind:open={batchNetworkOpen} title={m['devices.Batch Update Network']()} maxWidth="28rem">
 	<div class="space-y-4">
 		<div>
-			<label class="block text-xs text-muted mb-1">{m['devices.Network']()}</label>
-			<select bind:value={batchNetworkId} class="input">
+			<label class="block text-xs text-muted mb-1" for="fld-src-routes--assets--devices--page-svelte-6">{m['devices.Network']()}</label>
+			<select id="fld-src-routes--assets--devices--page-svelte-6" bind:value={batchNetworkId} class="input">
 				{#each networks as net (net.id)}
 					<option value={net.id}>{net.name}</option>
 				{/each}
@@ -1720,8 +1720,8 @@ interface AddDevicesResponse {
 <Modal bind:open={importOpen} title={m['devices.Import Devices']()} maxWidth="48rem" onClose={() => { importOpen = false; }}>
 	<div class="space-y-4">
 		<div>
-			<label class="block text-xs text-muted mb-1">{m['devices.Import CSV']()}</label>
-			<input type="file" accept=".csv" onchange={handleCsvFileSelect}
+			<label class="block text-xs text-muted mb-1" for="fld-src-routes--assets--devices--page-svelte-7">{m['devices.Import CSV']()}</label>
+			<input id="fld-src-routes--assets--devices--page-svelte-7" type="file" accept=".csv" onchange={handleCsvFileSelect}
 				class="input" />
 			<p class="text-xs text-muted mt-1">{m['devices.CSV Format Help']()}</p>
 		</div>

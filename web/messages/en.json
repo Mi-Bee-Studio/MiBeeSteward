@@ -656,6 +656,8 @@
 		"Expand": "Expand",
 		"Collapse": "Collapse",
 		"Select Row": "Select {name}",
+		"Toggle Setting": "Toggle {name}",
+		"Load More": "Load more",
 		"unsaved_changes": "Unsaved Changes",
 		"unsaved_changes_desc": "You have unsaved changes. Are you sure you want to close?",
 		"discard": "Discard",
@@ -1400,6 +1402,8 @@
 	"agents": {
 		"Title": "Agent Management",
 		"Compatibility Title": "Fleet consistency",
+		"Extra Networks": "Additional networks",
+		"Extra Networks Desc": "One agent may collect for several networks; hosts are attributed by granted CIDR.",
 		"Compatibility Desc": "Center build, schema and collector report freshness / fingerprint corpus drift (advisory only).",
 		"Compatibility Healthy": "All collectors consistent",
 		"Compatibility Warnings": "{count} collector(s) need attention",

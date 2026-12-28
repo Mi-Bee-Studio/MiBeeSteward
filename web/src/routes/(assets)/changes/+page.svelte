@@ -388,8 +388,8 @@
 		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 			<!-- Network filter -->
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m['changes.Network']()}</label>
-				<select
+				<label class="block text-xs text-text-muted mb-1" for="fld-src-routes--assets--changes--page-svelte-1">{m['changes.Network']()}</label>
+				<select id="fld-src-routes--assets--changes--page-svelte-1"
 					bind:value={filterNetwork}
 					class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
 						focus:border-primary focus:outline-none"
@@ -403,8 +403,8 @@
 
 			<!-- Change type filter -->
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m['changes.Change Type']()}</label>
-				<select
+				<label class="block text-xs text-text-muted mb-1" for="fld-src-routes--assets--changes--page-svelte-2">{m['changes.Change Type']()}</label>
+				<select id="fld-src-routes--assets--changes--page-svelte-2"
 					bind:value={filterChangeType}
 					class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
 						focus:border-primary focus:outline-none"

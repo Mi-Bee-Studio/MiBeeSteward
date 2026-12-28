@@ -21,6 +21,7 @@ import (
 	"mibee-steward/internal/db"
 	"mibee-steward/internal/domain"
 	"mibee-steward/internal/service"
+	"mibee-steward/internal/service/agentnetworks"
 )
 
 // AgentAdminHandler exposes admin-only CRUD for discovery-agent bearer tokens
@@ -31,8 +32,14 @@ import (
 // plaintext is minted here (one-time credential display concern) and injected
 // into the service. List is a read passthrough.
 type AgentAdminHandler struct {
-	queries *db.Queries
-	svc     *service.AgentTokenService
+	queries      *db.Queries
+	svc          *service.AgentTokenService
+	networkStore *agentnetworks.Store
+}
+
+// SetNetworkStore enables the network_ids enrichment on token list (E3).
+func (h *AgentAdminHandler) SetNetworkStore(s *agentnetworks.Store) {
+	h.networkStore = s
 }
 
 // NewAgentAdminHandler constructs the handler. queries is the center's DB.
@@ -72,6 +79,10 @@ func (h *AgentAdminHandler) List(w http.ResponseWriter, r *http.Request) {
 		Error(w, http.StatusInternalServerError, "failed to list agent tokens")
 		return
 	}
+	var grantsByToken map[int64][]int64
+	if h.networkStore != nil {
+		grantsByToken, _ = h.networkStore.ListAll(r.Context())
+	}
 	out := make([]domain.AgentTokenResponse, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, domain.AgentTokenResponse{
@@ -82,6 +93,7 @@ func (h *AgentAdminHandler) List(w http.ResponseWriter, r *http.Request) {
 			CreatedAt:  row.CreatedAt,
 			LastUsedAt: row.LastUsedAt,
 			RevokedAt:  row.RevokedAt,
+			NetworkIDs: grantsByToken[row.ID],
 		})
 	}
 	// {tokens, total} per the API contract (#274; used to be a bare array).

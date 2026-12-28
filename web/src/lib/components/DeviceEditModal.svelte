@@ -242,8 +242,8 @@
 	<form onsubmit={handleSubmit} class="grid grid-cols-2 gap-4">
 		<!-- Name -->
 		<div class="col-span-2">
-			<label class="block text-xs text-muted mb-1">{m['devices.Device Name']()} *</label>
-			<input
+			<label class="block text-xs text-muted mb-1" for="fld-rc-lib-components-DeviceEditModal-svelte-1">{m['devices.Device Name']()} *</label>
+			<input id="fld-rc-lib-components-DeviceEditModal-svelte-1"
 				bind:value={formName}
 				onblur={() => handleBlur('name', formName)}
 				required
@@ -257,8 +257,8 @@
 		<!-- Network ownership -->
 		{#if editing}
 			<div class="col-span-2">
-				<label class="block text-xs text-muted mb-1">{m['devices.Network']()}</label>
-				<select bind:value={formNetworkId} class="input">
+				<label class="block text-xs text-muted mb-1" for="fld-rc-lib-components-DeviceEditModal-svelte-2">{m['devices.Network']()}</label>
+				<select id="fld-rc-lib-components-DeviceEditModal-svelte-2" bind:value={formNetworkId} class="input">
 					<option value={0}>{m['devices.Network Unassigned']()}</option>
 					{#each networks as net (net.id)}
 						<option value={net.id}>{net.name}</option>
@@ -269,8 +269,8 @@
 
 		<!-- Type -->
 		<div>
-			<label class="block text-xs text-muted mb-1">{m['devices.Type']()} *</label>
-			<select
+			<label class="block text-xs text-muted mb-1" for="fld-rc-lib-components-DeviceEditModal-svelte-3">{m['devices.Type']()} *</label>
+			<select id="fld-rc-lib-components-DeviceEditModal-svelte-3"
 				bind:value={formType}
 				onblur={() => handleBlur('type', formType)}
 				class="input"
@@ -295,36 +295,36 @@
 
 		<!-- Brand -->
 		<div>
-			<label class="block text-xs text-muted mb-1">{m['devices.Brand']()}</label>
-			<input bind:value={formBrand}
+			<label class="block text-xs text-muted mb-1" for="fld-rc-lib-components-DeviceEditModal-svelte-4">{m['devices.Brand']()}</label>
+			<input id="fld-rc-lib-components-DeviceEditModal-svelte-4" bind:value={formBrand}
 				class="input" />
 		</div>
 
 		<!-- Model -->
 		<div>
-			<label class="block text-xs text-muted mb-1">{m['devices.Model']()}</label>
-			<input bind:value={formModel}
+			<label class="block text-xs text-muted mb-1" for="fld-rc-lib-components-DeviceEditModal-svelte-5">{m['devices.Model']()}</label>
+			<input id="fld-rc-lib-components-DeviceEditModal-svelte-5" bind:value={formModel}
 				class="input" />
 		</div>
 
 		<!-- Location -->
 		<div>
-			<label class="block text-xs text-muted mb-1">{m['devices.Location']()}</label>
-			<input bind:value={formLocation}
+			<label class="block text-xs text-muted mb-1" for="fld-rc-lib-components-DeviceEditModal-svelte-6">{m['devices.Location']()}</label>
+			<input id="fld-rc-lib-components-DeviceEditModal-svelte-6" bind:value={formLocation}
 				class="input" />
 		</div>
 
 		<!-- Purpose -->
 		<div>
-			<label class="block text-xs text-muted mb-1">{m['devices.Purpose']()}</label>
-			<input bind:value={formPurpose}
+			<label class="block text-xs text-muted mb-1" for="fld-rc-lib-components-DeviceEditModal-svelte-7">{m['devices.Purpose']()}</label>
+			<input id="fld-rc-lib-components-DeviceEditModal-svelte-7" bind:value={formPurpose}
 				class="input" />
 		</div>
 
 		<!-- IP Address -->
 		<div>
-			<label class="block text-xs text-muted mb-1">{m['devices.IP Address']()}</label>
-			<input
+			<label class="block text-xs text-muted mb-1" for="fld-rc-lib-components-DeviceEditModal-svelte-8">{m['devices.IP Address']()}</label>
+			<input id="fld-rc-lib-components-DeviceEditModal-svelte-8"
 				bind:value={formIpAddress}
 				onblur={() => handleBlur('ip_address', formIpAddress)}
 				placeholder="192.168.1.100"
@@ -337,8 +337,8 @@
 
 		<!-- MAC Address -->
 		<div>
-			<label class="block text-xs text-muted mb-1">{m['devices.MAC Address']()}</label>
-			<input
+			<label class="block text-xs text-muted mb-1" for="fld-rc-lib-components-DeviceEditModal-svelte-9">{m['devices.MAC Address']()}</label>
+			<input id="fld-rc-lib-components-DeviceEditModal-svelte-9"
 				bind:value={formMacAddress}
 				onblur={() => handleBlur('mac_address', formMacAddress)}
 				placeholder="AA:BB:CC:DD:EE:FF"
@@ -351,29 +351,29 @@
 
 		<!-- Serial Number -->
 		<div>
-			<label class="block text-xs text-muted mb-1">{m['devices.Serial Number']()}</label>
-			<input bind:value={formSerialNumber}
+			<label class="block text-xs text-muted mb-1" for="fld-rc-lib-components-DeviceEditModal-svelte-10">{m['devices.Serial Number']()}</label>
+			<input id="fld-rc-lib-components-DeviceEditModal-svelte-10" bind:value={formSerialNumber}
 				class="input font-mono" />
 		</div>
 
 		<!-- Purchase Date -->
 		<div>
-			<label class="block text-xs text-muted mb-1">{m['devices.Purchase Date']()}</label>
-			<input type="date" bind:value={formPurchaseDate}
+			<label class="block text-xs text-muted mb-1" for="fld-rc-lib-components-DeviceEditModal-svelte-11">{m['devices.Purchase Date']()}</label>
+			<input id="fld-rc-lib-components-DeviceEditModal-svelte-11" type="date" bind:value={formPurchaseDate}
 				class="input" />
 		</div>
 
 		<!-- Warranty Expiry -->
 		<div>
-			<label class="block text-xs text-muted mb-1">{m['devices.Warranty Expiry']()}</label>
-			<input type="date" bind:value={formWarrantyExpiry}
+			<label class="block text-xs text-muted mb-1" for="fld-rc-lib-components-DeviceEditModal-svelte-12">{m['devices.Warranty Expiry']()}</label>
+			<input id="fld-rc-lib-components-DeviceEditModal-svelte-12" type="date" bind:value={formWarrantyExpiry}
 				class="input" />
 		</div>
 
 		<!-- Asset ledger (#669): lifecycle / owner / asset number -->
 		<div>
-			<label class="block text-xs text-muted mb-1">{m['devices.Lifecycle']()}</label>
-			<select bind:value={formLifecycle} class="input">
+			<label class="block text-xs text-muted mb-1" for="fld-rc-lib-components-DeviceEditModal-svelte-13">{m['devices.Lifecycle']()}</label>
+			<select id="fld-rc-lib-components-DeviceEditModal-svelte-13" bind:value={formLifecycle} class="input">
 				<option value="in_use">{m['devices.Lifecycle In Use']()}</option>
 				<option value="spare">{m['devices.Lifecycle Spare']()}</option>
 				<option value="repair">{m['devices.Lifecycle Repair']()}</option>
@@ -383,15 +383,15 @@
 		</div>
 
 		<div>
-			<label class="block text-xs text-muted mb-1">{m['devices.Owner']()}</label>
-			<input bind:value={formOwner}
+			<label class="block text-xs text-muted mb-1" for="fld-rc-lib-components-DeviceEditModal-svelte-14">{m['devices.Owner']()}</label>
+			<input id="fld-rc-lib-components-DeviceEditModal-svelte-14" bind:value={formOwner}
 				placeholder={m['devices.Owner Placeholder']()}
 				class="input" />
 		</div>
 
 		<div>
-			<label class="block text-xs text-muted mb-1">{m['devices.Asset No']()}</label>
-			<input bind:value={formAssetNo}
+			<label class="block text-xs text-muted mb-1" for="fld-rc-lib-components-DeviceEditModal-svelte-15">{m['devices.Asset No']()}</label>
+			<input id="fld-rc-lib-components-DeviceEditModal-svelte-15" bind:value={formAssetNo}
 				placeholder={m['devices.Asset No Placeholder']()}
 				class="input" />
 			<p class="mt-1 text-xs text-muted">{m['devices.Asset No Hint']()}</p>
@@ -399,7 +399,7 @@
 
 		<!-- Tags (dictionary chips, #665; the legacy free-text string moved on) -->
 		<div class="col-span-2">
-			<label class="block text-xs text-muted mb-1">{m['devices.Tags']()}</label>
+			<span class="block text-xs text-muted mb-1">{m['devices.Tags']()}</span>
 			<div class="flex flex-wrap gap-1.5">
 				{#each tagDictionary as tag (tag.id)}
 					<button

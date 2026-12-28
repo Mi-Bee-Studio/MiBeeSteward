@@ -9,6 +9,10 @@
 
 ### Added
 
+- **可访问性与表格 / worker 加固**：消除全部 103 条表单 label 关联警告与按钮/交互元素 a11y 警告（`for`/`id` 关联、开关 `aria-label`；svelte-check 警告 262 → 149，余项为 runes 弃用/CSS 提示）；`DataTable` 对大型前端表格按 500 行增量渲染并提供「加载更多」；有界 `workerutil.Periodic` 新增 `mibee_worker_ticks_total` / `tick_duration_seconds` / `last_tick_timestamp_seconds` 指标。
+
+- **一机多网段的通用 agent 归属（E3）**：增量 `agent_token_networks` 授权表（不 bump schema 版本）、`GET/PUT /api/v1/agents/tokens/{id}/networks`、令牌列表 `network_ids`、上报按最长前缀 CIDR 归因，以及采集器页多网段勾选；单网段 agent 行为不变。
+
 - **全局搜索 / 集群一致性 / 采集链路与交互迭代**：新增作用域安全的 `GET /api/v1/search`（设备/网段/拨测目标，Ctrl+K 命令面板）与只读 `GET /api/v1/fleet/compatibility`（中心版本、schema、指纹库 rev、agent 上报鲜活度/时钟偏移/指纹漂移），OpenAPI + Go/TS 生成客户端与中英文档同步；网络中心总览新增「网段 → 扫描任务 → 采集视角 → 出口/NAT」四段采集链路与缺失环节直达配置；设置页固定生效优先级（网页托管 > config.yaml > 内置默认）与热生效提示。交互与工程侧：设备表全量迁至真实 Svelte cell snippet（消除 `{@html}` 字符串渲染与事件委托键盘补丁），`DataTable` 支持窄屏次要列折叠展开，ECharts 按需注册 DataZoom/MarkLine；跨页轮询统一为单飞、页面隐藏即暂停的 `createPolling`；所有历史子资源 `limit` 统一走 `ParseLimit`（400/默认/clamp 契约），请求侧改用 `r.Context()`；后台 vantage 拨测派发使用有单周期超时的 `workerutil.Periodic`；新增 en/zh 键一致性与占位符 CI 门禁（2354 键）；拨测页证书到期摘要改为单次批量 `GET /api/v1/probe-targets/certificates/summary`（消除 ~100 个逐目标请求触发 429 限流），全局搜索网络结果支持 `/network-center?network=<id>` 深链直达。
 
 - **生态集成指南：NetBox / Zabbix / GLPI 资产同步教程 + Prometheus HTTP SD**：`docs/{en,zh}/integrations.md` 新增资产同步章节——Steward 侧统一模式（登录换 JWT Bearer、`{devices,total,limit,offset}` 分页每页钳制 100、因 `auth.token_expiry` 会过期故每次运行重新登录、登录 10 次/分 + 全局 600 次/分/IP 限流、一次性 `/devices/export?format=json|csv`）、Steward↔目标系统字段映射表、三个可运行的 Python upsert 示例（NetBox IPAM 幂等同步、Zabbix 6.0–7.x JSON-RPC 主机 + inventory、GLPI 10 `apirest.php` 会话式 Computer），外加 Prometheus 服务发现章节把 `http_sd_configs` 指向 `GET /sd?kind=node_exporter`。README（en/zh）生态集成简介同步更新。

@@ -381,8 +381,8 @@
 	<form onsubmit={handleSubmit} class="space-y-4">
 		<!-- Name -->
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m['networks.Name']()} *</label>
-			<input bind:value={formName} required placeholder={m['networks.Name Placeholder']()}
+			<label class="block text-xs text-text-muted mb-1" for="fld-c-routes--network--networks--page-svelte-1">{m['networks.Name']()} *</label>
+			<input id="fld-c-routes--network--networks--page-svelte-1" bind:value={formName} required placeholder={m['networks.Name Placeholder']()}
 				onblur={() => {
 					const r = validateField(networkSchema, 'name', formName.trim());
 					fieldErrors = r.valid
@@ -398,8 +398,8 @@
 
 		<!-- CIDR -->
 		<div>
-			<label class="block text-xs text-text-muted mb-1">CIDR</label>
-			<input bind:value={formCidr} placeholder={m['networks.Cidr Placeholder']()}
+			<label class="block text-xs text-text-muted mb-1" for="fld-c-routes--network--networks--page-svelte-2">CIDR</label>
+			<input id="fld-c-routes--network--networks--page-svelte-2" bind:value={formCidr} placeholder={m['networks.Cidr Placeholder']()}
 				onblur={() => {
 					const r = validateField(networkSchema, 'cidr', formCidr.trim());
 					fieldErrors = r.valid
@@ -415,8 +415,8 @@
 
 		<!-- Site -->
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m['networks.Site']()}</label>
-			<input bind:value={formSite} placeholder={m['networks.Site Placeholder']()} class="input" />
+			<label class="block text-xs text-text-muted mb-1" for="fld-c-routes--network--networks--page-svelte-3">{m['networks.Site']()}</label>
+			<input id="fld-c-routes--network--networks--page-svelte-3" bind:value={formSite} placeholder={m['networks.Site Placeholder']()} class="input" />
 		</div>
 
 		<!-- Actions -->

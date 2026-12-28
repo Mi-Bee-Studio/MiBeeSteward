@@ -88,4 +88,7 @@ const (
 	// an agent, never both.
 	ContextKeyAgentID        contextKey = "agent_id"
 	ContextKeyAgentNetworkID contextKey = "agent_network_id"
+	// ContextKeyAgentNetworkIDs carries the full granted network id list
+	// (multi-network agents, E3) alongside the primary network id.
+	ContextKeyAgentNetworkIDs contextKey = "agent_network_ids"
 )

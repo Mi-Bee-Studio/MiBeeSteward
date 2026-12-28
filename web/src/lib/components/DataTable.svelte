@@ -104,6 +104,14 @@
 
 	let showAllColumns = $state(false);
 	let hasSecondary = $derived(columns.some((c) => c.secondary));
+	// Bounded client-side DOM: very large in-memory tables (e.g. a 1000-row
+	// CSV preview) render in increments instead of mounting thousands of rows.
+	let visibleLimit = $state(500);
+	$effect(() => {
+		void rows;
+		void debouncedQuery;
+		visibleLimit = 500;
+	});
 
 	let sortKey = $state<string | null>(null);
 	let sortDirection = $state<'asc' | 'desc' | 'none'>('none');
@@ -165,6 +173,7 @@
 	});
 
 	const displayRows = $derived(sortedRows());
+	const renderedRows = $derived(displayRows.slice(0, visibleLimit));
 	const isEmpty = $derived(displayRows.length === 0 && rows.length > 0);
 	const isTotallyEmpty = $derived(rows.length === 0);
 	// The active server-side query term: caller-provided (covers pages with an
@@ -278,7 +287,7 @@
 							</td>
 						</tr>
 					{:else}
-						{#each displayRows as row, i}
+						{#each renderedRows as row, i}
 							<tr class="border-b border-border last:border-b-0 hover:bg-surface-2 transition-colors {rowClassName ? rowClassName(row) : ''}">
 								{#each columns as col, colIndex}
 							<td class="px-4 py-3 text-sm {col.secondary && !showAllColumns ? 'dt-secondary' : ''}" scope={colIndex === 0 ? 'row' : undefined}>
@@ -304,6 +313,14 @@
 			</tbody>
 			</table>
 		</div>
+	{/if}
+
+	{#if displayRows.length > renderedRows.length}
+		<button
+			type="button"
+			onclick={() => (visibleLimit += 500)}
+			class="mt-2 text-xs text-primary hover:underline"
+		>{m['common.Load More']()} ({displayRows.length - renderedRows.length})</button>
 	{/if}
 
 	<!-- Empty state: no rows at all -->
