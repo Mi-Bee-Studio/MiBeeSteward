@@ -166,7 +166,7 @@
 			</button>
 		</div>
 	{:else if identity}
-		{@const device = identity.device}
+		{const device = $derived(identity.device)}
 		<div class="flex flex-wrap items-start justify-between gap-3">
 			<div class="min-w-0">
 				<h3 class="break-words text-lg font-semibold text-text">{displayName(device)}</h3>
@@ -268,7 +268,7 @@
 			{:else}
 				<div class="space-y-4">
 					{#each identity.candidates as candidate (candidate.id)}
-						{@const peer = peerDevice(candidate)}
+						{const peer = $derived(peerDevice(candidate))}
 						<article class="rounded-xl border border-border bg-surface p-4" data-identity-candidate={candidate.id}>
 							<div class="flex flex-wrap items-start justify-between gap-3">
 								<div class="min-w-0">

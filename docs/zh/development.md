@@ -300,6 +300,18 @@ func (h *YourHandler) YourMethod(w http.ResponseWriter, r *http.Request) {
 - 集成测试使用 `httptest.Server`
 - 同时测试成功和错误情况
 
+
+### 前端状态持久化约定（URL vs localStorage）
+
+所有 Web 控制台页面遵循同一约定：
+
+| 状态类型 | 存储位置 | 示例 |
+|---|---|---|
+| 可分享的导航 / 筛选状态 | URL 查询参数（`#lib/utils/urlState.ts` 的 `readUrlState` / `syncUrlState`，`history.replaceState`） | `status`、`search`、`sort`、`order`、`limit`、`offset`、`view`、选中网段 |
+| 设备本地视图偏好 | `localStorage` | 主题、语言、列显示、面板折叠、2D/3D 图表、已关闭的新手提示 |
+| 会话凭据 | 内存 + `auth` store（仅 token 存 localStorage） | JWT、CSRF cookie —— **禁止**出现在 URL 中 |
+
+新增列表/详情页必须在加载时从 URL 恢复筛选条件，并在筛选变化时用 `replaceState` 回写，保证深链、刷新与浏览器后退行为一致；不要把服务端筛选状态只放在 `localStorage`。
 ## 贡献流程
 
 ### 工作流，测试驱动开发

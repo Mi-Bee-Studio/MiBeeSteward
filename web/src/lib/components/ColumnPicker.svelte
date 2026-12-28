@@ -91,7 +91,7 @@
 	}
 </script>
 
-<svelte:window on:click={handleOutsideClick} />
+<svelte:window onclick={handleOutsideClick} />
 
 <div class="relative" bind:this={container}>
 	<button
@@ -128,7 +128,7 @@
 			</div>
 			<ul class="max-h-64 overflow-y-auto py-1">
 				{#each columns as col (col.key)}
-					{@const checked = selected.has(col.key)}
+					{const checked = $derived(selected.has(col.key))}
 					<li>
 						<label
 							class="flex items-center gap-2.5 px-3 py-1.5 cursor-pointer hover:bg-primary/5 transition-colors"

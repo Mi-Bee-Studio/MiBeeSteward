@@ -182,7 +182,7 @@
 						</thead>
 						<tbody>
 							{#each [...status.recent_discoveries].reverse() as ev}
-								{@const ob = discoveryOutcomeBadge(ev.outcome)}
+								{const ob = $derived(discoveryOutcomeBadge(ev.outcome))}
 								<tr class="border-b border-border/50 last:border-b-0">
 									<td class="px-4 py-2 font-mono text-xs text-text">{ev.ip}</td>
 									<td class="px-4 py-2 font-mono text-xs text-text-muted">{ev.mac ?? '-'}</td>

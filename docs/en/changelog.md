@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Runes-clean Web console & component split**: migrated all 120 `{@const}` sites plus 29 legacy template warnings (`svelte-check` now **0 errors / 0 warnings**, CI gate `--fail-on-warnings true`); extracted `ProbeHealthSummary.svelte` from the probes page and `lib/charts/dashboardOptions.ts` (pure dashboard chart builders with unit tests) from the dashboard page; split `internal/service/heartbeat.go` read-side into `heartbeat_history.go` (A3); documented and provided `lib/utils/urlState.ts` for the URL-vs-localStorage state convention (C5).
+
 - **a11y & table/worker hardening**: eliminated all 103 `a11y_label_has_associated_control` warnings and all button/interactive a11y warnings via `for`/`id` associations and switch `aria-label`s (svelte-check warnings 262 → 149, remaining are runes-deprecation/CSS hints); `DataTable` renders large client-side tables in bounded 500-row increments with a load-more control; bounded `workerutil.Periodic` now emits `mibee_worker_ticks_total` / `tick_duration_seconds` / `last_tick_timestamp_seconds`.
 
 - **General multi-network agent ownership (E3)**: additive `agent_token_networks` grant table (no SchemaVersion bump), `GET/PUT /api/v1/agents/tokens/{id}/networks`, `network_ids` enrichment on token list, longest-prefix CIDR host attribution on report ingestion, and multi-network selection on the Agents page. Single-network agents are unchanged.

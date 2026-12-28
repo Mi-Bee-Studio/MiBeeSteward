@@ -439,14 +439,6 @@
 	.cert-chain-header:hover {
 		background: color-mix(in srgb, var(--color-surface-2) 80%, var(--color-primary) 10%);
 	}
-	.cert-chevron {
-		transition: transform 0.15s ease;
-		flex-shrink: 0;
-		color: var(--color-text-muted);
-	}
-	.cert-chevron.rotated {
-		transform: rotate(-90deg);
-	}
 	.cert-chain-role {
 		font-size: 0.6875rem;
 		font-weight: 600;

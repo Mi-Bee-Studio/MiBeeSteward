@@ -103,8 +103,7 @@
 					{resolvedCancelLabel}
 				</button>
 				<button
-					class="cd-btn cd-confirm"
-					class:cd-confirm-danger={confirmVariant === 'danger'}
+					class={confirmVariant === 'danger' ? 'cd-btn cd-confirm cd-confirm-danger' : 'cd-btn cd-confirm'}
 					onclick={handleConfirm}
 					disabled={pending}
 					aria-busy={pending ? 'true' : undefined}

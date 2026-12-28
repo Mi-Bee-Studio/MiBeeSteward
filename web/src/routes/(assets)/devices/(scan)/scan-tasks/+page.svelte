@@ -750,7 +750,7 @@
 									<!-- Last run -->
 									<td class="px-4 py-3 text-xs text-text-muted whitespace-nowrap">
 										{#if activeRuns.has(task.id)}
-											{@const run = activeRuns.get(task.id)}
+											{const run = $derived(activeRuns.get(task.id))}
 											{#if run?.status === 'running' && run.stub}
 												<!-- #695: triggered but the run row hasn't landed yet
 												     (scheduler pickup). Honest "queued" state instead

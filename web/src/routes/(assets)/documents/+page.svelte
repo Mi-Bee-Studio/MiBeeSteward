@@ -491,7 +491,7 @@
 			>
 				{#snippet cell(row, col)}
 					{#if col.key === 'actions'}
-						{@const doc = documents.find((d) => d.id === row.id)}
+						{const doc = $derived(documents.find((d) => d.id === row.id))}
 						{#if doc}
 							<div class="flex gap-2">
 								{#if doc.type !== 'url' && isPreviewable(doc)}

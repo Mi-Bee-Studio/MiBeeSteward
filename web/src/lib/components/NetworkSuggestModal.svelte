@@ -156,7 +156,7 @@
 
 		<div class="flex flex-col gap-2 mb-5">
 			{#each options as option (option.cidr)}
-				{@const Icon = kindIcon(option.iface.kind)}
+				{const Icon = $derived(kindIcon(option.iface.kind))}
 				<label
 					class="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-border cursor-pointer
 						hover:bg-surface-hover transition-colors {selected[option.cidr] ? 'border-primary/50 bg-primary/5' : ''}"

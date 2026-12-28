@@ -132,7 +132,7 @@
 					<p class="px-4 py-8 text-center text-xs text-muted">{m['navigation.Global Search Empty']()}</p>
 				{:else}
 					{#each results as item, i (item.kind + '-' + item.id)}
-						{@const Icon = kindIcon[item.kind]}
+						{const Icon = $derived(kindIcon[item.kind])}
 						<button
 							type="button"
 							onclick={() => select(item)}

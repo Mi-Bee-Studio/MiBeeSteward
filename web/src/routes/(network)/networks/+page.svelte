@@ -321,9 +321,9 @@
 				>
 					{#snippet cell(row, col)}
 						{#if col.key === 'actions'}
-							{@const net = networks.find((n) => n.id === row.id)}
+							{const net = $derived(networks.find((n) => n.id === row.id))}
 							{#if net}
-								{@const agentManaged = !!net.agent_id}
+								{const agentManaged = $derived(!!net.agent_id)}
 								<div class="flex gap-2">
 									<button
 										onclick={() => openEdit(net)}

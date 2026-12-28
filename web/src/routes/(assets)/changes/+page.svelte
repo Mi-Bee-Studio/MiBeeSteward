@@ -474,8 +474,8 @@
 				>
 					{#snippet cell(row, col)}
 						{#if col.key === '_expand'}
-							{@const id = row.id as number}
-							{@const isOpen = expandedId === id}
+							{const id = $derived(row.id as number)}
+							{const isOpen = $derived(expandedId === id)}
 							<button
 								onclick={() => { expandedId = expandedId === id ? null : id; }}
 								class="p-1 rounded hover:bg-primary/10 transition-colors text-text-muted"
@@ -489,7 +489,7 @@
 						{/if}
 					{/snippet}
 					{#snippet expandedContent(row)}
-						{@const change = changes.find((c) => c.id === row.id)}
+						{const change = $derived(changes.find((c) => c.id === row.id))}
 						<div class="border-t border-border bg-bg/40 px-6 py-4">
 							<div class="flex items-center gap-2 mb-3">
 								<span class="text-xs font-medium text-text-muted">{m['changes.Diff Title']()}</span>

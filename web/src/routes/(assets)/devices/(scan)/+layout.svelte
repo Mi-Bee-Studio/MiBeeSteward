@@ -40,7 +40,7 @@
 <div class="flex flex-col h-full">
 	<nav class="sub-tabs">
 		{#each tabs as tab (tab.path)}
-			<a href={tab.path} class="sub-tab" class:on={isActive(tab.path)} aria-current={isActive(tab.path) ? 'page' : undefined}>
+			<a href={tab.path} class="sub-tab {isActive(tab.path) ? 'on' : ''}" aria-current={isActive(tab.path) ? 'page' : undefined}>
 				{tab.label}
 			</a>
 		{/each}

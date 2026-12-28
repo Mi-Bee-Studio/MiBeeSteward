@@ -1395,12 +1395,12 @@ interface AddDevicesResponse {
 	{/if}
 
 	{#snippet expandedRow(row: Record<string, unknown>)}
-		{@const device = devices.find((d) => d.id === row.id)}
-		{@const sa = device?.scan_attributes}
+		{const device = $derived(devices.find((d) => d.id === row.id))}
+		{const sa = $derived(device?.scan_attributes)}
 		<div class="border-t border-border bg-bg/50">
 			{#if device}
-				{@const t = String(device.type ?? 'other')}
-				{@const statusStr = String(device.status ?? 'unknown')}
+				{const t = $derived(String(device.type ?? 'other'))}
+				{const statusStr = $derived(String(device.status ?? 'unknown'))}
 				<!-- Header: lean context strip. The row already shows the name, so the
 				     expand header surfaces the OTHER dimensions: IP, type badge,
 				     status badge: instead of repeating the name. -->
@@ -1533,7 +1533,7 @@ interface AddDevicesResponse {
 			serverFilterQuery={searchQuery}
 		>
 			{#snippet cell(row, col)}
-				{@const id = Number(row.id)}
+				{const id = $derived(Number(row.id))}
 				{#if col.key === '_select'}
 					<input
 						type="checkbox"
@@ -1553,12 +1553,12 @@ interface AddDevicesResponse {
 						<ChevronRight class="w-3.5 h-3.5 transition-transform duration-200 {expandedDeviceId === id ? 'rotate-90' : ''}" />
 					</button>
 				{:else if col.key === 'status'}
-					{@const s = String(row.status ?? 'unknown')}
+					{const s = $derived(String(row.status ?? 'unknown'))}
 					<span class="inline-block w-2.5 h-2.5 rounded-full {statusDotClass(s)}" title={statusDotTitle(s, row)}></span>
 				{:else if col.key === 'name'}
-					{@const best = identityBestMatch(row)}
-					{@const tags = (row.dictionary_tags as { key: string; name: string; color: string; builtin: boolean }[] | undefined) ?? []}
-					{@const lc = lifecycleBadgeClass(row.lifecycle_state)}
+					{const best = $derived(identityBestMatch(row))}
+					{const tags = $derived((row.dictionary_tags as { key: string; name: string; color: string; builtin: boolean }[] | undefined) ?? [])}
+					{const lc = $derived(lifecycleBadgeClass(row.lifecycle_state))}
 					<button
 						type="button"
 						onclick={() => goto(`/devices/detail/${id}`)}
@@ -1568,9 +1568,9 @@ interface AddDevicesResponse {
 					{#if best || rowIpAliases(row).length > 0}
 						<span class="ml-1 inline-flex gap-1 align-middle">
 							{#if best}
-								{@const cls = best.confidence === 'high' ? 'bg-warning/15 text-warning'
+								{const cls = $derived(best.confidence === 'high' ? 'bg-warning/15 text-warning'
 									: best.confidence === 'medium' ? 'bg-info/15 text-info'
-									: 'bg-border text-text-muted'}
+									: 'bg-border text-text-muted')}
 								<button
 									type="button"
 									onclick={() => openIdentity(row)}
@@ -1587,20 +1587,20 @@ interface AddDevicesResponse {
 						<span class="ml-1 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-medium align-middle {lc}" title={m['devices.Lifecycle']()}>{lifecycleLabel(String(row.lifecycle_state ?? ''))}</span>
 					{/if}
 					{#each tags as t (t.key)}
-						{@const color = /^#[0-9a-fA-F]{3,8}$/.test(t.color || '') ? t.color : '#2563eb'}
+						{const color = $derived(/^#[0-9a-fA-F]{3,8}$/.test(t.color || '') ? t.color : '#2563eb')}
 						<span class="ml-1 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-medium align-middle" style="background:{color}22;color:{color}">{tagDisplayName(t)}</span>
 					{/each}
 				{:else if col.key === 'type'}
-					{@const t = String(row.type ?? 'other')}
-					{@const label = typeLabel[t] || typeLabel['other']!}
-					{@const sa = row.scan_attributes as { inferred_type_source?: string } | undefined}
+					{const t = $derived(String(row.type ?? 'other'))}
+					{const label = $derived(typeLabel[t] || typeLabel['other']!)}
+					{const sa = $derived(row.scan_attributes as { inferred_type_source?: string } | undefined)}
 					{#if sa?.inferred_type_source === 'heuristic'}
 						<span class="text-muted" title={m['devices.Inferred Type Hint']()}>{label}<span class="ml-0.5 text-muted/60">?</span></span>
 					{:else}
 						{label}
 					{/if}
 				{:else if col.key === 'ip_address'}
-					{@const ip = row.ip_address ? String(row.ip_address) : ''}
+					{const ip = $derived(row.ip_address ? String(row.ip_address) : '')}
 					{#if ip.startsWith('#park:')}
 						<span class="text-xs text-muted" title={m['devices.Parked Hint']()}>{m['devices.Parked Badge']()}</span>
 					{:else if ip}
@@ -1612,7 +1612,7 @@ interface AddDevicesResponse {
 					<div class="flex gap-2 items-center">
 						<button type="button" onclick={() => goto(`/devices/detail/${id}`)} class="text-xs px-2 py-1 rounded text-primary hover:bg-primary/10">{m['devices.Details']()}</button>
 						{#if isRemoteDevice(row as Pick<Device, 'network_id'>)}
-							{@const mb = mirrorBadgeData(row)}
+							{const mb = $derived(mirrorBadgeData(row))}
 							{#if mb.stale}
 								<span class="text-xs px-1.5 py-0.5 rounded bg-warning/15 text-warning" title={mb.title}>{m['devices.Mirror Stale']()}</span>
 							{:else}
@@ -1625,7 +1625,7 @@ interface AddDevicesResponse {
 						{/if}
 					</div>
 				{:else}
-					{@const d = optionalCellData(col.key, row)}
+					{const d = $derived(optionalCellData(col.key, row))}
 					<span class={d.mono ? 'font-mono text-xs' : ''}>{d.text}{#if d.laa}<span class="ml-0.5 text-warning/80" title={m['devices.Locally Administered MAC Hint']()}>⚠</span>{/if}</span>
 				{/if}
 			{/snippet}
@@ -1727,7 +1727,7 @@ interface AddDevicesResponse {
 		</div>
 
 		{#if csvPreviewRows.length > 0}
-			{@const invalidIpCount = csvPreviewRows.filter((r) => !isValidIP(r.ip)).length}
+			{const invalidIpCount = $derived(csvPreviewRows.filter((r) => !isValidIP(r.ip)).length)}
 			<div>
 				<h4 class="text-sm font-medium text-text mb-2">{m['devices.Import Preview']()} ({csvPreviewRows.length} rows)</h4>
 				{#if invalidIpCount > 0}

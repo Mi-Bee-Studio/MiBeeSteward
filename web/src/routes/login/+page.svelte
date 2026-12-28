@@ -361,7 +361,6 @@
                             placeholder="••••••••"
                             required
                             autocomplete="new-password"
-                            autofocus
                         />
                     </div>
                     <div class="mb-4">
@@ -389,7 +388,7 @@
                 </div>
                 <form onsubmit={handle2FAVerify}>
                     <div class="mb-4">
-                        <input type="text" inputmode="numeric" maxlength="6" bind:value={twoFactorCode} autofocus
+                        <input type="text" inputmode="numeric" maxlength="6" bind:value={twoFactorCode}
                             class="input py-3 text-center text-2xl font-mono tracking-[0.5em]"
                             placeholder="000000" />
                         {#if twoFactorCode.length > 0 && !/^\d{6}$/.test(twoFactorCode)}

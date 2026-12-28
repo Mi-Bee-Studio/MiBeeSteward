@@ -309,6 +309,18 @@ Always use JSON with snake_case fields and ISO 8601 timestamps:
 - Use `httptest.Server` for integration tests
 - Test both success and error cases
 
+
+### Frontend state persistence (URL vs localStorage)
+
+Use one consistent rule for every Web-console page:
+
+| State kind | Store | Examples |
+|---|---|---|
+| Shareable navigation/filter state | URL query string (`#lib/utils/urlState.ts` `readUrlState`/`syncUrlState`, `history.replaceState`) | `status`, `search`, `sort`, `order`, `limit`, `offset`, `view`, selected network |
+| Device-local view preferences | `localStorage` | theme, language, column visibility, collapsed panels, 2D/3D chart toggle, dismissed onboarding |
+| Session credentials | memory + `auth` store (`localStorage` token only) | JWT, CSRF cookie — **never** in URLs |
+
+New list/detail pages must hydrate filters from the URL on load and write filter changes back with `replaceState` so deep links, reload and browser Back behave predictably. Do not persist server-filter state only in `localStorage` (it hides results on reload and cannot be shared).
 ## Contribution Process
 
 ### Workflow, Test-Driven Development

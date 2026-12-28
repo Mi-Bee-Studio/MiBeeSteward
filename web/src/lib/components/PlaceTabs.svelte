@@ -38,11 +38,10 @@
      be pure decoration. Render it only when there is something to switch to. -->
 <nav class="place-tabs" aria-label="Section" hidden={tabs.length < 2}>
 	{#each tabs as tab (tab.path)}
-		{@const active = isActive(tab)}
+		{const active = $derived(isActive(tab))}
 		<a
 			href={tab.path}
-			class="place-tab"
-			class:on={active}
+			class="place-tab {active ? 'on' : ''}"
 			aria-current={active ? 'page' : undefined}
 		>
 			{#if tab.icon}
@@ -97,10 +96,5 @@
 	.place-tab:focus-visible {
 		outline: 2px solid var(--color-primary);
 		outline-offset: -2px;
-	}
-	.ico {
-		width: 15px;
-		height: 15px;
-		flex: none;
 	}
 </style>

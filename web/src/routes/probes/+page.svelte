@@ -28,6 +28,7 @@
 	import Modal from '#lib/components/Modal.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import EpisodeDetail from '#lib/components/EpisodeDetail.svelte';
+	import ProbeHealthSummary from '#lib/components/ProbeHealthSummary.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -2031,17 +2032,17 @@
 							     international legs) is not this network's fault and not
 							     "insufficient data": it reads as 不可达 (neutral), which
 							     kills the "the matrix never initialized" misread. -->
-							{@const rowUnreachable = cols.length > 0 && cols.every((c) => c.cross_vantage === 'target_down')}
+							{const rowUnreachable = $derived(cols.length > 0 && cols.every((c) => c.cross_vantage === 'target_down'))}
 							<tr class="border-b border-border/40 last:border-0">
 								<td class="py-1.5 pr-4 whitespace-nowrap">
 									<span class="truncate" title="{v.network_name ? v.vantage : ''}">{vantageLabel(v)}</span>
 								</td>
 								{#each cols as t (t.name)}
-									{@const tr = t.per_vantage?.[v.vantage]}
-									{@const st = trackState(tr)}
+									{const tr = $derived(t.per_vantage?.[v.vantage])}
+									{const st = $derived(trackState(tr))}
 									<!-- Latency heat (#UI-declutter): tint slow legs vs the
 									     target's best vantage so a 3.3s row pops next to 9ms. -->
-									{@const heat = latencyHeat(vantages.map((vv) => t.per_vantage?.[vv.vantage]?.p50_ms))[vi]}
+									{const heat = $derived(latencyHeat(vantages.map((vv) => t.per_vantage?.[vv.vantage]?.p50_ms))[vi])}
 									<td
 										class="py-1.5 pr-4 font-mono whitespace-nowrap {heat === 'hot' ? 'rounded bg-error/10' : heat === 'warm' ? 'rounded bg-warning/10' : ''}"
 										title={tr && tr.samples ? m['probes.Vantage Samples']({ count: tr.samples }) : ''}
@@ -2098,106 +2099,37 @@
 		     the old module overview cards: their per-module success rate rode
 		     on single-sample noise and duplicated the section summaries; the
 		     failing-by-module breakdown keeps the one useful part. -->
-		{#if loading}
-			<div class="mb-6 h-24 rounded-lg border border-border bg-surface animate-pulse" data-health-summary></div>
-		{:else}
-			<div class="mb-6 grid grid-cols-1 gap-3 md:grid-cols-3" data-health-summary>
-				<!-- Targets: the list's own health -->
-				<div class="rounded-lg border bg-surface px-4 py-3 {failingTargets.length > 0 ? 'border-error/40' : 'border-border'}">
-					<div class="flex items-center justify-between gap-2">
-						<span class="text-xs font-medium text-text-muted">{m['probes.Overview Targets']()}</span>
-						<button
-							type="button"
-							onclick={() => (problemFilter = !problemFilter)}
-							disabled={failingTargets.length === 0}
-							aria-pressed={problemFilter}
-							aria-label={m['probes.Overview Targets Aria']()}
-							class="btn btn-secondary !py-1 !px-2.5 text-xs {problemFilter ? '!text-primary !border-primary/40' : ''}"
-						>{m['probes.Filter Problems']()}</button>
-					</div>
-					<p class="mt-1.5 text-sm font-semibold {failingTargets.length > 0 ? 'text-error' : 'text-success'}">
-						{#if failingTargets.length > 0}
-							{m['probes.Overview Failing']({ count: failingTargets.length, total: targets.length })}
-						{:else}
-							{m['probes.Overview All Healthy']({ total: targets.length })}
-						{/if}
-					</p>
-					{#if healthStack.length > 0}
-						<!-- Proportions at a glance (#UI-declutter): one flex bar,
-						     segment widths are the percentages; tooltips carry counts. -->
-						<div class="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-surface-2" data-health-bar
-							role="img" aria-label={failingTargets.length > 0 ? m['probes.Overview Failing']({ count: failingTargets.length, total: targets.length }) : m['probes.Overview All Healthy']({ total: targets.length })}
-						>
-							{#each healthStack as seg (seg.key)}
-								<span
-									class="{healthSegCls[seg.key]} h-full {seg.key === 'paused' ? 'opacity-70' : ''}"
-									style="width: {seg.pct}%"
-									title={healthSegTitle(seg.key, seg.count)}
-								></span>
-							{/each}
-						</div>
-					{/if}
-					{#if failingTargets.length > 0 || pausedCount > 0}
-						<p class="mt-0.5 truncate text-xs text-text-muted">
-							{#if failingTargets.length > 0}{failingByModule.join(' · ')}{/if}
-							{#if pausedCount > 0}{failingTargets.length > 0 ? ' · ' : ''}{m['probes.Overview Paused']({ count: pausedCount })}{/if}
-						</p>
-					{/if}
-				</div>
-				<!-- Egress: worst verdict per vantage; the whole block toggles
-				     the quality panel (drill-down below the list) -->
-				<button
-					type="button"
-					onclick={toggleQualityOpen}
-					aria-expanded={qualityOpen}
-					aria-label={m['probes.Overview Egress Aria']()}
-					class="rounded-lg border bg-surface px-4 py-3 text-left {egressAlert ? 'border-warning/40' : 'border-border'}"
-				>
-					<span class="flex items-center justify-between gap-2">
-						<span class="text-xs font-medium text-text-muted">{m['probes.Overview Egress']()}</span>
-						<ChevronDown class="h-4 w-4 shrink-0 text-text-muted transition-transform {qualityOpen ? '' : '-rotate-90'}" />
-					</span>
-					{#if qualityError}
-						<span class="mt-1.5 block text-sm font-semibold text-error">{m['probes.Overview Egress Error']()}</span>
-					{:else if quality === null}
-						<span class="mt-1.5 block text-sm font-semibold text-text-muted">…</span>
-					{:else if worstVantages.length === 0}
-						<span class="mt-1.5 block text-sm font-semibold text-text-muted">{m['probes.Quality Empty']()}</span>
-					{:else}
-						<span class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1" data-egress-chips>
-							{#each worstVantages as v (v.vantage)}
-								<span class="inline-flex items-center gap-1">
-									<span class="text-xs text-text-muted" title="{v.network_name ? v.vantage : ''}">{vantageLabel(v)}</span>
-									<span class="badge {verdictCls(v.verdict)}" style={verdictStyle(v.verdict)}>{verdictLabel(v.verdict)}</span>
-								</span>
-							{/each}
-						</span>
-					{/if}
-				</button>
-				<!-- Certs: expiry counts; the whole block toggles the timeline -->
-				<button
-					type="button"
-					onclick={toggleCertOpen}
-					aria-expanded={certOpen}
-					aria-label={m['probes.Overview Certs Aria']()}
-					class="rounded-lg border bg-surface px-4 py-3 text-left {certExpiredCount > 0 ? 'border-error/40' : certAlert ? 'border-warning/40' : 'border-border'}"
-				>
-					<span class="flex items-center justify-between gap-2">
-						<span class="text-xs font-medium text-text-muted">{m['probes.Overview Certs']()}</span>
-						<ChevronDown class="h-4 w-4 shrink-0 text-text-muted transition-transform {certOpen ? '' : '-rotate-90'}" />
-					</span>
-					<span class="mt-1.5 block text-sm font-semibold {certExpiredCount > 0 ? 'text-error' : certAlert ? 'text-warning' : 'text-success'}">
-						{#if certAlert}
-							{@const soon = certExpiringIds.size - certExpiredCount}
-							{m['probes.Overview Certs Expiring']({ count: soon, days: expiryWarnDays })}
-							{#if certExpiredCount > 0} · {m['probes.Overview Certs Expired']({ count: certExpiredCount })}{/if}
-						{:else}
-							{m['probes.Overview Certs Ok']()}
-						{/if}
-					</span>
-				</button>
-			</div>
-		{/if}
+		<ProbeHealthSummary
+			{loading}
+			{problemFilter}
+			onToggleProblems={() => (problemFilter = !problemFilter)}
+			failingCount={failingTargets.length}
+			totalCount={targets.length}
+			{pausedCount}
+			failingByModule={failingByModule.join(' · ')}
+			{healthStack}
+			{healthSegCls}
+			healthSegTitle={(key, count) => healthSegTitle(key, count)}
+			{qualityOpen}
+			onToggleQuality={toggleQualityOpen}
+			qualityError={!!qualityError}
+			qualityLoaded={quality !== null}
+			worstVantages={worstVantages.map((v) => ({
+				vantage: v.vantage,
+				networkName: v.network_name,
+				label: vantageLabel(v),
+				verdict: v.verdict,
+				cls: verdictCls(v.verdict),
+				style: verdictStyle(v.verdict),
+				text: verdictLabel(v.verdict)
+			}))}
+			{certOpen}
+			onToggleCerts={toggleCertOpen}
+			{certExpiredCount}
+			{certAlert}
+			certSoonCount={certExpiringIds.size - certExpiredCount}
+			{expiryWarnDays}
+		/>
 
 		<!-- Quality degradation episodes (#720): impact-only alert surface.
 		     Red = notified (attributed, fired); yellow = recorded-only (no
@@ -2339,7 +2271,7 @@
 											{s.label}
 										</th>
 										{#each matrix.destinations as d (d.id)}
-											{@const cell = s.id === d.id ? undefined : matrixCellIndex.get(`${s.id}|${d.id}`)}
+											{const cell = $derived(s.id === d.id ? undefined : matrixCellIndex.get(`${s.id}|${d.id}`))}
 											<td class="p-0.5">
 												{#if s.id === d.id}
 													<div class="rounded bg-surface-2/30 px-2 py-1.5 text-center text-text-muted">·</div>
@@ -2699,7 +2631,7 @@
 												<ChevronDown class="inline h-3 w-3 transition-transform {egressSourcesOpen ? '' : '-rotate-90'}" />
 											</button>
 											{#if egressSourcesOpen}
-												<table class="mt-1.5 w-full text-xs" data-egress-sources>
+												<table class="mt-1.5 w-full text-xs" data-egress-sources><tbody>
 													{#each v.sources as s (s.source)}
 														<tr class="{s.ok ? '' : 'opacity-60'}">
 															<td class="py-0.5 pr-2">{s.source}</td>
@@ -2707,7 +2639,7 @@
 															<td class="py-0.5 pr-2 text-text-muted">{s.ok ? Math.round(s.ms) + 'ms' : (s.err || '').slice(0, 40)}</td>
 														</tr>
 													{/each}
-												</table>
+												</tbody></table>
 											{/if}
 										{/if}
 									</div>
@@ -2819,8 +2751,8 @@
 					{#if certOpen}
 						<div class="space-y-1.5">
 							{#each certTimeline as e (e.t.id)}
-								{@const pct = Math.max(2, Math.min(100, (e.days / 90) * 100))}
-								{@const cls = e.days < 0 ? 'bg-error' : e.days < expiryWarnDays ? 'bg-warning' : 'bg-success'}
+								{const pct = $derived(Math.max(2, Math.min(100, (e.days / 90) * 100)))}
+								{const cls = $derived(e.days < 0 ? 'bg-error' : e.days < expiryWarnDays ? 'bg-warning' : 'bg-success')}
 								<button
 									type="button"
 									onclick={() => openCerts(e.t)}
@@ -2882,7 +2814,7 @@
 			     section keeps its header + hint; a section with no SEARCH or
 			     FILTER match hides itself entirely. -->
 			{#snippet expandedRow(row: Record<string, unknown>)}
-				{@const t = targetById.get(Number(row.id))}
+				{const t = $derived(targetById.get(Number(row.id)))}
 				{#if t}
 					<div class="border-b border-border bg-surface-2/60 px-4 py-3" data-expanded-row>
 						<div class="mb-2 flex flex-wrap items-center justify-between gap-3">
@@ -2972,7 +2904,7 @@
 				</div>
 				{#each sections as sec (sec.key)}
 					{#if sec.rows.length > 0 || !(searchQuery || filterActive)}
-						{@const open = sectionEffectiveOpen(sec.key, sec.rows.length)}
+						{const open = $derived(sectionEffectiveOpen(sec.key, sec.rows.length))}
 						<section class="mb-5 last:mb-0" data-category={sec.key}>
 							<div class="flex items-center gap-3 border-b border-border pb-2 mb-3">
 								<button
@@ -3069,7 +3001,7 @@
 										>
 											{#snippet cell(row, col)}
 												{#if col.key === 'select'}
-													{@const t = targetById.get(Number(row.id))}
+													{const t = $derived(targetById.get(Number(row.id)))}
 													{#if t}
 														<input
 															type="checkbox"
@@ -3080,7 +3012,7 @@
 														/>
 													{/if}
 												{:else if col.key === 'name'}
-													{@const t = targetById.get(Number(row.id))}
+													{const t = $derived(targetById.get(Number(row.id)))}
 													{#if t}
 														<span class="inline-flex items-center">
 															<!-- The name is the troubleshoot affordance: click to
@@ -3101,9 +3033,9 @@
 														</span>
 													{/if}
 												{:else if col.key === 'cert'}
-													{@const t = targetById.get(Number(row.id))}
+													{const t = $derived(targetById.get(Number(row.id)))}
 													{#if t && (t.module === 'tls' || t.module === 'http') && certExpiry[t.id]}
-														{@const days = certDayDelta(certExpiry[t.id])}
+														{const days = $derived(certDayDelta(certExpiry[t.id]))}
 														<!-- The badge IS the cert button (the dedicated action
 														     button moved into the expandable row). -->
 														<button
@@ -3116,7 +3048,7 @@
 														<span class="text-text-muted text-xs">-</span>
 													{/if}
 												{:else if col.key === 'enabled'}
-													{@const t = targetById.get(Number(row.id))}
+													{const t = $derived(targetById.get(Number(row.id)))}
 													{#if t}
 														<button
 															onclick={() => toggleEnabled(t)}
@@ -3131,7 +3063,7 @@
 														</button>
 													{/if}
 												{:else if col.key === 'actions'}
-													{@const t = targetById.get(Number(row.id))}
+													{const t = $derived(targetById.get(Number(row.id)))}
 													{#if t}
 														<div class="flex items-center gap-2">
 															<button
@@ -3183,8 +3115,7 @@
 			<label class="block text-xs text-text-muted mb-1" for="probe-name">{m['probes.Name']()}</label>
 			<input
 				id="probe-name"
-				class="input"
-				class:input-error={!!fieldErrors.name}
+				class="input {fieldErrors.name ? 'input-error' : ''}"
 				bind:value={formName}
 				onblur={() => validate('name', formName)}
 				placeholder="github-tls"
@@ -3324,8 +3255,7 @@
 			<label class="block text-xs text-text-muted mb-1" for="probe-target">{m['probes.Target']()}</label>
 			<input
 				id="probe-target"
-				class="input font-mono text-xs"
-				class:input-error={!!fieldErrors.target}
+				class="input font-mono text-xs {fieldErrors.target ? 'input-error' : ''}"
 				bind:value={formTarget}
 				onblur={() => validate('target', formTarget.trim())}
 				placeholder={targetPlaceholder(formModule)}
@@ -3355,8 +3285,7 @@
 				<input
 					id="probe-interval"
 					type="number"
-					class="input"
-					class:input-error={!!fieldErrors.interval_seconds}
+					class="input {fieldErrors.interval_seconds ? 'input-error' : ''}"
 					bind:value={formInterval}
 					onblur={() => validate('interval_seconds', formInterval)}
 					min="10"
@@ -3373,8 +3302,7 @@
 				<input
 					id="probe-timeout"
 					type="number"
-					class="input"
-					class:input-error={!!fieldErrors.timeout_seconds}
+					class="input {fieldErrors.timeout_seconds ? 'input-error' : ''}"
 					bind:value={formTimeout}
 					onblur={() => validate('timeout_seconds', formTimeout)}
 					min="1"
@@ -3435,7 +3363,7 @@
 				</div>
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 					{#each vantageTracks as track (track.vantage)}
-						{@const s = track.latest?.status}
+						{const s = $derived(track.latest?.status)}
 						<div class="flex items-center gap-2 rounded-md border border-border bg-surface px-2.5 py-1.5">
 							<span class="text-xs font-mono text-text-muted shrink-0" title={track.vantage}>{track.vantage}</span>
 							<span class="badge {s === 'success' ? 'badge-success' : s === 'timeout' ? 'badge-warning' : 'badge-error'}">{s || '—'}</span>
@@ -3514,7 +3442,7 @@
 				<div class="text-xs font-semibold text-text mb-2">{m['probes.Status Timeline']()}</div>
 				<div class="space-y-1.5">
 					{#each vantageTracks as track (track.vantage)}
-						{@const pct = track.samples > 0 ? Math.round((track.okCount / track.samples) * 100) : 0}
+						{const pct = $derived(track.samples > 0 ? Math.round((track.okCount / track.samples) * 100) : 0)}
 						<div class="flex items-center gap-2">
 							<span class="w-36 shrink-0 truncate font-mono text-xs text-text-muted" title={track.vantage}>{track.vantage}</span>
 							<div class="flex flex-1 gap-[2px] overflow-hidden" role="img"

@@ -261,7 +261,6 @@
 	.nc-sec{display:flex;align-items:center;gap:10px;margin:0 0 12px}
 	.nc-sec h3{font-size:15px;font-weight:600;margin:0;color:var(--color-text)}
 	.nc-sec .line{flex:1;height:1px;background:var(--color-border)}
-	.nc-sec .note{color:var(--color-text-muted);font-size:12px;white-space:nowrap}
 	.nc-pipe{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:16px 18px;margin-bottom:18px}
 	.nc-pipe-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 	.nc-pipe-head h3{font-size:15px;font-weight:600;margin:0;color:var(--color-text)}
@@ -350,8 +349,6 @@
 	.nc-seg button.on{background:color-mix(in srgb,var(--color-primary) 16%,transparent);color:var(--color-primary);font-weight:600}
 	.nc-seg button:focus-visible{outline:2px solid var(--color-primary);outline-offset:1px}
 	.nc-seg button :global(svg){width:14px;height:14px}
-	.nc-crumb{color:var(--color-text-muted);font-size:12px;margin-bottom:12px}
-	.nc-crumb b{color:var(--color-text);font-weight:500}
 	.nc-loading{padding:60px;text-align:center;color:var(--color-text-muted)}
 	@media(max-width:760px){
 		.nc-stats{grid-template-columns:repeat(2,1fr)}
@@ -380,9 +377,9 @@
 			<p class="nc-sub">{view === 'overview' ? m['networkCenter.Overview Desc']() : view === 'topology' ? m['networkCenter.Topology Desc']() : view === 'assets' ? m['networkCenter.Assets Desc']() : (selected ? `${selected.site} · ${selected.agent} · ${selected.devices} ${m['networkCenter.Stat Devices']()}` : '')}</p>
 		</div>
 		<div class="nc-seg">
-			<button class:on={view === 'overview'} onclick={() => nav('overview')}><Eye />{m['networkCenter.Overview Title']()}</button>
-			<button class:on={view === 'topology'} onclick={() => nav('topology')}><Route />{m['networkCenter.Topology Title']()}</button>
-			<button class:on={view === 'assets'} onclick={() => nav('assets')}><Server />{m['networkCenter.Assets Title']()}</button>
+			<button class={view === 'overview' ? 'on' : ''} onclick={() => nav('overview')}><Eye />{m['networkCenter.Overview Title']()}</button>
+			<button class={view === 'topology' ? 'on' : ''} onclick={() => nav('topology')}><Route />{m['networkCenter.Topology Title']()}</button>
+			<button class={view === 'assets' ? 'on' : ''} onclick={() => nav('assets')}><Server />{m['networkCenter.Assets Title']()}</button>
 		</div>
 	</div>
 
@@ -406,9 +403,9 @@
 				</div>
 			</div>
 			{#each cards as c (c.id)}
-				{@const scanReady = scanTasks.some(t => t.enabled && String(t.targets || '').split(',').some(s => s.trim() && (s.trim() === c.cidr || c.cidr.startsWith(s.trim())))) || c.devices > 0}
-				{@const vantageReady = !c.agentStale && (c.agent !== 'center' || c.devices > 0)}
-				{@const egressReady = !!(c.egressIp || c.nat || egress?.vantages?.some(v => v.network_name === c.name))}
+				{const scanReady = $derived(scanTasks.some(t => t.enabled && String(t.targets || '').split(',').some(s => s.trim() && (s.trim() === c.cidr || c.cidr.startsWith(s.trim())))) || c.devices > 0)}
+				{const vantageReady = $derived(!c.agentStale && (c.agent !== 'center' || c.devices > 0))}
+				{const egressReady = $derived(!!(c.egressIp || c.nat || egress?.vantages?.some(v => v.network_name === c.name)))}
 				<div class="nc-pipe-row">
 					<div class="nc-pipe-name">{c.name} <span>{c.cidr || '-'}</span></div>
 					<div class="nc-stage ready">{m['networkCenter.Stage Network']()}: {m['networkCenter.Stage Ready']()}</div>
@@ -553,8 +550,8 @@
 					</g>
 					<!-- network nodes, laid out left/right -->
 					{#each cards as c, i (c.id)}
-						{@const x = i % 2 === 0 ? 110 : 650}
-						{@const y = 200 + (i > 1 ? 90 : 0)}
+						{const x = $derived(i % 2 === 0 ? 110 : 650)}
+						{const y = $derived(200 + (i > 1 ? 90 : 0))}
 						<g class="nc-node" onclick={() => open(c.id)} onkeydown={(e) => e.key === 'Enter' && open(c.id)} role="button" tabindex="0" transform="translate({x},{y})">
 							<rect width="240" height="66" rx="9" /><text x="16" y="26">{c.name}</text><text class="sub" x="16" y="43">{c.cidr || '—'}</text><text class="sub" x="16" y="58">{c.devices} {m['networkCenter.Stat Devices']()} · {m['networkCenter.Quality']()} {c.quality.vantages.length ? Math.round(c.quality.vantages.reduce((a,v)=>a+(v.score||0),0)/c.quality.vantages.length) : '—'}</text>
 						</g>
@@ -562,13 +559,13 @@
 					{/each}
 					<!-- cross-network links -->
 					{#each matrix?.cells || [] as c (c.source + '-' + c.destination)}
-						{@const srcNet = networks.find(n => n.agent_id === c.source.replace(/^agent:/,''))}
-						{@const dstNet = networks.find(n => n.agent_id === c.destination.replace(/^agent:/,''))}
+						{const srcNet = $derived(networks.find(n => n.agent_id === c.source.replace(/^agent:/,'')))}
+						{const dstNet = $derived(networks.find(n => n.agent_id === c.destination.replace(/^agent:/,'')))}
 						{#if srcNet && dstNet}
-							{@const si = cards.findIndex(x => x.id === srcNet.id)}
-							{@const di = cards.findIndex(x => x.id === dstNet.id)}
-							{@const sx = si % 2 === 0 ? 230 : 770}
-							{@const dx = di % 2 === 0 ? 230 : 770}
+							{const si = $derived(cards.findIndex(x => x.id === srcNet.id))}
+							{const di = $derived(cards.findIndex(x => x.id === dstNet.id))}
+							{const sx = $derived(si % 2 === 0 ? 230 : 770)}
+							{const dx = $derived(di % 2 === 0 ? 230 : 770)}
 							{#if si < di}
 								<path class="nc-edge" d="M{sx} {si > 1 ? 266 : 232} Q 500 330 {dx} {di > 1 ? 266 : 232}" stroke-dasharray="5 4" />
 								<text class="nc-elab" x="470" y="306">{c.p50_ms} ms · {c.loss_pct}%</text>
@@ -583,8 +580,8 @@
 				<div class="nc-ph"><h4><Route />{m['networkCenter.Cross Link Detail']()}</h4><span class="hint">{m['networkCenter.From Matrix']()}</span></div>
 				<table class="nc-table"><thead><tr><th>{m['networkCenter.Source Net']()}</th><th>{m['networkCenter.Dest Net']()}</th><th>{m['networkCenter.RTT']()}</th><th>{m['networkCenter.Loss']()}</th><th>{m['networkCenter.Jitter']()}</th></tr></thead><tbody>
 					{#each matrix?.cells || [] as c (c.source + '-' + c.destination)}
-						{@const srcNet = networks.find(n => n.agent_id === c.source.replace(/^agent:/,''))}
-						{@const dstNet = networks.find(n => n.agent_id === c.destination.replace(/^agent:/,''))}
+						{const srcNet = $derived(networks.find(n => n.agent_id === c.source.replace(/^agent:/,'')))}
+						{const dstNet = $derived(networks.find(n => n.agent_id === c.destination.replace(/^agent:/,'')))}
 						<tr><td>{srcNet?.name || c.source}</td><td>{dstNet?.name || c.destination}</td><td class="mono">{c.p50_ms} ms</td><td class="mono">{c.loss_pct}%</td><td class="mono">{c.jitter_ms != null ? c.jitter_ms.toFixed(2) + ' ms' : '—'}</td></tr>
 					{/each}
 				</tbody></table>

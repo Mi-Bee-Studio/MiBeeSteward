@@ -203,7 +203,7 @@
 					<h5 class="text-xs font-semibold text-text mt-4 mb-2">{m['copilot.diagnosis.findings']()}</h5>
 					<div class="space-y-3">
 						{#each explanation.findings as finding, findingPosition (findingPosition)}
-							{@const sourceFinding = diagnosis.findings[finding.finding_index]}
+							{const sourceFinding = $derived(diagnosis.findings[finding.finding_index])}
 							<div class="border-l-2 border-primary/40 pl-3">
 								<div class="text-xs font-medium text-text">
 									{m['copilot.diagnosis.finding_reference']({ index: finding.finding_index + 1 })}
@@ -219,7 +219,7 @@
 								{#if finding.evidence_indices.length > 0}
 									<ul class="mt-2 space-y-1">
 										{#each finding.evidence_indices as evidenceIndex, evidencePosition (evidencePosition)}
-											{@const sourceEvidence = sourceFinding?.evidence[evidenceIndex]}
+											{const sourceEvidence = $derived(sourceFinding?.evidence[evidenceIndex])}
 											<li class="text-xs text-muted break-words">
 												<span class="font-medium">{m['copilot.diagnosis.evidence_reference']({ index: evidenceIndex + 1 })}:</span>
 												{#if sourceEvidence}

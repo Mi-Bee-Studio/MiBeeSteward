@@ -754,7 +754,7 @@
 						emptyTitle={m["common.No Results"]()}
 					>
 						{#snippet cell(row, col)}
-							{@const channel = channels.find((c) => c.id === row.id)}
+							{const channel = $derived(channels.find((c) => c.id === row.id))}
 							{#if channel}
 								{#if col.key === 'enabled'}
 									<button
@@ -813,7 +813,7 @@
 						emptyTitle={m["common.No Results"]()}
 					>
 						{#snippet cell(row, col)}
-							{@const rule = rules.find((r) => r.id === row.id)}
+							{const rule = $derived(rules.find((r) => r.id === row.id))}
 							{#if rule}
 								{#if col.key === 'enabled'}
 									<button

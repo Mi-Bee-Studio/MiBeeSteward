@@ -209,7 +209,7 @@
 						</div>
 						<div class="text-xs font-mono text-muted truncate">{row.endpoint}</div>
 					{#if testResults[row.endpoint] && testResults[row.endpoint] !== 'loading'}
-						{@const t = testResults[row.endpoint] as TestResult}
+						{const t = $derived(testResults[row.endpoint] as TestResult)}
 						<div class="text-xs {t.ok ? 'text-success' : 'text-error'}">
 							{testText(row)}
 						</div>
