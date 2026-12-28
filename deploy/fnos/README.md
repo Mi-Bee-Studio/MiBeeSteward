@@ -18,17 +18,29 @@ ICON.PNG ICON_256.PNG  generated from web/src/lib/assets/logo.svg
 config/privilege       run-as: package (dedicated system user)
 config/resource        {}
 cmd/main               start/stop/status + first-boot config generation
+wizard/install         install wizard (IPv6 opt-in switch, default off)
 app/bin/mibee-steward  the linux/<arch> static binary (built by build.sh)
 app/ui/                desktop launcher (unified-gateway iframe) + icons
 ```
 
 First boot generates `${TRIM_PKGVAR}/config.yaml` (TRIM_PKGVAR =
-`/vol1/@appdata/mibee-steward`) with: HTTP :8080, a second listener on
+`/vol1/@appdata/mibee-steward`) with: HTTP 0.0.0.0:8080 (IPv4 only), a second listener on
 `${TRIM_APPDEST}/app.sock` (the fnOS unified gateway), random jwt_secret,
 empty admin password (the web UI's first-run screen creates it in the
 browser), SQLite at `${TRIM_PKGVAR}/mibee.db`, uploads under the package
 data dir. Edit the yaml + restart (stop+start) to customize — the full
 option set is documented in `docs/{en,zh}/deployment.md`.
+
+### Public IPv6 (opt-in, default off)
+
+Go's `net.Listen("tcp", "0.0.0.0:8080")` produces a dual-stack `[::]` socket
+on Linux, which exposes the service on public IPv6. fnOS store review rejected
+MiBeeNvr 0.17 for exactly this. The install wizard's **公网 IPv6 监听** switch
+defaults to off: `cmd/main` exports `STEWARD_LISTEN_HOST=0.0.0.0` and the Go
+service binds with `tcp4`. Turning the switch on exports `::` so the listener
+becomes dual-stack. The release `.fpk` is signed with fnpack 1.3.4 using the
+organization's fnOS developer certificate (unsigned packages are rejected by
+the store).
 
 ### Desktop entry: unified gateway + SSO
 

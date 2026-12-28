@@ -40,7 +40,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=${ARCH} \
   -o "${OUT}/app/bin/mibee-steward" ./cmd/server/
 
 echo "==> assembling fnpack project"
-mkdir -p "${OUT}/app/ui/images" "${OUT}/config" "${OUT}/cmd"
+mkdir -p "${OUT}/app/ui/images" "${OUT}/config" "${OUT}/cmd" "${OUT}/wizard"
 cp "${HERE}/manifest" "${OUT}/manifest"
 # sed patterns are spacing-agnostic ([[:space:]]*): the literal-space form
 # silently missed the platform line in the sibling projects (off by one
@@ -57,6 +57,7 @@ for hook in install_init install_callback uninstall_init uninstall_callback \
   chmod +x "${OUT}/cmd/${hook}"
 done
 cp "${HERE}/config/privilege" "${HERE}/config/resource" "${OUT}/config/"
+cp "${HERE}/wizard/install" "${OUT}/wizard/install"
 cp "${HERE}/app/ui/config" "${OUT}/app/ui/config"
 cp "${HERE}/ICON.PNG" "${HERE}/ICON_256.PNG" "${OUT}/"
 cp "${HERE}/app/ui/images/icon_64.png" \

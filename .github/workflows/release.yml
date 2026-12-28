@@ -485,14 +485,33 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Download fnpack 1.2.3 (SHA-256 pinned)
+      - name: Download fnpack 1.3.4 (SHA-256 pinned)
         run: |
           curl -fsSL -o "$RUNNER_TEMP/fnpack" \
-            https://static2.fnnas.com/fnpack/fnpack-1.2.3-linux-amd64
-          # Same pin as the MiBee NVR fnos-fpk jobs (verified 2026-11-14).
-          echo "54b97fa7b70968c4d05c79840f5daeff508957d0bb2062fdb0376d00d9615c93  $RUNNER_TEMP/fnpack" | sha256sum -c -
+            https://static2.fnnas.com/fnpack/fnpack-1.3.4-linux-amd64
+          # Same pin as the MiBee NVR/Bell signed fnOS jobs.
+          echo "f1c8579c161b4dea79cbe193343a32a52b238a77312c73ade7672880408a0269  $RUNNER_TEMP/fnpack" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/fnpack"
           echo "FNPACK_BIN=$RUNNER_TEMP/fnpack" >> "$GITHUB_ENV"
+      - name: Import fnOS developer certificate (fail-fast if secrets missing)
+        env:
+          FNOS_SIGNING_KEY: ${{ secrets.FNOS_SIGNING_KEY }}
+          FNOS_SIGNING_CERT: ${{ secrets.FNOS_SIGNING_CERT }}
+        run: |
+          if [ -z "$FNOS_SIGNING_KEY" ] || [ -z "$FNOS_SIGNING_CERT" ]; then
+            echo "::error::FNOS_SIGNING_KEY / FNOS_SIGNING_CERT unavailable — fnOS store requires a signed fpk"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/fnos-signing"
+          chmod 700 "$RUNNER_TEMP/fnos-signing"
+          printf '%s' "$FNOS_SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/fnos-signing/developer.key"
+          printf '%s' "$FNOS_SIGNING_CERT" | base64 -d > "$RUNNER_TEMP/fnos-signing/developer.crt"
+          chmod 600 "$RUNNER_TEMP/fnos-signing/developer.key"
+          "$FNPACK_BIN" cert import -key "$RUNNER_TEMP/fnos-signing/developer.key" -crt "$RUNNER_TEMP/fnos-signing/developer.crt"
+          "$FNPACK_BIN" cert status
+      - name: Clean up signing material
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/fnos-signing" "$HOME/.fnpack" "$HOME/.config/fnpack"
       - name: Resolve fpk version (strip leading v)
         id: ver
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"

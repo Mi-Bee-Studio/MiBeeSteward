@@ -7,11 +7,13 @@
 # Data:    ${TRIM_PKGVAR} (e.g. /vol1/@appdata/mibee-steward): config.yaml,
 #          mibee.db (SQLite, WAL), uploads/, backups/.
 #
-# First boot generates a minimal config (listen :8080, random jwt_secret,
-# plain-HTTP LAN cookie, no forced admin password -> the web UI's first-run
-# screen creates it in the browser), pointing the SQLite DB and the upload
-# directory at ${TRIM_PKGVAR}. Edit ${TRIM_PKGVAR}/config.yaml and restart
-# (stop+start) to customize; upgrades never touch it.
+# First boot generates a minimal config (listen 0.0.0.0:8080 = IPv4 only,
+# random jwt_secret, plain-HTTP LAN cookie, no forced admin password -> the web
+# UI's first-run screen creates it in the browser), pointing the SQLite DB and
+# the upload directory at ${TRIM_PKGVAR}. The install wizard's wizard_ipv6
+# switch (default off) exports STEWARD_LISTEN_HOST so the Go service stays
+# AF_INET; opting in sets "::" for dual-stack. Edit ${TRIM_PKGVAR}/config.yaml
+# and restart (stop+start) to customize; upgrades never touch the file.
 
 LOG_FILE="${TRIM_PKGVAR}/info.log"
 PID_FILE="${TRIM_PKGVAR}/app.pid"
@@ -33,6 +35,14 @@ APP_BIN="${APP_HOME}/bin/mibee-steward"
 # the probed root when TRIM_APPDEST is unset (running outside fnOS).
 GATEWAY_SOCK="${TRIM_APPDEST:-${APP_HOME}}/app.sock"
 CONFIG_FILE="${TRIM_PKGVAR}/config.yaml"
+# Public IPv6 is opt-in (fnOS store review): the install wizard switch defaults
+# to off, so the listener is pinned to IPv4 (0.0.0.0). Go's ":8080" / "tcp"
+# wildcard upgrades to a dual-stack [::] socket on Linux, which is what the
+# review flagged on MiBeeNvr 0.17. "::" keeps dual-stack when explicitly opted in.
+LISTEN_HOST="0.0.0.0"
+case "${wizard_ipv6:-0}" in
+    1|true|TRUE|True|on|yes) LISTEN_HOST="::" ;;
+esac
 
 CMD="${APP_BIN} -config ${CONFIG_FILE}"
 
@@ -50,7 +60,7 @@ ensure_config() {
         cat > "${CONFIG_FILE}" <<EOF
 server:
   port: 8080
-  host: "0.0.0.0"
+  host: "${LISTEN_HOST}"
   # fnOS unified gateway: the desktop entry (ui/config) is proxied over this
   # Unix socket with the NAS-verified user in X-Trim-* headers. Only this
   # socket trusts those headers; :8080 keeps the normal JWT login.
@@ -101,6 +111,7 @@ start_process() {
     # silently failing probes. Read-only; a doctor failure never blocks
     # the start.
     "${APP_BIN}" doctor -config "${CONFIG_FILE}" >> "${LOG_FILE}" 2>&1 || true
+    export STEWARD_LISTEN_HOST="${LISTEN_HOST}"
     bash -c "${CMD}" >> ${LOG_FILE} 2>&1 &
     printf "%s" "$!" > ${PID_FILE}
     return 0
