@@ -9,6 +9,8 @@
 
 ### Added
 
+- **深度拆单元、虚拟滚动与类型收紧**：将 `internal/service/scannerv2/store/sqlite.go`（98KB）按职责拆分为 `sqlite.go` / `identity.go` / `attributes.go` / `presence.go`；从设备详情/拨测巨型页面拆出 `DeviceSystemsPanel.svelte` 与 `ProbeEpisodeBanner.svelte`；新增可选固定行高表格虚拟滚动（`lib/utils/virtualWindow.ts` + `DataTable virtualize` 与占位行），保留 500 行增量窗口；清除应用代码中全部 `any` 类型注解（类型化 `PromMatrixResponse`、`Chart3DRenderApi`、tooltip 参数）；补充 handler/store 测试，Go 语句覆盖率升至 85.3%（高于 85.2% 底线）。
+
 - **Runes 零警告与组件拆分**：迁移全部 120 处 `{@const}` 及 29 条遗留模板警告（`svelte-check` **0 errors / 0 warnings**，CI 门禁改为 `--fail-on-warnings true`）；拨测页拆出 `ProbeHealthSummary.svelte`，仪表盘纯图表构造拆出 `lib/charts/dashboardOptions.ts` 并补单测；`internal/service/heartbeat.go` 读侧拆分为 `heartbeat_history.go`（A3）；新增 `lib/utils/urlState.ts` 并在开发文档中明确 URL 与 localStorage 状态约定（C5）。
 
 - **可访问性与表格 / worker 加固**：消除全部 103 条表单 label 关联警告与按钮/交互元素 a11y 警告（`for`/`id` 关联、开关 `aria-label`；svelte-check 警告 262 → 149，余项为 runes 弃用/CSS 提示）；`DataTable` 对大型前端表格按 500 行增量渲染并提供「加载更多」；有界 `workerutil.Periodic` 新增 `mibee_worker_ticks_total` / `tick_duration_seconds` / `last_tick_timestamp_seconds` 指标。

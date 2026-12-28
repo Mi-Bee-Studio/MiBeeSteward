@@ -85,3 +85,45 @@ func TestSearchHandler_ScopeAndMatching(t *testing.T) {
 	code, _ = searchRequest(t, h, "/api/v1/search?q=camera&limit=abc", domain.Scope{Global: true})
 	require.Equal(t, http.StatusBadRequest, code)
 }
+
+func TestSearchHandler_ProbeBranchAndLimits(t *testing.T) {
+	conn, err := testutil.SetupTestDBFromSchema()
+	require.NoError(t, err)
+	defer conn.Close()
+	_, err = conn.Exec(`INSERT INTO networks (id, name, cidr) VALUES (1, 'lan-a', '192.168.62.0/24')`)
+	require.NoError(t, err)
+	_, err = conn.Exec(`INSERT INTO probe_targets (id, name, module, target) VALUES (1, 'health-check', 'http', 'https://example.com/health'), (2, 'other', 'dns', 'example.net')`)
+	require.NoError(t, err)
+	h := handler.NewSearchHandler(conn)
+
+	call := func(url string, role domain.UserRole) (int, handler.SearchResponse) {
+		req := httptest.NewRequest(http.MethodGet, url, nil)
+		ctx := context.WithValue(req.Context(), domain.ContextKeyUserScope, domain.Scope{Global: true})
+		ctx = context.WithValue(ctx, domain.ContextKeyRole, string(role))
+		ctx = context.WithValue(ctx, domain.ContextKeyUserID, int64(1))
+		rec := httptest.NewRecorder()
+		h.Search(rec, req.WithContext(ctx))
+		var body handler.SearchResponse
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		return rec.Code, body
+	}
+
+	// Admin (probe:read) sees matching probe targets as well as networks.
+	code, body := call("/api/v1/search?q=example&limit=1", domain.RoleAdmin)
+	require.Equal(t, http.StatusOK, code)
+	require.Len(t, body.Results, 1, "over-max/default clamps apply")
+
+	code, body = call("/api/v1/search?q=example&limit=50", domain.RoleAdmin)
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, 2, body.Total, "both probe targets match")
+	require.Equal(t, "probe", body.Results[0].Kind)
+
+	// Unknown role has no capabilities → probe targets omitted.
+	code, body = call("/api/v1/search?q=example&limit=50", domain.UserRole("guest"))
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, 0, body.Total)
+
+	// Malformed limit returns 400.
+	code, _ = call("/api/v1/search?q=example&limit=-1", domain.RoleAdmin)
+	require.Equal(t, http.StatusBadRequest, code)
+}

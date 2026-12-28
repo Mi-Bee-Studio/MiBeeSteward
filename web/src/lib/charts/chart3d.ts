@@ -79,8 +79,19 @@ function emptyOption(): EChartsOption {
 	return { backgroundColor: 'transparent' };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type RenderItem = (params: any, api: any) => any;
+interface Chart3DRenderParams {
+	dataIndex: number;
+}
+
+interface Chart3DRenderApi {
+	getWidth(): number;
+	getHeight(): number;
+	value(dim: number): number;
+	coord(point: number[]): number[];
+	size(point: number[]): number[];
+}
+
+type RenderItem = (params: Chart3DRenderParams, api: Chart3DRenderApi) => Record<string, unknown> | undefined;
 
 const polygon = (points: Pt[], fill: string) => ({
 	type: 'polygon',

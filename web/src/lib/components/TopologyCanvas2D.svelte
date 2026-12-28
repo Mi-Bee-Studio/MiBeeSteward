@@ -298,9 +298,9 @@
 
 		return {
 			tooltip: {
-				formatter: (p: any) => {
+				formatter: (p: { dataType?: string; data?: { value?: unknown }; seriesName?: string; value?: unknown }) => {
 					if (p.dataType === 'node') {
-						const gn = p.data.value as GraphNode | undefined;
+						const gn = p.data?.value as GraphNode | undefined;
 						if (!gn || !gn.value) return '';
 						const n = gn.value;
 						const gw = gn.isRoot ? ` ⭐ ${escapeHtml(m['topology.Gateway']())}` : '';
@@ -313,7 +313,7 @@
 						return `<b>${escapeHtml(n.name)}</b>${gw}${br}<br/>${ipLabel}: ${escapeHtml(n.ip_address || '-')}<br/>${macLabel}: ${escapeHtml(n.mac_address || '-')}<br/>${typeLabelStr}: ${escapeHtml(typeLabel(deviceType(n)))}<br/>${statusLabel}: ${escapeHtml(n.status || '-')}<br/>${degreeLabel}: ${gn.degree}`;
 					}
 					if (p.dataType === 'edge') {
-						const l = p.data.value as GraphLink | undefined;
+						const l = p.data?.value as GraphLink | undefined;
 						if (!l) return '';
 						const protoLabel = escapeHtml(m['topology.Protocol']());
 						const localLabel = escapeHtml(m['topology.Local Port']());

@@ -140,6 +140,7 @@
 	import LoadingButton from '#lib/components/LoadingButton.svelte';
 	import DeviceEditModal from '#lib/components/DeviceEditModal.svelte';
 	import SystemCard from '#lib/components/SystemCard.svelte';
+	import DeviceSystemsPanel from '#lib/components/DeviceSystemsPanel.svelte';
 	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
@@ -2585,63 +2586,15 @@
 	{#if activeTab === 'systems'}
 	<div id="tab-panel-systems" role="tabpanel" aria-labelledby="tab-btn-systems">
 
-	<!-- Systems section header -->
-	<div class="flex items-center justify-between mb-4 mt-8">
-		<h3 class="text-lg font-semibold text-text">
-			{m['systems.Systems']()} <span class="text-muted font-normal text-sm">({total})</span>
-		</h3>
-		<div class="flex gap-3">
-			<select
-				bind:value={categoryFilter}
-				onchange={applyFilter}
-				class="input"
-			>
-				<option value="">{m['systems.All Categories']()}</option>
-				<option value="web_app">{m['systems.Web Application']()}</option>
-				<option value="database">{m['systems.Database']()}</option>
-				<option value="middleware">{m['systems.Middleware']()}</option>
-				<option value="custom">{m['systems.Custom']()}</option>
-			</select>
-			<button
-				onclick={openCreate}
-				class="btn btn-primary"
-			>
-				+ {m['systems.Create System']()}
-			</button>
-		</div>
-	</div>
-
-	<!-- Systems-only error (device loaded OK but the systems fetch failed).
-	     A device-level fetch failure is handled by the page-level guard above. -->
-	{#if error}
-		<div class="mb-4 px-4 py-3 bg-error/10 border border-error/30 rounded-lg text-sm text-error" aria-live="polite">
-			{error}
-		</div>
-	{/if}
-
-	<!-- Loading skeleton -->
-	{#if loading}
-		<PageSkeleton type="table" />
-{:else if systems.length === 0}
-	<EmptyState
-		icon={Monitor}
-		title={m['systems.No Systems']()}
-		description={m['systems.No Systems Desc']()}
+	<DeviceSystemsPanel
+		bind:categoryFilter
+		{total} {limit} {offset} {error} {loading} {systems}
+		onFilterChange={applyFilter}
+		onCreate={openCreate}
+		onEdit={openEdit}
+		onDelete={(system) => { deleteTarget = system; deleteOpen = true; }}
+		onPageChange={(o) => { offset = o; fetchSystems(); }}
 	/>
-	{:else}
-		<!-- Card grid -->
-		<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-			{#each systems as system (system.id)}
-				<SystemCard
-					{system}
-					onEdit={() => openEdit(system)}
-					onDelete={() => { deleteTarget = system; deleteOpen = true; }}
-				/>
-			{/each}
-		</div>
-
-		<Pagination {total} {limit} {offset} onPageChange={(o) => { offset = o; fetchSystems(); }} />
-	{/if}
 
 	</div><!-- /systems tabpanel -->
 	{/if}<!-- /systems tab -->
