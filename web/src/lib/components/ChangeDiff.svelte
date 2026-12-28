@@ -110,10 +110,10 @@
 				</thead>
 				<tbody>
 					{#each Object.entries(diff) as [field, values]}
-						{@const [oldV, newV] = values as [unknown, unknown]}
-						{@const oldS = fmt(oldV)}
-						{@const newS = fmt(newV)}
-						{@const changed = oldS !== newS}
+						{const [oldV, newV] = $derived(values as [unknown, unknown])}
+						{const oldS = $derived(fmt(oldV))}
+						{const newS = $derived(fmt(newV))}
+						{const changed = $derived(oldS !== newS)}
 						<tr class="border-b border-border/50 align-top">
 							<td class="py-2 pr-3 font-mono text-xs text-text">{labelFor(field)}</td>
 							<td class="py-2 pr-3">

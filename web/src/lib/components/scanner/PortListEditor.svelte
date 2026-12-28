@@ -72,11 +72,6 @@
 		);
 	}
 
-	function applyTemplate(ports: string) {
-		value = ports;
-		error = '';
-		onchange?.();
-	}
 </script>
 
 <div class="space-y-2" {id}>
@@ -129,5 +124,4 @@
 		{m['scanner.ports.whitelist_note']({ count: chips.length })}
 	</p>
 
-	<slot name="templates" {applyTemplate} />
 </div>

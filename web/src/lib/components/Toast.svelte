@@ -52,10 +52,9 @@
 
 <div class="toast-stack" aria-live="polite">
 	{#each $toasts as toast (toast.id)}
-		{@const cfg = typeConfig[toast.type]}
+		{const cfg = $derived(typeConfig[toast.type])}
 		<div
-			class="toast-item"
-			class:hovered={hoveredId === toast.id}
+			class="toast-item {hoveredId === toast.id ? 'hovered' : ''}"
 			style="border-left-color: {cfg.color}"
 			role={toast.type === 'error' ? 'alert' : 'status'}
 			in:fly={{ y: 20, duration: 300 }}

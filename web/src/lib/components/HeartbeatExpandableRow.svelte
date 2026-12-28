@@ -168,7 +168,7 @@
 			<!-- Status summary per config -->
 			<div class="space-y-2">
 				{#each configs as config}
-					{@const latest = latestForConfig(config.id)}
+					{const latest = $derived(latestForConfig(config.id))}
 					<div class="flex items-center justify-between gap-3 text-xs">
 						<div class="flex items-center gap-2 min-w-0">
 							<span class="px-1.5 py-0.5 rounded bg-accent/10 text-accent font-mono shrink-0">

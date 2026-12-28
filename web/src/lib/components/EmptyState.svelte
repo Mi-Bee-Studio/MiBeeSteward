@@ -12,7 +12,7 @@
 	import type { Component } from 'svelte';
 
 	let {
-		icon,
+		icon: Icon,
 		title,
 		description,
 		actionLabel,
@@ -32,12 +32,12 @@
 </script>
 
 <div class="empty-state">
-	{#if icon}
+	{#if Icon}
 		<div class="empty-icon">
-			{#if typeof icon === 'string'}
-				{icon}
+			{#if typeof Icon === 'string'}
+				{Icon}
 			{:else}
-				<svelte:component this={icon} class="w-10 h-10" strokeWidth={1.5} />
+				<Icon class="w-10 h-10" strokeWidth={1.5} />
 			{/if}
 		</div>
 	{/if}

@@ -293,7 +293,7 @@ jobs:
         run: npm run check:i18n
       - name: svelte-check gate (#703)
         working-directory: web
-        run: npx svelte-check --fail-on-warnings false --output summary
+        run: npx svelte-check --fail-on-warnings true --output summary
 
   # Helm chart gate (#623): lint + render the deploy/helm chart so template
   # drift fails CI instead of a user's first install.

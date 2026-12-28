@@ -166,9 +166,9 @@
 	<!-- Stage cards -->
 	<div class="space-y-2">
 		{#each stages as stage, i}
-			{@const enabled = isStageEnabled(stage.key)}
-			{@const expanded = expandedStage === stage.key}
-			{@const isLast = i === stages.length - 1}
+			{const enabled = $derived(isStageEnabled(stage.key))}
+			{const expanded = $derived(expandedStage === stage.key)}
+			{const isLast = $derived(i === stages.length - 1)}
 
 			<!-- Stage card -->
 			<div class="stage-card {enabled ? 'stage-card-active' : ''}">

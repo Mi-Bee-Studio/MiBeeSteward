@@ -447,7 +447,7 @@
 					>
 						{#snippet cell(row, col)}
 							{#if col.key === 'actions'}
-								{@const user = users.find((u) => u.id === row.id)}
+								{const user = $derived(users.find((u) => u.id === row.id))}
 								{#if user}
 									<div class="flex items-center gap-2">
 										{#if user.role !== 'admin'}

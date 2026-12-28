@@ -549,7 +549,7 @@
 					</thead>
 					<tbody>
 						{#each getAliveHosts().slice(aliveOffset, aliveOffset + aliveLimit) as host (host.ip)}
-							{@const autoFields = autoDetectedFields[host.ip] || new Set<string>()}
+							{const autoFields = $derived(autoDetectedFields[host.ip] || new Set<string>())}
 							<tr class="border-b border-border hover:bg-bg/50 transition-colors">
 								<td class="px-3 py-2">
 									<input

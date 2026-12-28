@@ -473,8 +473,8 @@
 		{#if edgeStats.length > 0}
 			<div class="flex items-center gap-1 text-xs flex-wrap w-full" aria-label={m['topology.Edge Types']()}>
 				{#each edgeStats as stat (stat.protocol)}
-					{@const style = protocolStyle(stat.protocol)}
-					{@const weak = WEAK_PROTOCOLS.has(stat.protocol)}
+					{const style = $derived(protocolStyle(stat.protocol))}
+					{const weak = $derived(WEAK_PROTOCOLS.has(stat.protocol))}
 					<button
 						onclick={() => toggleProtocol(stat.protocol)}
 						aria-pressed={!hiddenProtocols[stat.protocol]}
@@ -539,7 +539,7 @@
 			     {#key dim} block remounts the wrapper so the fade-in action runs
 			     on every swap (#635 PR3). -->
 			{#key dim}
-				<div class="bg-surface border border-border rounded-lg p-2 flex-1 min-w-0" use:fadeSwap>
+				<div class="bg-surface border border-border rounded-lg p-2 flex-1 min-w-0" {@attach fadeSwap}>
 					{#if dim === '3d' && Canvas3D}
 						<Canvas3D
 							graph={graph}

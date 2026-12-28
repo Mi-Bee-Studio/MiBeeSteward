@@ -1461,9 +1461,9 @@
 
 	<!-- Device info header -->
 	{#if device}
-		{@const sa = device.scan_attributes}
-		{@const mac = sa?.mac || device.mac_address}
-		{@const gwNat = (sa as { gateway?: { nat_mapping?: string } } | undefined)?.gateway?.nat_mapping}
+		{const sa = $derived(device.scan_attributes)}
+		{const mac = $derived(sa?.mac || device.mac_address)}
+		{const gwNat = $derived((sa as { gateway?: { nat_mapping?: string } } | undefined)?.gateway?.nat_mapping)}
 		<div class="device-info-header">
 			<div class="flex items-center justify-between gap-3 flex-wrap">
 				<div class="flex items-center gap-3">
@@ -1651,7 +1651,7 @@
 					<span>{m['wake.Last Run']()}: {formatTimestamp(wake.latest_attempt.sent_at)}</span>
 				{/if}
 				{#if wake.latest_attempt}
-					{@const toOnline = wakeTimeToOnline(wake.latest_attempt)}
+					{const toOnline = $derived(wakeTimeToOnline(wake.latest_attempt))}
 					{#if toOnline}<span>{toOnline}</span>{/if}
 				{/if}
 				{#if wake.remote_enabled}
@@ -1705,10 +1705,10 @@
 
 	<!-- Asset Information (form fields surfaced as read-only display) -->
 	{#if device}
-		{@const hasAssetInfo = device.brand || device.model || device.purchase_date ||
-			device.warranty_expiry || device.purpose || device.description || device.tags}
+		{const hasAssetInfo = $derived(device.brand || device.model || device.purchase_date ||
+			device.warranty_expiry || device.purpose || device.description || device.tags)}
 		{#if hasAssetInfo}
-				{@const tags = parseTags(device.tags)}
+				{const tags = $derived(parseTags(device.tags))}
 			<div class="scan-info-panel mt-4">
 				<h3 class="scan-info-title">
 					<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
@@ -1793,8 +1793,8 @@
 							</div>
 						{/if}
 					{#if device.scan_source && device.scan_source !== 'manual'}
-						{@const parsedServices = dedupeBy(parseJsonArray(device.detected_services) as Array<{port?: number; name?: string; protocol?: string; version?: string}>, serviceKey)}
-						{@const parsedPorts = parseJsonArray(device.open_ports) as Array<{port?: number; service?: string}>}
+						{const parsedServices = $derived(dedupeBy(parseJsonArray(device.detected_services) as Array<{port?: number; name?: string; protocol?: string; version?: string}>, serviceKey))}
+						{const parsedPorts = $derived(parseJsonArray(device.open_ports) as Array<{port?: number; service?: string}>)}
 						<div class="scan-info-field">
 							<span class="scan-info-label flex items-center gap-2">
 								{m['scaninfo.Detected Services']()}
@@ -1870,7 +1870,7 @@
 			     Surfaces offline_since (the prune clock) so an operator can judge
 			     whether the retention sweep is about to prune this device. -->
 			{#if device && (device.last_online_at || device.last_seen || device.offline_since)}
-				{@const expiry = cleanupExpiry(device)}
+				{const expiry = $derived(cleanupExpiry(device))}
 				<div class="scan-info-panel">
 					<h3 class="scan-info-title">
 						<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
@@ -1936,7 +1936,7 @@
 				{:else}
 					<div class="divide-y divide-border/50">
 						{#each deviceProbes as pt (pt.id)}
-							{@const latest = probeLatest(pt)}
+							{const latest = $derived(probeLatest(pt))}
 							<div class="flex items-center gap-2 py-1.5">
 								<span class="badge badge-info uppercase !text-[0.625rem] !px-1.5">{pt.module}</span>
 								<a href="/probes" class="text-sm text-primary hover:underline truncate">{pt.name}</a>
@@ -1977,11 +1977,11 @@
 
 	<!-- Scan Discovery Attributes (from scan_attributes JSON) -->
 	{#if device?.scan_attributes}
-		{@const sa = device.scan_attributes}
-		{@const extras = (sa.extras ?? {}) as Record<string, string>}
-		{@const wifi = (sa as { wifi?: { source?: string; seen_at?: string; signal_dbm?: string | number; ssid?: string; connected_secs?: string | number } }).wifi}
-		{@const gw = (sa as { gateway?: { checked_at?: string; upnp_available?: boolean; upnp_server?: string; wan_ip?: string; port_mapping_ok?: boolean; nat_mapping?: string; public_ip?: string; stun_servers_seen?: number; hole_punch_viable?: boolean; note?: string } }).gateway}
-		{@const hasDiscoveryData = Boolean(
+		{const sa = $derived(device.scan_attributes)}
+		{const extras = $derived((sa.extras ?? {}) as Record<string, string>)}
+		{const wifi = $derived((sa as { wifi?: { source?: string; seen_at?: string; signal_dbm?: string | number; ssid?: string; connected_secs?: string | number } }).wifi)}
+		{const gw = $derived((sa as { gateway?: { checked_at?: string; upnp_available?: boolean; upnp_server?: string; wan_ip?: string; port_mapping_ok?: boolean; nat_mapping?: string; public_ip?: string; stun_servers_seen?: number; hole_punch_viable?: boolean; note?: string } }).gateway)}
+		{const hasDiscoveryData = $derived(Boolean(
 			sa.vendor || sa.mac || sa.hostname || sa.os || sa.os_version ||
 			sa.kernel_version || sa.firmware_version || sa.cpu_count || sa.cpu_model ||
 			sa.memory_total_bytes || sa.uptime_seconds || sa.ttl || sa.inferred_type ||
@@ -1992,7 +1992,7 @@
 			(wifi && (wifi.ssid || wifi.signal_dbm != null)) ||
 			(gw && (gw.nat_mapping || gw.upnp_available || gw.wan_ip)) ||
 			Object.keys(extras).length > 0
-		)}
+		))}
 		{#if hasDiscoveryData}
 			<div class="scan-info-panel mt-4">
 				<h3 class="scan-info-title">
@@ -2821,8 +2821,8 @@
 
 		<!-- Stats cards -->
 		{#if trendStats}
-			{@const totalChecks = trendStats.success_count + trendStats.fail_count + trendStats.timeout_count}
-			{@const successRate = totalChecks > 0 ? ((trendStats.success_count / totalChecks) * 100).toFixed(1) : '0.0'}
+			{const totalChecks = $derived(trendStats.success_count + trendStats.fail_count + trendStats.timeout_count)}
+			{const successRate = $derived(totalChecks > 0 ? ((trendStats.success_count / totalChecks) * 100).toFixed(1) : '0.0')}
 			<div class="grid grid-cols-3 gap-3 mb-4">
 				<div class="trend-stat-card">
 					<div class="trend-stat-label">{m['heartbeat.Avg Latency']()}</div>
@@ -2928,7 +2928,7 @@
 			{:else if configs.length > 0}
 				<div class="config-list">
 					{#each configs as c (c.id)}
-						{@const selected = selectedConfigIds.includes(c.id)}
+						{const selected = $derived(selectedConfigIds.includes(c.id))}
 						<div class="config-row" data-selected={selected}>
 							<label class="config-check" title={m['devicedetail.Config Select Two']()}>
 								<input

@@ -299,7 +299,7 @@
 				{/if}
 				<p class="nav-group-label">{(m[group.labelKey as keyof typeof m] as () => string)()}</p>
 				{#each group.items as item (item.path)}
-					{@const active = isNavActive(item)}
+					{const active = $derived(isNavActive(item))}
 					<a
 						href={item.path}
 						class="flex items-center gap-3 px-3 py-2.5 rounded-md mb-0.5 text-sm transition-colors
@@ -407,10 +407,7 @@
 	     mode so scrolled content can rest behind it instead of under it. -->
 	<main
 		id="main-content"
-		class="flex-1 overflow-auto"
-		class:pt-14={$auth.token}
-		class:md:pt-0={$auth.token}
-		class:pb-9={isDemo}
+		class="flex-1 overflow-auto {$auth.token ? 'pt-14 md:pt-0' : ''} {isDemo ? 'pb-9' : ''}"
 	>
 		{@render children()}
 	</main>

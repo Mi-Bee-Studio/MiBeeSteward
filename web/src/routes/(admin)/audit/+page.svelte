@@ -470,8 +470,8 @@
 				>
 					{#snippet cell(row, col)}
 						{#if col.key === '_expand'}
-							{@const id = row.id as number}
-							{@const isOpen = expandedId === id}
+							{const id = $derived(row.id as number)}
+							{const isOpen = $derived(expandedId === id)}
 							<button
 								onclick={() => { expandedId = expandedId === id ? null : id; }}
 								class="p-1 rounded hover:bg-primary/10 transition-colors text-text-muted"
@@ -485,7 +485,7 @@
 						{/if}
 					{/snippet}
 					{#snippet expandedContent(row)}
-						{@const log = logs.find((l) => l.id === row.id)}
+						{const log = $derived(logs.find((l) => l.id === row.id))}
 						<div class="border-t border-border bg-bg/40 px-6 py-4 space-y-3">
 							{#if log?.user_agent}
 								<div>

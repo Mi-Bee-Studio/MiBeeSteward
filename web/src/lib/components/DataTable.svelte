@@ -244,14 +244,14 @@
 	<!-- Table -->
 	{#if !isTotallyEmpty}
 		<div class="overflow-x-auto rounded-lg border border-border">
-			<table role="table" class="w-full">
+			<table class="w-full">
 				<thead>
 					<tr class="border-b border-border text-left text-xs text-muted bg-surface">
 						{#each columns as col}
 							<th
 								scope="col"
 								class="px-4 py-3 {col.sortable ? 'cursor-pointer select-none hover:text-text' : ''} {col.secondary && !showAllColumns ? 'dt-secondary' : ''}"
-								class:whitespace-nowrap={true}
+
 								aria-sort={col.sortable
 									? (displaySortKey === col.key
 										? (displaySortDir === 'asc' ? 'ascending' : displaySortDir === 'desc' ? 'descending' : 'none')
@@ -290,7 +290,7 @@
 						{#each renderedRows as row, i}
 							<tr class="border-b border-border last:border-b-0 hover:bg-surface-2 transition-colors {rowClassName ? rowClassName(row) : ''}">
 								{#each columns as col, colIndex}
-							<td class="px-4 py-3 text-sm {col.secondary && !showAllColumns ? 'dt-secondary' : ''}" scope={colIndex === 0 ? 'row' : undefined}>
+							<td class="px-4 py-3 text-sm {col.secondary && !showAllColumns ? 'dt-secondary' : ''}" >
 								{#if col.interactive && cell}
 									{@render cell(row, col)}
 								{:else if col.render}

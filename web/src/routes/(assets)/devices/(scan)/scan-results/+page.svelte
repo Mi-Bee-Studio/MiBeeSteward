@@ -454,11 +454,11 @@
 					</thead>
 					<tbody>
 						{#each results as result}
-							{@const ports = parseJSON<PortEntry[]>(result.ports)}
-							{@const services = parseJSON<ServiceEntry[]>(result.services)}
-							{@const snmp = parseJSON<SNMPEntry>(result.snmp_data)}
-							{@const nodeData = parseJSON<NodeExporterEntry>(result.node_exporter_data)}
-							{@const isExpanded = expandedResultId === result.id}
+							{const ports = $derived(parseJSON<PortEntry[]>(result.ports))}
+							{const services = $derived(parseJSON<ServiceEntry[]>(result.services))}
+							{const snmp = $derived(parseJSON<SNMPEntry>(result.snmp_data))}
+							{const nodeData = $derived(parseJSON<NodeExporterEntry>(result.node_exporter_data))}
+							{const isExpanded = $derived(expandedResultId === result.id)}
 							<tr
 								class="border-b border-border last:border-b-0 hover:bg-border/30 transition-colors cursor-pointer"
 								onclick={() => { expandedResultId = isExpanded ? null : result.id; }}
@@ -684,7 +684,7 @@
 					</thead>
 					<tbody>
 							{#each runs as run}
-								{@const s = scanRunStatusBadge(run.status)}
+								{const s = $derived(scanRunStatusBadge(run.status))}
 								<tr class="border-b border-border last:border-b-0 hover:bg-border/30 transition-colors">
 									<td class="px-4 py-3 text-sm font-mono text-text-muted">#{run.id}</td>
 									<td class="px-4 py-3">

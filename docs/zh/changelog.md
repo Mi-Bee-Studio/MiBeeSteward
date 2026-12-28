@@ -9,6 +9,8 @@
 
 ### Added
 
+- **Runes 零警告与组件拆分**：迁移全部 120 处 `{@const}` 及 29 条遗留模板警告（`svelte-check` **0 errors / 0 warnings**，CI 门禁改为 `--fail-on-warnings true`）；拨测页拆出 `ProbeHealthSummary.svelte`，仪表盘纯图表构造拆出 `lib/charts/dashboardOptions.ts` 并补单测；`internal/service/heartbeat.go` 读侧拆分为 `heartbeat_history.go`（A3）；新增 `lib/utils/urlState.ts` 并在开发文档中明确 URL 与 localStorage 状态约定（C5）。
+
 - **可访问性与表格 / worker 加固**：消除全部 103 条表单 label 关联警告与按钮/交互元素 a11y 警告（`for`/`id` 关联、开关 `aria-label`；svelte-check 警告 262 → 149，余项为 runes 弃用/CSS 提示）；`DataTable` 对大型前端表格按 500 行增量渲染并提供「加载更多」；有界 `workerutil.Periodic` 新增 `mibee_worker_ticks_total` / `tick_duration_seconds` / `last_tick_timestamp_seconds` 指标。
 
 - **一机多网段的通用 agent 归属（E3）**：增量 `agent_token_networks` 授权表（不 bump schema 版本）、`GET/PUT /api/v1/agents/tokens/{id}/networks`、令牌列表 `network_ids`、上报按最长前缀 CIDR 归因，以及采集器页多网段勾选；单网段 agent 行为不变。
