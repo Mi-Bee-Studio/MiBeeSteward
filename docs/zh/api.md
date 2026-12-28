@@ -4520,3 +4520,23 @@ instance 匹配器：优先设备 `node_exporter_url` 规范化出的精确 `hos
 
 
 
+
+### GET /api/v1/probe-targets/certificates/summary
+
+批量证书到期摘要：一次分组查询返回所有拨测目标的叶证书 `not_after`（`{ "expiries": { "<target_id>": "<not_after>" }, "total": N }`），替代拨测列表页逐目标的 `/probe-targets/{id}/certificates` 请求（避免触发全局 600/min/IP 限流）。需要 `probe:read`。完整证书链仍在按需打开弹窗时按目标读取。
+## 全局搜索与集群一致性
+
+### GET /api/v1/search
+
+全局命令面板（Ctrl+K）的统一检索端点。需要 `device:read` 能力并应用对象级网络作用域；拨测目标另需 `probe:read`。
+
+| 参数 | 说明 |
+|---|---|
+| `q` | 查询串，至少 2 个字符；短于 2 字符直接返回空数组 |
+| `limit` | 结果上限，默认 20、最大 50；非法值 400 |
+
+响应：`{ "query": "...", "total": N, "results": [{ "kind": "device"|"network"|"probe", "id": 1, "title": "...", "subtitle": "...", "href": "..." }] }`。LIKE 通配符会被转义；归档设备不出现在搜索中。
+
+### GET /api/v1/fleet/compatibility
+
+只读的一致性检查（非告警）。需要 `agent:manage`（管理员）。返回中心版本、Go 版本、`PRAGMA user_version` schema 版本与当前指纹库 rev，以及每条 `agent_status` 的 `status` / `reasons`（`stale_report`、`clock_skew`、`fingerprint_drift`）与 `summary`（total / healthy / warnings）。

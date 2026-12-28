@@ -25,7 +25,9 @@ import {
 	TooltipComponent,
 	GridComponent,
 	LegendComponent,
-	VisualMapComponent
+	VisualMapComponent,
+	DataZoomComponent,
+	MarkLineComponent
 } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 

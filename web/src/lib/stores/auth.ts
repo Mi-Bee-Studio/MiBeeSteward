@@ -11,7 +11,7 @@
 
 import { writable } from 'svelte/store';
 
-interface User {
+export interface AuthUser {
 	id: number;
 	username: string;
 	email: string;
@@ -23,7 +23,7 @@ interface User {
 }
 function createAuthStore() {
 	// Try to restore from localStorage on init
-	let initialUser: User | null = null;
+	let initialUser: AuthUser | null = null;
 	let initialToken: string | null = null;
 	try {
 		const stored = localStorage.getItem('auth');
@@ -64,7 +64,7 @@ function createAuthStore() {
 			persist(null, null);
 			set({ user: null, token: null });
 		},
-		setUser: (user: User) => update((s) => {
+		setUser: (user: AuthUser) => update((s) => {
 			persist(user, s.token);
 			return { ...s, user };
 		})
@@ -72,4 +72,5 @@ function createAuthStore() {
 }
 
 export const auth = createAuthStore();
+type User = AuthUser;
 export type { User };

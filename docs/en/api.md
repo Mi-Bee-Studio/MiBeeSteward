@@ -4521,3 +4521,23 @@ Responses use the `{ "<items>": [...], "total": <int>, "limit": <int>, "offset":
 | `502` / `504` | Upstream unreachable (e.g. Prometheus query passthrough failure / scan timeout fallback) |
 
 
+
+### GET /api/v1/probe-targets/certificates/summary
+
+Batch certificate expiry summary: one grouped read returns the leaf `not_after` for every probe target (`{ "expiries": { "<target_id>": "<not_after>" }, "total": N }`), replacing per-target `/probe-targets/{id}/certificates` sweeps on the probes list page (which tripped the global 600/min/IP limiter). Requires `probe:read`. Full certificate chains are still read per target on demand when the modal opens.
+## Global Search & Fleet Consistency
+
+### GET /api/v1/search
+
+Unified lookup for the global command palette (Ctrl+K). Requires `device:read` and applies the resolved object-level network scope; probe targets additionally require `probe:read`.
+
+| Parameter | Notes |
+|---|---|
+| `q` | Query string, at least 2 characters; shorter queries return an empty list |
+| `limit` | Default 20, max 50; malformed values 400 |
+
+Response: `{ "query": "...", "total": N, "results": [{ "kind": "device"|"network"|"probe", "id": 1, "title": "...", "subtitle": "...", "href": "..." }] }`. LIKE wildcards are escaped; archived devices are excluded.
+
+### GET /api/v1/fleet/compatibility
+
+Read-only consistency check (advisory, not alerting). Requires `agent:manage` (admin). Returns the center version, Go version, `PRAGMA user_version` schema version and current fingerprint corpus rev, plus per-`agent_status` `status` / `reasons` (`stale_report`, `clock_skew`, `fingerprint_drift`) and `summary` (total / healthy / warnings).

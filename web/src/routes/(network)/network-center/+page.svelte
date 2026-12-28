@@ -67,8 +67,18 @@
 	let egress = $state<EgressReport | null>(null);
 	let matrix = $state<MatrixReport | null>(null);
 	let fleet = $state<FleetAgent[]>([]);
+	let scanTasks = $state<{ enabled: boolean; targets: string }[]>([]);
 
-	onMount(loadAll);
+	onMount(async () => {
+		await loadAll();
+		// Deep link from global search: /network-center?network=<id> opens that
+		// network's detail view instead of silently staying on the overview.
+		const deep = Number(new URLSearchParams(window.location.search).get('network'));
+		if (Number.isFinite(deep) && deep > 0 && networks.some((n) => n.id === deep)) {
+			open(deep);
+			history.replaceState(null, '', window.location.pathname);
+		}
+	});
 
 	async function loadAll() {
 		loading = true; error = '';
@@ -125,7 +135,8 @@
 			api.get<QualityReport>('/probe-quality?window=30').then(r => { quality = r; }).catch(() => {}),
 			api.get<EgressReport>('/probe-egress', { timeoutMs: 10_000 }).then(r => { egress = r; }).catch(() => {}),
 			api.get<MatrixReport>('/probe-matrix?window=30').then(r => { matrix = r; }).catch(() => {}),
-			api.get<{ agents: FleetAgent[] }>('/agents/status').then(r => { fleet = r.agents || []; }).catch(() => {})
+			api.get<{ agents: FleetAgent[] }>('/agents/status').then(r => { fleet = r.agents || []; }).catch(() => {}),
+			api.get<{ tasks: { enabled: boolean; targets: string }[] }>('/scanner/tasks?limit=100').then(r => { scanTasks = r.tasks || []; }).catch(() => {})
 		]);
 	}
 
@@ -251,7 +262,17 @@
 	.nc-sec h3{font-size:15px;font-weight:600;margin:0;color:var(--color-text)}
 	.nc-sec .line{flex:1;height:1px;background:var(--color-border)}
 	.nc-sec .note{color:var(--color-text-muted);font-size:12px;white-space:nowrap}
-	.nc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+	.nc-pipe{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:16px 18px;margin-bottom:18px}
+	.nc-pipe-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+	.nc-pipe-head h3{font-size:15px;font-weight:600;margin:0;color:var(--color-text)}
+	.nc-pipe-head p{font-size:12px;color:var(--color-text-muted);margin:4px 0 0}
+	.nc-pipe-row{display:grid;grid-template-columns:180px repeat(4,minmax(0,1fr));gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--color-border)}
+	.nc-pipe-name{font-size:13px;font-weight:600;color:var(--color-text);display:flex;align-items:center;gap:6px;min-width:0}
+	.nc-pipe-name span{font-family:var(--font-mono);font-size:11px;color:var(--color-text-muted);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+	.nc-stage{display:flex;align-items:center;gap:6px;font-size:12px;padding:6px 9px;border-radius:var(--radius-md);border:1px solid var(--color-border);background:var(--color-bg);color:var(--color-text-muted);min-width:0}
+	.nc-stage.ready{border-color:color-mix(in srgb, var(--color-success) 35%, transparent);background:color-mix(in srgb, var(--color-success) 10%, transparent);color:var(--color-success)}
+	.nc-stage a{color:inherit;text-decoration:underline;text-underline-offset:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+	@media(max-width:900px){.nc-pipe-row{grid-template-columns:1fr 1fr}.nc-pipe-name{grid-column:1/-1}}	.nc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
 	.nc-card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:18px;cursor:pointer;transition:.16s;position:relative;overflow:hidden}
 	.nc-card::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:var(--color-accent-cyan);opacity:.5}
 	.nc-card:hover{transform:translateY(-2px);border-color:var(--color-border-strong)}
@@ -374,7 +395,38 @@
 
 	<!-- ══ OVERVIEW ══ -->
 	{#if view === 'overview'}
-		<div class="nc-sec"><h3>{m['networkCenter.Stat Networks']()}</h3><div class="line"></div></div>
+		<!-- Declarative collection pipeline per network: segment → scan task →
+		     vantage → egress/NAT. Missing stages link directly to their control,
+		     so the "why is there no data" question has a visible answer. -->
+		<div class="nc-pipe">
+			<div class="nc-pipe-head">
+				<div>
+					<h3>{m['networkCenter.Pipeline Title']()}</h3>
+					<p>{m['networkCenter.Pipeline Desc']()}</p>
+				</div>
+			</div>
+			{#each cards as c (c.id)}
+				{@const scanReady = scanTasks.some(t => t.enabled && String(t.targets || '').split(',').some(s => s.trim() && (s.trim() === c.cidr || c.cidr.startsWith(s.trim())))) || c.devices > 0}
+				{@const vantageReady = !c.agentStale && (c.agent !== 'center' || c.devices > 0)}
+				{@const egressReady = !!(c.egressIp || c.nat || egress?.vantages?.some(v => v.network_name === c.name))}
+				<div class="nc-pipe-row">
+					<div class="nc-pipe-name">{c.name} <span>{c.cidr || '-'}</span></div>
+					<div class="nc-stage ready">{m['networkCenter.Stage Network']()}: {m['networkCenter.Stage Ready']()}</div>
+					<div class="nc-stage {scanReady ? 'ready' : ''}">
+						{m['networkCenter.Stage Scan']()}:
+						{#if scanReady}{m['networkCenter.Stage Ready']()}{:else}<a href="/devices/scan-tasks">{m['networkCenter.Stage Missing']()}</a>{/if}
+					</div>
+					<div class="nc-stage {vantageReady ? 'ready' : ''}">
+						{m['networkCenter.Stage Vantage']()}:
+						{#if vantageReady}{m['networkCenter.Stage Ready']()}{:else}<a href="/agents">{m['networkCenter.Stage Missing']()}</a>{/if}
+					</div>
+					<div class="nc-stage {egressReady ? 'ready' : ''}">
+						{m['networkCenter.Stage Egress']()}:
+						{#if egressReady}{m['networkCenter.Stage Ready']()}{:else}<a href="/settings">{m['networkCenter.Stage Missing']()}</a>{/if}
+					</div>
+				</div>
+			{/each}
+		</div>		<div class="nc-sec"><h3>{m['networkCenter.Stat Networks']()}</h3><div class="line"></div></div>
 		<div class="nc-grid">
 			{#each cards as c (c.id)}
 			<div class="nc-card" role="button" tabindex="0" onclick={() => open(c.id)} onkeydown={(e) => e.key === 'Enter' && open(c.id)}>

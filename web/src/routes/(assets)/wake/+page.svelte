@@ -12,6 +12,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '#lib/api/client.ts';
+	import { createPolling } from '#lib/utils/polling.ts';
 	import { m } from '#lib/i18n-paraglide.ts';
 	import { addToast } from '#lib/stores/toast.ts';
 	import { getErrorMessage } from '#lib/utils/error.ts';
@@ -42,15 +43,15 @@
 	let deleteTarget = $state<WakeSchedule | null>(null);
 	let deleting = $state(false);
 
-	let pollTimer: ReturnType<typeof setInterval> | null = null;
+	const poll = createPolling(() => fetchSchedules(false), { intervalMs: 30_000 });
 
 	onMount(async () => {
 		await Promise.all([fetchSchedules(), fetchDevices()]);
-		pollTimer = setInterval(() => fetchSchedules(false), 30000);
+		poll.start();
 	});
 
 	onDestroy(() => {
-		if (pollTimer) clearInterval(pollTimer);
+		poll.stop();
 	});
 
 	async function fetchSchedules(showLoading = true) {

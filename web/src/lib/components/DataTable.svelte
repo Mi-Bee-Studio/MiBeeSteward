@@ -9,7 +9,7 @@
 -->
 
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { Search, X, ChevronUp, ChevronDown, Inbox } from '@lucide/svelte';
 	import { m } from '#lib/i18n-paraglide.ts';
 
@@ -17,6 +17,9 @@
 		key: string;
 		label: string;
 		sortable?: boolean;
+		/** Secondary columns collapse on narrow screens unless the user
+		 *  expands the table (responsive column priority). */
+		secondary?: boolean;
 		/** Marks a column whose cells are rendered by the `cell` snippet (real
 		 * <button>/<input> with bound handlers) instead of `render`'s {@html}
 		 * string: the keyboard-accessible path (#167). */
@@ -99,12 +102,15 @@
 		rowClassName?: ((row: Record<string, unknown>) => string) | null;
 	} = $props();
 
+	let showAllColumns = $state(false);
+	let hasSecondary = $derived(columns.some((c) => c.secondary));
+
 	let sortKey = $state<string | null>(null);
 	let sortDirection = $state<'asc' | 'desc' | 'none'>('none');
 	// Seed the search box from the initialSearch prop (e.g. a ?search=... URL
 	// param) so deep links like the "View Device" button land on a filtered list.
-	let searchQuery = $state(initialSearch);
-	let debouncedQuery = $state(initialSearch);
+	let searchQuery = $state(untrack(() => initialSearch));
+	let debouncedQuery = $state(untrack(() => initialSearch));
 	let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
 	// When sorting is server-controlled, mirror the external state so the arrow
@@ -215,6 +221,17 @@
 		</div>
 	{/if}
 
+	<!-- Narrow-screen column expansion toggle (columns marked secondary
+	     collapse below md so the primary identity/status columns stay usable). -->
+	{#if hasSecondary && !isTotallyEmpty}
+		<button
+			type="button"
+			onclick={() => (showAllColumns = !showAllColumns)}
+			class="md:hidden mb-2 text-xs text-primary hover:underline"
+			aria-expanded={showAllColumns}
+		>{showAllColumns ? m['common.Collapse']() : m['common.Expand']()}</button>
+	{/if}
+
 	<!-- Table -->
 	{#if !isTotallyEmpty}
 		<div class="overflow-x-auto rounded-lg border border-border">
@@ -224,7 +241,7 @@
 						{#each columns as col}
 							<th
 								scope="col"
-								class="px-4 py-3 {col.sortable ? 'cursor-pointer select-none hover:text-text' : ''}"
+								class="px-4 py-3 {col.sortable ? 'cursor-pointer select-none hover:text-text' : ''} {col.secondary && !showAllColumns ? 'dt-secondary' : ''}"
 								class:whitespace-nowrap={true}
 								aria-sort={col.sortable
 									? (displaySortKey === col.key
@@ -264,7 +281,7 @@
 						{#each displayRows as row, i}
 							<tr class="border-b border-border last:border-b-0 hover:bg-surface-2 transition-colors {rowClassName ? rowClassName(row) : ''}">
 								{#each columns as col, colIndex}
-							<td class="px-4 py-3 text-sm" scope={colIndex === 0 ? 'row' : undefined}>
+							<td class="px-4 py-3 text-sm {col.secondary && !showAllColumns ? 'dt-secondary' : ''}" scope={colIndex === 0 ? 'row' : undefined}>
 								{#if col.interactive && cell}
 									{@render cell(row, col)}
 								{:else if col.render}
@@ -318,3 +335,9 @@
 		{/if}
 	{/if}
 </div>
+
+<style>
+	@media (max-width: 767px) {
+		.dt-secondary { display: none; }
+	}
+</style>

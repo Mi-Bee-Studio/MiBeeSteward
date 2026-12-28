@@ -31,7 +31,11 @@
 		"Place Networks": "网络",
 		"Place Observation": "观测",
 		"Place Admin": "系统管理",
-		"Group Main": "主要"
+		"Group Main": "主要",
+		"Global Search": "全局搜索",
+		"Global Search Placeholder": "搜索设备、IP、MAC、网段、拨测目标…",
+		"Global Search Hint": "至少输入 2 个字符",
+		"Global Search Empty": "未找到匹配项"
 	},
 	"auth": {
 		"Username": "用户名",
@@ -651,6 +655,7 @@
 		"Close": "关闭",
 		"Expand": "展开",
 		"Collapse": "折叠",
+		"Select Row": "选择 {name}",
 		"unsaved_changes": "未保存的更改",
 		"unsaved_changes_desc": "您有未保存的更改。确定要关闭吗？",
 		"discard": "放弃",
@@ -1024,6 +1029,7 @@
 		"Invalid Credentials": "用户名或密码错误。"
 	},
 	"settings": {
+		"Effective Source Hint": "生效优先级：网页托管配置 > config.yaml > 内置默认值。标为「网页托管」的开关无需重启即刻生效；仅 YAML 管理的配置项需重启生效（可用 doctor 检查）。",
 		"Appearance": "外观",
 		"Dark Mode": "深色模式",
 		"Light Mode": "浅色模式",
@@ -1393,6 +1399,14 @@
 	},
 	"agents": {
 		"Title": "采集器管理",
+		"Compatibility Title": "集群一致性",
+		"Compatibility Desc": "中心版本、schema 与采集器上报鲜活度 / 指纹库漂移（仅作一致性提示，非告警）。",
+		"Compatibility Healthy": "所有采集器状态一致",
+		"Compatibility Warnings": "{count} 个采集器需要关注",
+		"Compatibility Center": "中心 {version} · schema v{schema} · 指纹库 {corpus}",
+		"Reason stale_report": "上报超时",
+		"Reason clock_skew": "时钟偏差",
+		"Reason fingerprint_drift": "指纹库版本不一致",
 		"Create Token": "创建令牌",
 		"Agent ID": "采集器 ID",
 		"Name": "名称",
@@ -2311,6 +2325,14 @@
 	},
 	"networkCenter": {
 		"Eyebrow": "NETWORK-CENTRIC VIEW",
+		"Pipeline Title": "采集链路",
+		"Pipeline Desc": "每个网段的声明式链路：网段登记 → 扫描任务 → 采集视角 → 出口 / NAT 观测。缺失环节可直接跳转到对应配置。",
+		"Stage Network": "网段",
+		"Stage Scan": "扫描任务",
+		"Stage Vantage": "采集视角",
+		"Stage Egress": "出口 / NAT",
+		"Stage Ready": "已就绪",
+		"Stage Missing": "去配置",
 		"Overview Title": "网络总览",
 		"Overview Desc": "以网络为第一入口：每个网络的出口、质量、路由与设备资产一目了然。点击任意网络下钻，或从互联拓扑切换到相邻网络。",
 		"Topology Title": "互联拓扑",

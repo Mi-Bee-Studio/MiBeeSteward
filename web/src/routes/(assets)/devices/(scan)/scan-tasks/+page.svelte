@@ -30,6 +30,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PipelineConfigEditor from '#lib/components/scanner/PipelineConfigEditor.svelte';
 	import { Radar, LoaderCircle, ChevronRight } from '@lucide/svelte';
+	import { createPolling } from '#lib/utils/polling.ts';
 
 	// --- Core state ---
 	let tasks = $state<ScannerTask[]>([]);
@@ -149,11 +150,7 @@
 		// from another tab/the API, or a slow scheduler pickup landing after
 		// this page gave up waiting. The auto-continue loop inside fetchTasks
 		// attaches polling (and thus the completion toast) to whatever it finds.
-		refreshTimer = setInterval(() => {
-			if (document.visibilityState !== 'visible') return;
-			if (formOpen || deleteOpen) return; // don't reorder under an open modal
-			fetchTasks(true);
-		}, 15000);
+		refreshPoll.start();
 	});
 
 	// Executor hint mirrors the backend's ResolveNetworkFromTargets: exactly
@@ -174,14 +171,17 @@
 	// does not keep firing requests (and writing toasts/state) against a
 	// destroyed component. Each timer otherwise self-reschedules for up to
 	// ~5min fast-phase + the slow fallback phase (#695).
-	let refreshTimer: ReturnType<typeof setInterval> | null = null;
+	const refreshPoll = createPolling(() => {
+		if (formOpen || deleteOpen) return; // don't reorder under an open modal
+		return fetchTasks(true);
+	}, { intervalMs: 15_000 });
 	onDestroy(() => {
 		for (const timer of pollingTimers.values()) {
 			clearTimeout(timer);
 		}
 		pollingTimers.clear();
 		if (searchTimer) clearTimeout(searchTimer);
-		if (refreshTimer) clearInterval(refreshTimer);
+		refreshPoll.stop();
 	});
 
 	// --- Data fetching ---

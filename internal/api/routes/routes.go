@@ -62,6 +62,7 @@ import (
 	scannerv2task "mibee-steward/internal/service/scannerv2/taskservice"
 	"mibee-steward/internal/service/snmptrap"
 	"mibee-steward/internal/service/tags"
+	"mibee-steward/internal/service/workerutil"
 	"mibee-steward/internal/version"
 	"mibee-steward/internal/wake"
 )
@@ -974,19 +975,11 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	probeDispatcher := probetarget.NewAgentDispatcher(db.New(probeDB), agentCmdSvc, slog.Default(), cfg.Probe)
 	// Stop channel for the dispatch ticker below, without it the goroutine
 	// ran forever (one leak per NewRouter call; tests call NewRouter a lot).
-	probeDispatchStop := make(chan struct{})
-	go func() {
-		ticker := time.NewTicker(10 * time.Second)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-probeDispatchStop:
-				return
-			case <-ticker.C:
-				probeDispatcher.DispatchTick(context.Background())
-			}
-		}
-	}()
+	probeDispatchCtx, probeDispatchCancel := context.WithCancel(context.Background())
+	go workerutil.Periodic(probeDispatchCtx, 10*time.Second, 8*time.Second, "probe-dispatch", func(ctx context.Context) error {
+		probeDispatcher.DispatchTick(ctx)
+		return nil
+	})
 	agentProbeReportHandler := handler.NewAgentProbeReportHandler(probeTargetSvc)
 	probeTargetHandler := handler.NewProbeTargetHandler(probeTargetSvc, scanQueries)
 	// Egress-quality matrix (#608): seed the system targets from the effective
@@ -1154,6 +1147,14 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	registerAgentRoutes(r, agentReportHandler, agentProbeReportHandler, agentEgressReportHandler, agentPathReportHandler, agentCommandHandler, agentFingerprintsHandler)
 	fingerprintAdminHandler := handler.NewFingerprintAdminHandler(v2Engine, cfg.Scanner.FingerprintPath, fpManagedDir, cfg.Scanner.FingerprintUpstreamURL, scanQueries, auditRepo)
 	registerFingerprintAdminRoutes(r, fingerprintAdminHandler)
+
+	registerIterationRoutes(r, dbConn, scopeResolver, func() string {
+		if v2Engine == nil {
+			return ""
+		}
+		rev, _ := v2Engine.CorpusFacts()
+		return rev
+	})
 
 	registerAgentCommandAdminRoutes(r, agentCommandHandler)
 
@@ -1370,15 +1371,9 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	r.Mount("/", spaHandler)
 
 	return r, heartbeatSvc, func() {
-		// Stop the vantage probe dispatch ticker (goroutine leak otherwise).
-		// Guarded: the cleanup func is tolerates double calls, closing a
-		// closed channel would panic on the second call.
-		select {
-		case <-probeDispatchStop:
-			// already stopped
-		default:
-			close(probeDispatchStop)
-		}
+		// Stop the bounded vantage probe dispatch loop (context cancel is
+		// idempotent, unlike closing a channel twice).
+		probeDispatchCancel()
 		// Same guarded stop for the quality metrics loop (#608): its Analyze
 		// reads probe_results and must not race the DB close.
 		select {

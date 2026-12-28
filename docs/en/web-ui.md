@@ -155,6 +155,13 @@ The document library attaches manuals, photos, and purchase records to devices (
 
 ![Documents](images/documents.webp)
 
+## Global Search, Collection Pipeline & Fleet Consistency
+
+- **Global search (Ctrl+K / ⌘K)**: the sidebar entry or keyboard shortcut opens a command palette over active devices (name / IP / MAC / hostname / brand / serial), networks (name / CIDR / site) and probe targets, with arrow-key navigation and Enter to open. `GET /api/v1/search` reuses the `device:read` capability and object-level network scope; probe targets are additionally gated on `probe:read`.
+- **Collection pipeline (Network Center)**: the overview shows a four-stage declarative chain per network — segment → scan task → vantage → egress/NAT — with direct links on missing stages, answering "why is there no data?" without guesswork.
+- **Fleet consistency (Agents)**: admins see the read-only `GET /api/v1/fleet/compatibility` summary — center build, schema version, fingerprint corpus rev, plus per-agent report freshness, clock skew and corpus drift. Advisory only, not an alerting engine.
+- **Interaction polish**: device table cells are real Svelte components (no `{@html}` string path or delegated keyboard workaround), secondary columns collapse on narrow screens with an expand toggle, polling is unified into a single-flight visibility-aware `createPolling` helper, and Settings states the effective-source precedence (web overlay > config.yaml > defaults) and hot-effect rule.
+
 ## Next Steps
 
 - [Device Discovery & Identification](discovery.md), how probe sources, fingerprint rules, and the identification pipeline work
