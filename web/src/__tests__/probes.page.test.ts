@@ -380,8 +380,12 @@ vi.mock('#lib/api/client.ts', () => ({
 				// upstream_resolver verdicts the alert-path tests rely on).
 				return Promise.resolve(mockState.quality);
 			}
+			if (url === '/probe-targets/certificates/summary') {
+				// Batched leaf expiry summary (one read for the whole page).
+				return Promise.resolve({ expiries: mockState.certs, total: Object.keys(mockState.certs).length });
+			}
 			if (url.startsWith('/probe-targets') && url.includes('/certificates')) {
-				// Per-target leaf expiry, overridable via mockState.certs
+				// Per-target full chain (certificate modal only), overridable via mockState.certs
 				// (id → not_after ISO string); absent ids report no certs.
 				const id = Number(url.split('/')[2]);
 				const notAfter = mockState.certs[id];
@@ -520,7 +524,7 @@ describe('Probes page', () => {
 		} finally {
 			mockState.targets = seeded;
 		}
-	}, 15_000); // 250 rendered rows run ~5s alone and flake past vitest's 5s
+	}, 30_000); // 250 rendered rows run ~5s alone; v8 coverage instrumentation pushes it past 15s
 	// default under full-suite load on slower runners (seen twice on rig41);
 	// the page fetches 3 pages sequentially, so the margin is legitimate.
 
@@ -1584,10 +1588,10 @@ describe('Probes page', () => {
 		await waitFor(() => {
 			expect(container.textContent).toContain('github-tls');
 		});
-		// Seed: exactly the tls/http targets (github-tls, intranet-gw,
-		// sys-egress-http) fetch — once each.
+		// Seed: one batched summary read replaces the old three-per-run
+		// (or ~100 in production) per-target certificate requests.
 		await waitFor(() => {
-			expect(certCalls() - baseline).toBe(3);
+			expect(certCalls() - baseline).toBe(1);
 		});
 
 		// A list refresh with UNCHANGED last_run_at must not refetch certs:
@@ -1600,7 +1604,7 @@ describe('Probes page', () => {
 			expect(vi.mocked(api.put)).toHaveBeenCalled();
 		});
 		await new Promise((r) => setTimeout(r, 80));
-		expect(certCalls() - baseline).toBe(3);
+		expect(certCalls() - baseline).toBe(1);
 	});
 
 	// --- #UI-declutter: charts where charts read faster -------------------

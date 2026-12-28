@@ -55,6 +55,31 @@ func ParsePagination(w http.ResponseWriter, r *http.Request, def, maxLimit int64
 	return limit, offset, true
 }
 
+// ParseLimit applies the same policy as ParsePagination to single-limit
+// history sub-resources (/sightings, /paths, /phases, /dossier, /timeline):
+// unset or 0 -> def, malformed or negative -> 400, > max -> clamped to max.
+// Unlike ParsePagination it does not read offset, and ok=false means the 400
+// was already written.
+func ParseLimit(w http.ResponseWriter, r *http.Request, def, maxLimit int64) (int64, bool) {
+	v := r.URL.Query().Get("limit")
+	if v == "" {
+		return def, true
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n < 0 {
+		Error(w, http.StatusBadRequest, "limit must be a non-negative integer")
+		return 0, false
+	}
+	switch {
+	case n == 0:
+		return def, true
+	case n > maxLimit:
+		return maxLimit, true
+	default:
+		return n, true
+	}
+}
+
 // SuccessList writes the standard list envelope of the API contract (#274):
 //
 //	{ "<key>": [...], "total": N, "limit": L, "offset": O }

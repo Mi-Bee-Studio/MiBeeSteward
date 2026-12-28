@@ -17,7 +17,6 @@
 	import { getErrorMessage } from '#lib/utils/error.ts';
 	import {
 		html,
-		escapeAttr,
 		escapeHtml,
 		formatClockTime,
 		formatDateTime as formatTime,
@@ -35,7 +34,7 @@
 	import CertificateModal from '#lib/components/CertificateModal.svelte';
 	import Chart from '#lib/components/Chart.svelte';
 	import type { EChartsOption } from '#lib/charts/echarts.ts';
-	import { Activity as ActivityIcon, ChevronDown, Info, Search } from '@lucide/svelte';
+	import { Activity as ActivityIcon, ChevronDown, Info, Search, Shield, WandSparkles } from '@lucide/svelte';
 
 	import type {
 		ProbeTarget,
@@ -65,6 +64,7 @@
 		Network
 	} from '#lib/types/index.ts';
 	import { certDayDelta } from '#lib/utils/certs.ts';
+	import { createPolling } from '#lib/utils/polling.ts';
 	import { probeCategory, PROBE_CATEGORIES } from '#lib/utils/probes.ts';
 	import type { ProbeCategory } from '#lib/utils/probes.ts';
 	import {
@@ -86,6 +86,9 @@
 
 	// --- State ---
 	let targets = $state<ProbeTarget[]>([]);
+	// O(1) lookup for table cell snippets (the old targets.find per cell was
+	// O(rows x columns x targets) and timed out rendering 250 rows under coverage).
+	const targetById = $derived(new Map(targets.map((t) => [t.id, t])));
 	let loading = $state(true);
 	let error = $state('');
 	// Registered agent ids (networks.agent_id): options for the vantage
@@ -1023,8 +1026,12 @@
 		return false;
 	}
 
-	let pollTimer: ReturnType<typeof setInterval> | null = null;
-	let egressTimer: ReturnType<typeof setInterval> | null = null;
+	const targetsPoll = createPolling(fetchTargets, { intervalMs: 10_000 });
+	const egressPoll = createPolling(() => {
+		void fetchEgress();
+		void fetchPaths();
+		void fetchEpisodes();
+	}, { intervalMs: 60_000 });
 
 	// --- Create/Edit modal ---
 	let editModalOpen = $state(false);
@@ -1140,7 +1147,7 @@
 
 	// --- Delete confirm ---
 	let deleteDialogOpen = $state(false);
-	let deleteTarget: ProbeTarget | null = null;
+	let deleteTarget = $state<ProbeTarget | null>(null);
 
 	// --- Results history modal ---
 	let resultsModalOpen = $state(false);
@@ -1180,15 +1187,11 @@
 		fetchEgress();
 		fetchPaths();
 		fetchEpisodes();
-		pollTimer = setInterval(fetchTargets, 10000);
+		targetsPoll.start();
 		// Egress & paths: low-cadence refresh (60s) - the collapsed header
 		// always shows the current public IP (#716). Episodes ride the same
 		// cadence (#720 banner).
-		egressTimer = setInterval(() => {
-			void fetchEgress();
-			void fetchPaths();
-			void fetchEpisodes();
-		}, 60000);
+		egressPoll.start();
 		// Deep-link prefill from the device detail page's per-service create
 		// button (#606): ?create=1&module=…&target=…&device_id=… opens the
 		// create modal prefilled. Read once from window.location (the page is
@@ -1207,8 +1210,8 @@
 		}
 	});
 	onDestroy(() => {
-		if (pollTimer) clearInterval(pollTimer);
-		if (egressTimer) clearInterval(egressTimer);
+		targetsPoll.stop();
+		egressPoll.stop();
 	});
 
 	async function fetchTargets() {
@@ -1265,47 +1268,34 @@
 	// last_run_at ADVANCED since we last looked. On an autogen fleet (50+
 	// http targets on this rig) the old fetch-every-poll burst blew the
 	// global 600/min/IP rate limit — a console full of 429s
-	// (field-reported 2026-10-24). Failed fetches cache as empty too and
-	// wait for the next run, so a rate-limited sweep cannot retry-loop.
-	// Requests go out in chunks of 5 so even the cold-start sweep stays
-	// polite to the limiter.
-	let certFetchRuns: Record<number, string> = {};
+	// One grouped read replaces the old per-target sweep (~100 requests that
+	// tripped the 600/min/IP rate limiter on installs with many TLS targets).
+	// Per-target /certificates is still used on demand by openCerts() when the
+	// user opens the full chain modal.
+	let certSummaryRun = '';
 	async function fetchCertSummaries() {
 		const liveIds = new Set(targets.map((t) => t.id));
-		for (const id of Object.keys(certFetchRuns).map(Number)) {
-			if (!liveIds.has(id)) delete certFetchRuns[id];
-		}
-		const stale = targets.filter(
-			(t) =>
-				(t.module === 'tls' || t.module === 'http') &&
-				certFetchRuns[t.id] !== (t.last_run_at ?? '')
-		);
-		if (stale.length === 0) return;
-		for (let i = 0; i < stale.length; i += 5) {
-			const entries = await Promise.all(
-				stale.slice(i, i + 5).map(async (t) => {
-					certFetchRuns[t.id] = t.last_run_at ?? '';
-					try {
-						const res = await api.get<DeviceCertificatesResponse>(`/probe-targets/${t.id}/certificates`);
-						const leaf = res.certificates?.[0]?.leaf;
-						return [t.id, leaf ? leaf.not_after : ''] as const;
-					} catch {
-						return [t.id, ''] as const;
-					}
-				})
+		const signature = targets
+			.filter((t) => t.module === 'tls' || t.module === 'http')
+			.map((t) => `${t.id}:${t.last_run_at ?? ''}`)
+			.join('|');
+		if (signature === certSummaryRun) return;
+		certSummaryRun = signature;
+		try {
+			const res = await api.get<{ expiries: Record<string, string>; total: number }>(
+				'/probe-targets/certificates/summary'
 			);
-			const map = { ...certExpiry };
-			for (const id of Object.keys(map).map(Number)) {
-				if (!liveIds.has(id)) delete map[id];
-			}
-			for (const [id, notAfter] of entries) {
-				if (notAfter) map[id] = notAfter;
-				else delete map[id];
+			const raw = res.expiries ?? {};
+			const map: Record<number, string> = {};
+			for (const [key, notAfter] of Object.entries(raw)) {
+				const id = Number(key);
+				if (liveIds.has(id) && notAfter) map[id] = notAfter;
 			}
 			certExpiry = map;
+		} catch {
+			// Fail-soft: keep the previous snapshot; a later refresh retries.
 		}
 	}
-
 	// --- Create / Edit ---
 	function openCreate() {
 		editingId = null;
@@ -1634,21 +1624,6 @@
 	// The table renders cells through the escaping html`` helper, so the icons
 	// are static trusted markup concatenated onto the escaped name fragment
 	// (interpolating markup through html`` would escape it).
-	const SOURCE_SVG = {
-		system:
-			'<svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>',
-		auto: '<svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></svg>'
-	};
-	const sourceIcon = (row: Record<string, unknown>): string => {
-		const src = String(row.source || 'manual');
-		if (src === 'system') {
-			return `<span class="ml-1 inline-flex items-center align-middle text-text-muted" title="${escapeAttr(m['probes.Source System']())}">${SOURCE_SVG.system}</span>`;
-		}
-		if (src === 'auto') {
-			return `<span class="ml-1 inline-flex items-center align-middle text-text-muted" title="${escapeAttr(m['probes.Source Auto']())}">${SOURCE_SVG.auto}</span>`;
-		}
-		return '';
-	};
 
 	// Table columns (render path uses the auto-escaping html helper). The name
 	// and cert columns are interactive: the name button toggles the expandable
@@ -2378,7 +2353,7 @@
 															: m['probes.Matrix No Leg']()}
 														onclick={() => {
 															if (!cell) return;
-															const t = targets.find((x) => x.id === cell.target_id);
+															const t = targetById.get(cell.target_id);
 															if (t) openResults(t);
 														}}
 													>
@@ -2907,7 +2882,7 @@
 			     section keeps its header + hint; a section with no SEARCH or
 			     FILTER match hides itself entirely. -->
 			{#snippet expandedRow(row: Record<string, unknown>)}
-				{@const t = targets.find((x) => x.id === row.id)}
+				{@const t = targetById.get(Number(row.id))}
 				{#if t}
 					<div class="border-b border-border bg-surface-2/60 px-4 py-3" data-expanded-row>
 						<div class="mb-2 flex flex-wrap items-center justify-between gap-3">
@@ -3094,7 +3069,7 @@
 										>
 											{#snippet cell(row, col)}
 												{#if col.key === 'select'}
-													{@const t = targets.find((x) => x.id === row.id)}
+													{@const t = targetById.get(Number(row.id))}
 													{#if t}
 														<input
 															type="checkbox"
@@ -3105,7 +3080,7 @@
 														/>
 													{/if}
 												{:else if col.key === 'name'}
-													{@const t = targets.find((x) => x.id === row.id)}
+													{@const t = targetById.get(Number(row.id))}
 													{#if t}
 														<span class="inline-flex items-center">
 															<!-- The name is the troubleshoot affordance: click to
@@ -3118,11 +3093,15 @@
 																aria-label={m['probes.Inspect Row']({ name: t.name })}
 																class="font-medium hover:text-primary transition-colors {expandedId === t.id ? 'text-primary' : ''}"
 															>{t.name}</button>
-															{@html sourceIcon(row)}
+															{#if row.source === 'system'}
+																<span class="ml-1 inline-flex items-center align-middle text-text-muted" title={m['probes.Source System']()}><Shield class="h-3 w-3" /></span>
+															{:else if row.source === 'auto'}
+																<span class="ml-1 inline-flex items-center align-middle text-text-muted" title={m['probes.Source Auto']()}><WandSparkles class="h-3 w-3" /></span>
+															{/if}
 														</span>
 													{/if}
 												{:else if col.key === 'cert'}
-													{@const t = targets.find((x) => x.id === row.id)}
+													{@const t = targetById.get(Number(row.id))}
 													{#if t && (t.module === 'tls' || t.module === 'http') && certExpiry[t.id]}
 														{@const days = certDayDelta(certExpiry[t.id])}
 														<!-- The badge IS the cert button (the dedicated action
@@ -3137,7 +3116,7 @@
 														<span class="text-text-muted text-xs">-</span>
 													{/if}
 												{:else if col.key === 'enabled'}
-													{@const t = targets.find((x) => x.id === row.id)}
+													{@const t = targetById.get(Number(row.id))}
 													{#if t}
 														<button
 															onclick={() => toggleEnabled(t)}
@@ -3152,7 +3131,7 @@
 														</button>
 													{/if}
 												{:else if col.key === 'actions'}
-													{@const t = targets.find((x) => x.id === row.id)}
+													{@const t = targetById.get(Number(row.id))}
 													{#if t}
 														<div class="flex items-center gap-2">
 															<button

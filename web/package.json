@@ -5,6 +5,8 @@
 	"scripts": {
 		"build": "vite build",
 		"check": "svelte-check",
+		"check:i18n": "node scripts/check-i18n.mjs",
+		"check:html-sinks": "node scripts/check-html-sinks.mjs",
 		"dev": "vite dev",
 		"gen:api": "openapi-typescript ../docs/openapi.yaml -o src/lib/api/schema.d.ts",
 		"paraglide:gen": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide",

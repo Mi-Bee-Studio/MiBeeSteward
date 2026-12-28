@@ -62,13 +62,11 @@ func (h *ArchiveHandler) Dossier(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	limit := 100
-	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 500 {
-			limit = n
-		}
+	limit, ok := ParseLimit(w, r, 100, 500)
+	if !ok {
+		return
 	}
-	entries, err := h.svc.Dossier(r.Context(), id, limit)
+	entries, err := h.svc.Dossier(r.Context(), id, int(limit))
 	if err != nil {
 		Error(w, http.StatusInternalServerError, "failed to build dossier")
 		return

@@ -56,14 +56,9 @@ func (h *DeviceSightingsHandler) ListByDevice(w http.ResponseWriter, r *http.Req
 		Error(w, http.StatusBadRequest, "invalid device id")
 		return
 	}
-	limit := 50
-	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			limit = n
-		}
-	}
-	if limit > 500 {
-		limit = 500
+	limit, ok := ParseLimit(w, r, 50, 500)
+	if !ok {
+		return
 	}
 	vantage := r.URL.Query().Get("vantage")
 
@@ -71,7 +66,7 @@ func (h *DeviceSightingsHandler) ListByDevice(w http.ResponseWriter, r *http.Req
 		DeviceID: id,
 		Column2:  vantage, // first leg of the "empty filter = all streams" clause
 		Vantage:  vantage,
-		Limit:    int64(limit),
+		Limit:    limit,
 	})
 	if err != nil {
 		Error(w, http.StatusInternalServerError, "failed to query sightings")

@@ -58,6 +58,39 @@ func TestParsePagination_Contract(t *testing.T) {
 	}
 }
 
+// TestParseLimit_Contract pins the single-limit history policy shared by
+// /sightings, /paths, /phases, /dossier and /identity/timeline.
+func TestParseLimit_Contract(t *testing.T) {
+	cases := []struct {
+		name      string
+		query     string
+		wantLimit int64
+		wantOK    bool
+	}{
+		{"absent → default", "", 50, true},
+		{"explicit within range", "limit=25", 25, true},
+		{"zero means default", "limit=0", 50, true},
+		{"over max clamps", "limit=9999", 200, true},
+		{"max boundary", "limit=200", 200, true},
+		{"negative limit 400s", "limit=-1", 0, false},
+		{"malformed limit 400s", "limit=abc", 0, false},
+		{"empty string means absent", "limit=", 50, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/thing?"+tc.query, nil)
+			limit, ok := ParseLimit(rec, req, 50, 200)
+			require.Equal(t, tc.wantOK, ok)
+			if !tc.wantOK {
+				require.Equal(t, http.StatusBadRequest, rec.Code)
+				return
+			}
+			require.Equal(t, tc.wantLimit, limit)
+		})
+	}
+}
+
 // TestSuccessList_Envelope pins the #274 list envelope: resource-named array
 // key + total + limit/offset echo of the EFFECTIVE pagination.
 func TestSuccessList_Envelope(t *testing.T) {

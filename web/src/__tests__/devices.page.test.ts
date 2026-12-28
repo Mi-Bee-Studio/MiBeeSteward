@@ -228,7 +228,10 @@ describe('Devices page — server-computed identity review badges (#781)', () =>
 		}];
 		const { container } = render(Devices);
 		await waitFor(() => {
-			expect(container.querySelectorAll('[data-action="identity"]').length).toBe(2);
+			// Identity badges are real <button> elements via the cell snippet
+			// (no {@html} / data-action delegation).
+			const badges = [...container.querySelectorAll('button')].filter((b) => b.textContent?.includes('Possible match'));
+			expect(badges.length).toBe(2);
 		});
 		expect(vi.mocked(api.get).mock.calls.some(([url]) => String(url) === '/identity/candidates?device_ids=68%2C84&limit=500')).toBe(true);
 		expect(container.textContent).toContain('Possible match · High');

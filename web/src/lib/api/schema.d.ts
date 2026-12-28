@@ -6024,6 +6024,193 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Global cross-entity search for the command palette (Ctrl+K)
+         * @description Scope-safe lookup across active devices, networks and probe targets (probe targets require probe:read). Respects the caller's object-level network grants; queries shorter than 2 characters return an empty list.
+         */
+        get: {
+            parameters: {
+                query: {
+                    q: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Search results */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            query: string;
+                            total: number;
+                            results: {
+                                /** @enum {string} */
+                                kind: "device" | "network" | "probe";
+                                id: number;
+                                title: string;
+                                subtitle: string;
+                                href: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Malformed limit */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/probe-targets/certificates/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Batch leaf-certificate expiry summary for all probe targets
+         * @description One grouped read returning the latest non-empty leaf not_after per probe target, replacing per-target certificate requests on the probes list page.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Map of target id (as string) to leaf not_after */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            expiries: {
+                                [key: string]: string;
+                            };
+                            total: number;
+                        };
+                    };
+                };
+                /** @description Insufficient capability */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fleet/compatibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read-only center/agent consistency check
+         * @description Center build/schema/fingerprint rev plus per-agent report freshness, clock offset and fingerprint corpus drift. Advisory only, not an alert.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Fleet compatibility report */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            center: {
+                                version?: string;
+                                go_version?: string;
+                                schema_version?: number;
+                                fingerprint_rev?: string;
+                            };
+                            agents: {
+                                agent_id?: string;
+                                version?: string;
+                                go_version?: string;
+                                fingerprint_rev?: string;
+                                last_report_at?: string;
+                                stale_seconds?: number;
+                                sntp_offset_ms?: number;
+                                status?: string;
+                                reasons?: string[];
+                            }[];
+                            summary: {
+                                total?: number;
+                                healthy?: number;
+                                warnings?: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Insufficient capability */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/discovery/status": {
         parameters: {
             query?: never;

@@ -31,6 +31,7 @@ import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '#lib/chart
 	import { getErrorMessage } from '#lib/utils/error.ts';
 	import { scanRunStatusBadge } from '#lib/utils/badges.ts';
 	import { formatTime } from '#lib/utils/index.ts';
+	import { createPolling } from '#lib/utils/polling.ts';
 	import { auth } from '#lib/stores/auth.ts';
 	import type { EChartsOption } from '#lib/charts/echarts.ts';
 	import type { DashboardListItem, DashboardWidgetConfig, ProbeQualityReport } from '#lib/types/index.ts';
@@ -168,7 +169,7 @@ import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '#lib/chart
 	let helpOpen = $state(false);
 
 	let draggedId: number | null = $state(null);
-	let refreshTimers: ReturnType<typeof setInterval>[] = [];
+	let refreshTimers: (() => void)[] = [];
 
 	// ipv4OrV6 matches a bare IPv4 (a.b.c.d) or IPv6 literal. Used to detect
 	// when a device's stored name has degenerated to an IP (common after a DHCP
@@ -1072,20 +1073,22 @@ import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '#lib/chart
 	function setupRefreshTimers() {
 		clearRefreshTimers();
 		// Default cards + banner refresh on the 30s cadence…
-		const timer = setInterval(loadAll, 30000);
-		refreshTimers.push(timer);
+		const pagePoll = createPolling(loadAll, { intervalMs: 30_000 });
+		pagePoll.start();
+		refreshTimers.push(pagePoll.stop);
 		// …and each custom widget keeps its own interval (a widget may want to
 		// refresh faster than the page-level cadence).
 		for (const w of widgets) {
 			if (w.refresh_interval > 0) {
-				const t = setInterval(() => refreshWidgetData(w), w.refresh_interval * 1000);
-				refreshTimers.push(t);
+				const widgetPoll = createPolling(() => refreshWidgetData(w), { intervalMs: w.refresh_interval * 1000 });
+				widgetPoll.start();
+				refreshTimers.push(widgetPoll.stop);
 			}
 		}
 	}
 
 	function clearRefreshTimers() {
-		for (const t of refreshTimers) clearInterval(t);
+		for (const stop of refreshTimers) stop();
 		refreshTimers = [];
 	}
 

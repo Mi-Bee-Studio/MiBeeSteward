@@ -2132,6 +2132,119 @@ paths:
         "200":
           description: Event stream (not a JSON envelope)
 
+  /search:
+    get:
+      tags: [Devices]
+      summary: Global cross-entity search for the command palette (Ctrl+K)
+      description: >-
+        Scope-safe lookup across active devices, networks and probe targets
+        (probe targets require probe:read). Respects the caller's object-level
+        network grants; queries shorter than 2 characters return an empty list.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, default: 20, maximum: 50}}
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [query, results, total]
+                properties:
+                  query: {type: string}
+                  total: {type: integer}
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [kind, id, title, subtitle, href]
+                      properties:
+                        kind: {type: string, enum: [device, network, probe]}
+                        id: {type: integer}
+                        title: {type: string}
+                        subtitle: {type: string}
+                        href: {type: string}
+        "400": {description: "Malformed limit"}
+        "401": {description: "Unauthorized"}
+
+  /probe-targets/certificates/summary:
+    get:
+      tags: [ProbeTargets]
+      summary: Batch leaf-certificate expiry summary for all probe targets
+      description: >-
+        One grouped read returning the latest non-empty leaf not_after per
+        probe target, replacing per-target certificate requests on the probes
+        list page.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Map of target id (as string) to leaf not_after
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [expiries, total]
+                properties:
+                  expiries:
+                    type: object
+                    additionalProperties: {type: string}
+                  total: {type: integer}
+        "403": {description: "Insufficient capability"}
+
+  /fleet/compatibility:
+    get:
+      tags: [Agents]
+      summary: Read-only center/agent consistency check
+      description: >-
+        Center build/schema/fingerprint rev plus per-agent report freshness,
+        clock offset and fingerprint corpus drift. Advisory only, not an alert.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Fleet compatibility report
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [center, agents, summary]
+                properties:
+                  center:
+                    type: object
+                    properties:
+                      version: {type: string}
+                      go_version: {type: string}
+                      schema_version: {type: integer}
+                      fingerprint_rev: {type: string}
+                  agents:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        agent_id: {type: string}
+                        version: {type: string}
+                        go_version: {type: string}
+                        fingerprint_rev: {type: string}
+                        last_report_at: {type: string}
+                        stale_seconds: {type: integer}
+                        sntp_offset_ms: {type: number}
+                        status: {type: string}
+                        reasons: {type: array, items: {type: string}}
+                  summary:
+                    type: object
+                    properties:
+                      total: {type: integer}
+                      healthy: {type: integer}
+                      warnings: {type: integer}
+        "403": {description: "Insufficient capability"}
+
   /discovery/status:
     get:
       tags: [Discovery]

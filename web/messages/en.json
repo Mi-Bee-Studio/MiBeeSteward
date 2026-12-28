@@ -31,7 +31,11 @@
 		"Place Networks": "Networks",
 		"Place Observation": "Observation",
 		"Place Admin": "Administration",
-		"Group Main": "Main"
+		"Group Main": "Main",
+		"Global Search": "Search everything",
+		"Global Search Placeholder": "Search devices, IPs, MACs, networks, probes...",
+		"Global Search Hint": "Type at least 2 characters",
+		"Global Search Empty": "No matches found"
 	},
 	"auth": {
 		"Username": "Username",
@@ -651,6 +655,7 @@
 		"Close": "Close",
 		"Expand": "Expand",
 		"Collapse": "Collapse",
+		"Select Row": "Select {name}",
 		"unsaved_changes": "Unsaved Changes",
 		"unsaved_changes_desc": "You have unsaved changes. Are you sure you want to close?",
 		"discard": "Discard",
@@ -1024,6 +1029,7 @@
 		"Invalid Credentials": "Incorrect username or password."
 	},
 	"settings": {
+		"Effective Source Hint": "Effective preference: web-managed overlay > config.yaml > built-in defaults. Overlay switches marked \"web-managed\" take effect without a restart; YAML-only knobs require a restart (run doctor to check).",
 		"Appearance": "Appearance",
 		"Dark Mode": "Dark mode",
 		"Light Mode": "Light mode",
@@ -1393,6 +1399,14 @@
 	},
 	"agents": {
 		"Title": "Agent Management",
+		"Compatibility Title": "Fleet consistency",
+		"Compatibility Desc": "Center build, schema and collector report freshness / fingerprint corpus drift (advisory only).",
+		"Compatibility Healthy": "All collectors consistent",
+		"Compatibility Warnings": "{count} collector(s) need attention",
+		"Compatibility Center": "Center {version} · schema v{schema}, corpus {corpus}",
+		"Reason stale_report": "Report stale",
+		"Reason clock_skew": "Clock skew",
+		"Reason fingerprint_drift": "Fingerprint corpus drift",
 		"Create Token": "Create Token",
 		"Agent ID": "Agent ID",
 		"Name": "Name",
@@ -2311,6 +2325,14 @@
 	},
 	"networkCenter": {
 		"Eyebrow": "NETWORK-CENTRIC VIEW",
+		"Pipeline Title": "Collection pipeline",
+		"Pipeline Desc": "One declarative chain per network: registered segment → scan task → collection vantage → egress/NAT observation. Missing stages link straight to the control.",
+		"Stage Network": "Segment",
+		"Stage Scan": "Scan task",
+		"Stage Vantage": "Vantage",
+		"Stage Egress": "Egress / NAT",
+		"Stage Ready": "Ready",
+		"Stage Missing": "Set up",
 		"Overview Title": "Network Overview",
 		"Overview Desc": "Networks as the first entry point: each network’s egress, quality, routing and device assets at a glance. Click any network to drill down, or switch to a neighbouring network from the topology.",
 		"Topology Title": "Inter-network Topology",

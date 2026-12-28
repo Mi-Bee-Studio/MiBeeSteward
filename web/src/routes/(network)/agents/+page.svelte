@@ -10,6 +10,7 @@
 
 <script lang="ts">
 	import { api } from '#lib/api/client.ts';
+	import { createPolling } from '#lib/utils/polling.ts';
 	import { auth } from '#lib/stores/auth.ts';
 	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount, onDestroy } from 'svelte';
@@ -22,6 +23,7 @@
 	import LoadingButton from '#lib/components/LoadingButton.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
+	import FleetCompatibilityPanel from '#lib/components/FleetCompatibilityPanel.svelte';
 	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
@@ -48,14 +50,14 @@
 		last_report_at: string;
 	}
 	let fleetStatus = $state<Record<string, FleetStatus>>({});
-	let fleetTimer: ReturnType<typeof setInterval> | null = null;
+	const fleetPoll = createPolling(fetchFleetStatus, { intervalMs: 30_000 });
 
 	// --- Command history ---
 	let commands = $state<AgentCommand[]>([]);
 	let commandsTotal = $state(0);
 	let commandsLoading = $state(false);
 	let commandsExpandedId = $state<number | null>(null);
-	let commandPollTimer: ReturnType<typeof setInterval> | null = null;
+	const commandPoll = createPolling(fetchCommands, { intervalMs: 10_000 });
 	// Server-side pagination for the command history (backend supports
 	// limit+offset on /agents/commands/all, returns {commands, total}). Without
 	// this, only the first 30 commands were ever reachable (#72).
@@ -101,14 +103,14 @@
 		fetchFleetStatus();
 		// Poll the command queue so the admin sees status transitions
 		// (pending → acknowledged → done/failed) without a manual refresh.
-		commandPollTimer = setInterval(fetchCommands, 10000);
+		commandPoll.start();
 		// Fleet status rides on the agent report cadence (~30s).
-		fleetTimer = setInterval(fetchFleetStatus, 30000);
+		fleetPoll.start();
 	});
 
 	onDestroy(() => {
-		if (commandPollTimer) clearInterval(commandPollTimer);
-		if (fleetTimer) clearInterval(fleetTimer);
+		commandPoll.stop();
+		fleetPoll.stop();
 	});
 
 	async function fetchFleetStatus() {
@@ -524,6 +526,8 @@
 			+ {m['agents.Create Token']()}
 		</button>
 	</div>
+
+	<FleetCompatibilityPanel />
 
 	<!-- Error -->
 	{#if error}

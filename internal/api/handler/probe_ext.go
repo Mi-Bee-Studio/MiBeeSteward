@@ -93,8 +93,11 @@ func (h *ProbeExtHandler) TargetPaths(w http.ResponseWriter, r *http.Request) {
 		Error(w, http.StatusBadRequest, "invalid target id")
 		return
 	}
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	paths, err := h.svc.ListTargetPaths(r.Context(), id, limit)
+	limit, ok := ParseLimit(w, r, 50, 200)
+	if !ok {
+		return
+	}
+	paths, err := h.svc.ListTargetPaths(r.Context(), id, int(limit))
 	if err != nil {
 		slog.Error("probe-target paths: list failed", "error", err)
 		Error(w, http.StatusInternalServerError, "failed to load path history")
@@ -127,8 +130,11 @@ func (h *ProbeExtHandler) TargetPhases(w http.ResponseWriter, r *http.Request) {
 		Error(w, http.StatusBadRequest, "invalid target id")
 		return
 	}
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	phases, err := h.svc.ListTargetPhases(r.Context(), id, limit)
+	limit, ok := ParseLimit(w, r, 200, 500)
+	if !ok {
+		return
+	}
+	phases, err := h.svc.ListTargetPhases(r.Context(), id, int(limit))
 	if err != nil {
 		slog.Error("probe-target phases: list failed", "error", err)
 		Error(w, http.StatusInternalServerError, "failed to load phase history")

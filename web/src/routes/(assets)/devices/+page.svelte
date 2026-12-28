@@ -16,7 +16,8 @@
 	import { goto } from '$app/navigation';
 	import { addToast } from '#lib/stores/toast.ts';
 	import { getErrorMessage } from '#lib/utils/error.ts';
-	import { escapeHtml, escapeAttr, formatDateTime } from '#lib/utils/index.ts';
+	import { formatDateTime } from '#lib/utils/index.ts';
+	import { createPolling } from '#lib/utils/polling.ts';
 	import { isValidIP } from '#lib/utils/validation.ts';
 	import { defaultRange } from '#lib/utils/dateRange.ts';
 	import type { Device, LinkedDoc, Network , NetworkWithMirror, IdentityCandidate, IdentityCandidateList, IdentityConfidence } from '#lib/types/index.ts';
@@ -215,7 +216,11 @@ interface AddDevicesResponse {
 	// is mid-interaction (a modal/CSV/bulk dialog open) so their state isn't
 	// clobbered.
 	const POLL_MS = 30_000;
-	let pollTimer: ReturnType<typeof setInterval> | null = null;
+	const poll = createPolling(() => {
+		if (!editOpen && !deleteOpen && !batchDeleteOpen && !batchStatusOpen && !batchStatusConfirmOpen && !importOpen && !linkOpen) {
+			void refreshDevicesSilent();
+		}
+	}, { intervalMs: POLL_MS });
 
 	// --- Live updates via the change stream (#272) ----------------------------
 	// Events trigger a debounced SILENT refresh (batched: a scan touching 37
@@ -261,15 +266,11 @@ interface AddDevicesResponse {
 				tagDictionary = (r.tags ?? []).map((t) => ({ id: t.id, key: t.key, name: tagDisplayName(t), color: t.color, builtin: t.builtin === 1 }));
 			})
 			.catch(() => {});
-		pollTimer = setInterval(() => {
-			if (!editOpen && !deleteOpen && !batchDeleteOpen && !batchStatusOpen && !batchStatusConfirmOpen && !importOpen && !linkOpen) {
-				void refreshDevicesSilent();
-			}
-		}, POLL_MS);
+		poll.start();
 	});
 
 	onDestroy(() => {
-		if (pollTimer) clearInterval(pollTimer);
+		poll.stop();
 		if (searchTimer) clearTimeout(searchTimer);
 		if (sseRefreshTimer) clearTimeout(sseRefreshTimer);
 		streamUnsub?.();
@@ -866,24 +867,71 @@ interface AddDevicesResponse {
 		return m['identity.Confidence Low']();
 	}
 
-	function identityBadges(row: Record<string, unknown>): string {
-		const badges: string[] = [];
-		const id = Number(row.id);
-		const matches = identityByDevice.get(id) ?? [];
-		if (matches.length > 0) {
-			const best = matches[0]!;
-			const cls = best.confidence === 'high' ? 'bg-warning/15 text-warning'
-				: best.confidence === 'medium' ? 'bg-info/15 text-info'
-				: 'bg-border text-text-muted';
-			const title = `${m['identity.Review Device Named']({ name: String(row.name ?? '') })} · ${identityConfidenceLabel(best.confidence)}`;
-			badges.push(`<button type="button" data-action="identity" data-id="${id}" class="text-xs px-1.5 py-0.5 rounded ${cls} hover:opacity-80" title="${escapeAttr(title)}">${escapeHtml(m['identity.Matches']())} · ${escapeHtml(identityConfidenceLabel(best.confidence))}</button>`);
-		}
-		if (rowIpAliases(row).length > 0) {
-			badges.push(`<span class="text-xs px-1.5 py-0.5 rounded bg-info/15 text-info" title="${escapeAttr(m['devices.Multihomed Hint']())}">${m['devices.Multihomed Badge']()}</span>`);
-		}
-		return badges.length ? `<span class="ml-1 inline-flex gap-1 align-middle">${badges.join('')}</span>` : '';
+	function identityBestMatch(row: Record<string, unknown>): IdentityCandidate | undefined {
+		return (identityByDevice.get(Number(row.id)) ?? [])[0];
 	}
 
+	function lifecycleBadgeClass(state: unknown): string {
+		const s = String(state ?? '');
+		if (!s || s === 'in_use') return '';
+		return s === 'repair' ? 'text-warning bg-warning/10'
+			: s === 'retired' ? 'text-text-muted bg-border'
+			: s === 'lent' ? 'text-accent bg-accent/10'
+			: 'text-success bg-success/10'; // spare
+	}
+
+	function optionalCellData(key: string, row: Record<string, unknown>): { text: string; mono?: boolean; laa?: boolean } {
+		const sa = row.scan_attributes as Record<string, unknown> | undefined;
+		switch (key) {
+			case 'vendor':
+				return { text: (sa?.vendor as string) || (row.brand ? String(row.brand) : '') || '-' };
+			case 'mac': {
+				const mac = (sa?.mac as string) || (row.mac_address ? String(row.mac_address) : '');
+				return mac ? { text: mac, mono: true, laa: sa?.mac_is_locally_administered === true } : { text: '-' };
+			}
+			case 'hostname': {
+				const h = sa?.hostname as string | undefined;
+				return h ? { text: h, mono: true } : { text: '-' };
+			}
+			case 'location':
+				return { text: row.location ? String(row.location) : '-' };
+			case 'network_name':
+				return { text: row.network_name ? String(row.network_name) : '-' };
+			case 'last_scanned_at': {
+				const t = ((sa as { last_scanned_at?: string } | undefined)?.last_scanned_at) || (row.last_scanned_at as string | null);
+				return { text: formatDateTime(t) };
+			}
+			case 'last_scan_rtt_ms': {
+				const rtt = (sa?.last_scan_rtt_ms as number) ?? row.last_scan_rtt_ms;
+				return rtt != null ? { text: String(Number(rtt)), mono: true } : { text: '-' };
+			}
+			case 'inferred_type': {
+				const t = (sa?.inferred_type as string) || '';
+				return { text: t || '-' };
+			}
+			case 'os':
+				return { text: (sa?.os as string) || '-' };
+			case 'serial_number':
+				return { text: row.serial_number ? String(row.serial_number) : '-', mono: true };
+			case 'purchase_date':
+				return { text: row.purchase_date ? String(row.purchase_date) : '-' };
+			case 'purpose':
+				return { text: row.purpose ? String(row.purpose) : '-' };
+			default:
+				return { text: '-' };
+		}
+	}
+
+	function mirrorBadgeData(row: Record<string, unknown>): { stale: boolean; title: string } {
+		const stale = isStaleDevice(row as Pick<Device, 'network_id'>);
+		const nid = (row as { network_id?: number | null }).network_id;
+		return {
+			stale,
+			title: stale && nid != null
+				? m['devices.Mirror Stale Desc']({ t: formatDateTime(agentLastUsedByID.get(nid) ?? null) })
+				: m['devices.Remote Network Desc']()
+		};
+	}
 	// --- Optional columns (user-toggleable via ColumnPicker) ---
 	// Keys are persisted to localStorage; NEVER rename them. New columns
 	// default ON so existing users see the improvement (they can opt out).
@@ -927,277 +975,41 @@ interface AddDevicesResponse {
 	// Badge only for the NON-default states: in_use is the population norm,
 	// a chip on every row would be noise. Colors stay in the muted/neutral
 	// family so they don't fight the tag chips.
-	function lifecycleBadge(state: unknown): string {
-		const s = String(state ?? '');
-		if (!s || s === 'in_use') return '';
-		const cls =
-			s === 'repair' ? 'text-warning bg-warning/10' :
-			s === 'retired' ? 'text-text-muted bg-border' :
-			s === 'lent' ? 'text-accent bg-accent/10' :
-			'text-success bg-success/10'; // spare
-		return `<span class="ml-1 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-medium align-middle ${cls}" title="${escapeHtml(m['devices.Lifecycle']())}">${escapeHtml(lifecycleLabel(s))}</span>`;
-	}
-
-	// Render functions for each optional column (read from scan_attributes
-	// where the engine writes the rich data, falling back to top-level fields).
-	function renderOptionalColumn(key: string, row: Record<string, unknown>): string {
-		const sa = row.scan_attributes as Record<string, unknown> | undefined;
-		switch (key) {
-			case 'vendor': {
-				const v = (sa?.vendor as string) || (row.brand ? String(row.brand) : '');
-				return v ? `<span class="text-text">${escapeHtml(v)}</span>` : '-';
-			}
-			case 'mac': {
-				const mac = (sa?.mac as string) || (row.mac_address ? String(row.mac_address) : '');
-				if (!mac) return '-';
-				// A locally-administered (U/L bit set) MAC was assigned locally,
-				// not drawn from an IEEE OUI block. The bit is neutral fact: it
-				// cannot tell privacy randomization from a locally fixed setting;
-				// so this is an observability badge, not an identity verdict.
-				// Mirrors the heuristic-type "?" inline marker.
-				const laa = sa?.mac_is_locally_administered === true;
-				const laaBadge = laa
-					? `<span class="ml-0.5 text-warning/80" title="${escapeHtml(m['devices.Locally Administered MAC Hint']())}">⚠</span>`
-					: '';
-				return `<span class="font-mono text-xs">${escapeHtml(mac)}</span>${laaBadge}`;
-			}
-			case 'hostname': {
-				const h = sa?.hostname as string | undefined;
-				return h ? `<span class="font-mono text-xs">${escapeHtml(h)}</span>` : '-';
-			}
-			case 'location':
-				return row.location ? escapeHtml(String(row.location)) : '-';
-			case 'network_name':
-				return row.network_name ? escapeHtml(String(row.network_name)) : '-';
-			case 'last_scanned_at': {
-				const t = ((sa as { last_scanned_at?: string } | undefined)?.last_scanned_at) || (row.last_scanned_at as string | null);
-				return escapeHtml(formatDateTime(t));
-			}
-			case 'last_scan_rtt_ms': {
-				const rtt = (sa?.last_scan_rtt_ms as number) ?? row.last_scan_rtt_ms;
-				return rtt != null ? `<span class="font-mono text-xs">${Number(rtt)}</span>` : '-';
-			}
-			case 'inferred_type': {
-				const t = (sa?.inferred_type as string) || (row.scan_attributes as { inferred_type?: string } | undefined)?.inferred_type;
-				return t ? `<span class="text-text">${escapeHtml(t)}</span>` : '-';
-			}
-			case 'os': {
-				const os = sa?.os as string | undefined;
-				return os ? escapeHtml(os) : '-';
-			}
-			case 'serial_number':
-				return row.serial_number ? `<span class="font-mono text-xs">${escapeHtml(String(row.serial_number))}</span>` : '-';
-			case 'purchase_date':
-				return row.purchase_date ? escapeHtml(String(row.purchase_date)) : '-';
-			case 'purpose':
-				return row.purpose ? escapeHtml(String(row.purpose)) : '-';
-			default:
-				return '-';
-		}
-	}
-
+	// Column metadata only: every cell is rendered through the typed `cell`
+	// snippet below (real Svelte elements with bound handlers), not {@html}
+	// strings. This removes the XSS/escape surface and the event-delegation
+	// keyboard workaround while keeping server-side sort + ColumnPicker intact.
 	let columns = $derived([
-		{
-			key: '_select',
-			label: '',
-			sortable: false,
-			render: (row: Record<string, unknown>) => {
-				const id = row.id as number;
-				const checked = selectedIds.has(id);
-				return `<input type="checkbox" data-action="select" data-id="${id}" ${checked ? 'checked' : ''}
-					class="w-4 h-4 rounded border-border text-primary focus:ring-primary cursor-pointer" />`;
-			}
-		},
-		{
-			key: '_expand',
-			label: '',
-			sortable: false,
-			render: (row: Record<string, unknown>) => {
-				const id = row.id;
-				const isExpanded = expandedDeviceId === id;
-				return `<button data-action="expand" data-id="${id}" class="p-1 rounded hover:bg-primary/10 transition-colors text-muted">`
-					+ `<svg class="w-3.5 h-3.5 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24">`
-					+ `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg></button>`;
-			}
-		},
-		{
-			key: 'status',
-			label: m['devices.Status'](),
-			sortable: true,
-			render: (row: Record<string, unknown>) => {
-				const s = String(row.status ?? 'unknown');
-				// title carries the offline duration (offline_since → "Nd Nh") so
-				// hovering the dot shows how long the device has been down without
-				// a round-trip: offline_since is already in the list payload.
-				const title = escapeAttr(statusDotTitle(s, row));
-				return `<span class="inline-block w-2.5 h-2.5 rounded-full ${statusDotClass(s)}" title="${title}"></span>`;
-			}
-		},
-		{
-			// Device name is a link to the full detail page: the detail page is
-			// where every scan_attributes field lives, so this is the primary entry.
-			key: 'name',
-			label: m['devices.Device Name'](),
-			sortable: true,
-			render: (row: Record<string, unknown>) => {
-				const id = row.id;
-				const name = escapeHtml(String(row.name ?? ''));
-				// Dictionary tag chips (#665) ride under the name.
-				const tags = (row.dictionary_tags as { key: string; name: string; color: string; builtin: boolean }[] | undefined) ?? [];
-				const tagHtml = tags
-					.map((t) => {
-						const color = /^#[0-9a-fA-F]{3,8}$/.test(t.color || '') ? t.color : '#2563eb';
-						return `<span class="ml-1 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-medium align-middle" style="background:${color}22;color:${color}">${escapeHtml(tagDisplayName(t))}</span>`;
-					})
-					.join('');
-				const lcHtml = lifecycleBadge(row.lifecycle_state);
-				const diagHtml = identityBadges(row);
-				return `<button data-action="detail" data-id="${id}" class="text-left font-medium text-primary hover:underline" title="${escapeHtml(m['devices.View Details']())}">${name}</button>${diagHtml}${lcHtml}${tagHtml}`;
-			}
-		},
-		{
-			key: 'type',
-			label: m['devices.Type'](),
-			sortable: true,
-			render: (row: Record<string, unknown>) => {
-				const t = String(row.type ?? 'other');
-				const label = typeLabel[t] || typeLabel['other']!;
-				// A device's type is only as trustworthy as its evidence. Types
-				// derived from protocol evidence (SNMP sysObjectID, RTSP/ONVIF,
-				// mDNS) are authoritative; types inferred from a hostname keyword
-				// (device_types.yaml) are guesses that any DHCP client could
-				// spoof. Mark heuristic-confidence types with a dimmed "?" so the
-				// user can tell which classifications to trust. scan_attributes
-				// rides in row.scan_attributes; legacy rows have no source key.
-				const sa = row.scan_attributes as { inferred_type_source?: string } | undefined;
-				if (sa?.inferred_type_source === 'heuristic') {
-					return `<span class="text-muted" title="${escapeHtml(m['devices.Inferred Type Hint']())}">${escapeHtml(label)}<span class="ml-0.5 text-muted/60">?</span></span>`;
-				}
-				return escapeHtml(label);
-			}
-		},
-		{
-			key: 'ip_address',
-			label: m['devices.IP Address'](),
-			sortable: true,
-			render: (row: Record<string, unknown>) => {
-				const ip = row.ip_address ? String(row.ip_address) : '';
-				// #737 presentation: a parked row (its address was claimed by
-				// another device, e.g. a randomized-MAC client) has no live IP —
-				// the raw '#park:<id>' sentinel told the user nothing.
-				if (ip.startsWith('#park:')) {
-					return `<span class="text-xs text-muted" title="${escapeHtml(m['devices.Parked Hint']())}">${m['devices.Parked Badge']()}</span>`;
-				}
-				return ip
-					? `<span class="font-mono">${escapeHtml(ip)}</span>`
-					: '-';
-			}
-		},
-		// Optional (user-toggleable) columns: included only if selected in the
-		// ColumnPicker. Order follows the optionalColumns definition so toggling
-		// keeps a stable, predictable column layout. sortable (where present) is
-		// forwarded so the header renders the sort affordance and the click routes
-		// through the server-side sort callback.
+		{ key: '_select', label: '', sortable: false, interactive: true },
+		{ key: '_expand', label: '', sortable: false, interactive: true },
+		{ key: 'status', label: m['devices.Status'](), sortable: true, interactive: true },
+		{ key: 'name', label: m['devices.Device Name'](), sortable: true, interactive: true },
+		{ key: 'type', label: m['devices.Type'](), sortable: true, interactive: true },
+		{ key: 'ip_address', label: m['devices.IP Address'](), sortable: true, interactive: true },
 		...optionalColumns
 			.filter((c) => selectedColumnKeys.has(c.key))
-			.map((c) => ({
-				key: c.key,
-				label: c.label(),
-				sortable: c.sortable ?? false,
-				render: (row: Record<string, unknown>) => renderOptionalColumn(c.key, row)
-			})),
-		{
-			key: 'actions',
-			label: m['common.Actions'](),
-			render: (row: Record<string, unknown>) => {
-				const id = row.id;
-				const name = escapeAttr(String(row.name ?? ''));
-				// #379 read-only fence: mirrored devices (agent/peer network)
-				// hide edit/link/delete - writes are rejected server-side anyway,
-				// the UI just doesn't offer them.
-				if (isRemoteDevice(row as Pick<Device, 'network_id'>)) {
-					// Mirror freshness (#557): an agent/peer segment whose owner
-					// stopped reporting swaps the neutral Remote badge for a
-					// stale one (amber, last report in the tooltip).
-					const stale = isStaleDevice(row as Pick<Device, 'network_id'>);
-					const staleTitle = stale && (row as { network_id?: number | null }).network_id != null
-						? m['devices.Mirror Stale Desc']({ t: formatDateTime(agentLastUsedByID.get((row as { network_id: number }).network_id) ?? null) })
-						: m['devices.Remote Network Desc']();
-					const badge = stale
-						? `<span class="text-xs px-1.5 py-0.5 rounded bg-warning/15 text-warning" title="${escapeAttr(staleTitle)}">${m['devices.Mirror Stale']()}</span>`
-						: `<span class="text-xs px-1.5 py-0.5 rounded bg-bg-hover text-text-muted" title="${escapeHtml(m['devices.Remote Network Desc']())}">${m['devices.Remote Network']()}</span>`;
-					return `<div class="flex gap-2 items-center">`
-						+ `<button data-action="detail" data-id="${id}" class="text-xs px-2 py-1 rounded text-primary hover:bg-primary/10">${m['devices.Details']()}</button>`
-						+ badge
-						+ `</div>`;
-				}
-				return `<div class="flex gap-2">`
-					+ `<button data-action="detail" data-id="${id}" class="text-xs px-2 py-1 rounded text-primary hover:bg-primary/10">${m['devices.Details']()}</button>`
-					+ `<button data-action="edit" data-id="${id}" class="text-xs px-2 py-1 rounded text-accent hover:bg-accent/10">${m['common.Edit']()}</button>`
-					+ `<button data-action="link" data-id="${id}" data-name="${name}" class="text-xs px-2 py-1 rounded text-primary hover:bg-primary/10">${m['documents.Link Document']()}</button>`
-					+ `<button data-action="delete" data-id="${id}" data-name="${name}" class="text-xs px-2 py-1 rounded text-error hover:bg-error/10">${m['common.Delete']()}</button>`
-					+ `</div>`;
-			}
-		}
+			.map((c) => ({ key: c.key, label: c.label(), sortable: c.sortable ?? false, interactive: true, secondary: true })),
+		{ key: 'actions', label: m['common.Actions'](), sortable: false, interactive: true }
 	]);
 
-	function handleTableClick(e: MouseEvent) {
-		const target = e.target as HTMLElement;
-		// Handle checkbox clicks
-		const checkbox = target.closest('input[data-action="select"]') as HTMLInputElement | null;
-		if (checkbox) {
-			e.stopPropagation();
-			const id = Number(checkbox.dataset.id);
-			toggleSelect(id);
-			return;
-		}
-		const btn = target.closest('button[data-action]') as HTMLElement | null;
-		if (!btn) return;
-		const action = btn.dataset.action;
-		const id = Number(btn.dataset.id);
-		const name = btn.dataset.name ?? '';
-		if (action === 'expand') {
-			expandedDeviceId = expandedDeviceId === id ? null : id;
-			return;
-		}
-		if (action === 'detail') {
-			// Navigate to the full detail page: the only place every device
-			// field (scan_attributes, SNMP, services, monitoring, extras) is shown.
-			goto(`/devices/detail/${id}`);
-			return;
-		}
-		if (action === 'identity') {
-			identityPanelDeviceId = id;
-			identityPanelOpen = true;
-			return;
-		}
-		if (action === 'edit') {
-			const device = devices.find((d) => d.id === id);
-			if (device) openEdit(device);
-		} else if (action === 'link') {
-			const device = devices.find((d) => d.id === id);
-			if (device) openLinkModal(device);
-		} else if (action === 'delete') {
-			const device = devices.find((d) => d.id === id) ?? { id, name };
-			openDelete(device);
-		}
+	function openIdentity(row: Record<string, unknown>) {
+		identityPanelDeviceId = Number(row.id);
+		identityPanelOpen = true;
 	}
 
-	// Keyboard equivalent for the event-delegation wrapper. The rendered
-	// <button>/<input> elements are natively focusable + Enter/Space fires a
-	// click that bubbles to handleTableClick: but the wrapper div itself also
-	// needs to forward Enter/Space so keyboard-only users can activate actions
-	// without a mouse. (#167 / #174: devices page uses real <button> elements
-	// via {@html} render, unlike the 8 pages migrated to cell snippets; this
-	// keyboard handler closes the remaining a11y gap without the cell snippet
-	// that triggered the Svelte 5 flush stall.)
-	function handleTableKeydown(e: KeyboardEvent) {
-		if (e.key !== 'Enter' && e.key !== ' ') return;
-		const target = e.target as HTMLElement;
-		const interactive = target.closest('[data-action]') as HTMLElement | null;
-		if (!interactive) return;
-		e.preventDefault();
-		handleTableClick({ target: interactive } as unknown as MouseEvent);
+	function openEditByRow(row: Record<string, unknown>) {
+		const device = devices.find((d) => d.id === Number(row.id));
+		if (device) openEdit(device);
+	}
+
+	function openLinkByRow(row: Record<string, unknown>) {
+		const device = devices.find((d) => d.id === Number(row.id));
+		if (device) openLinkModal(device);
+	}
+
+	function openDeleteByRow(row: Record<string, unknown>) {
+		const device = devices.find((d) => d.id === Number(row.id)) ?? { id: Number(row.id), name: String(row.name ?? '') };
+		openDelete(device);
 	}
 </script>
 
@@ -1701,25 +1513,123 @@ interface AddDevicesResponse {
 	{#if loading}
 		<PageSkeleton type="table" />
 	{:else}
-		<!-- Device table with expandable heartbeat rows.
-		     svelte-ignore a11y_no_static_element_interactions -- event delegation wrapper; keyboard handled by onkeydown + native <button> focus -->
-		<div onclick={handleTableClick} onkeydown={handleTableKeydown}>
-			<DataTable
-				{columns}
-				rows={devices as unknown as Record<string, unknown>[]}
-				rowClassName={(row) => isStaleDevice(row as Pick<Device, 'network_id'>) ? 'opacity-60' : ''}
+		<!-- Device table with expandable heartbeat rows. Every cell is rendered
+		     by the typed `cell` snippet (real Svelte elements with bound
+		     handlers), eliminating the {@html} string path and its escaping /
+		     keyboard-delegation hazards. -->
+		<DataTable
+			{columns}
+			rows={devices as unknown as Record<string, unknown>[]}
+			rowClassName={(row) => isStaleDevice(row as Pick<Device, 'network_id'>) ? 'opacity-60' : ''}
 			emptyTitle={m['devices.No Devices']()}
 			emptyDescription={m['devices.No Devices Desc']()}
 			emptyAction={() => goto('/devices/scan-tasks')}
 			emptyActionLabel={m['devices.Scan Network']()}
-				expandedRowId={expandedDeviceId}
-				expandedContent={expandedRow}
-				externalSortKey={sortKey || null}
-				externalSortDirection={sortKey ? sortDir : 'none'}
-				onSortChange={onSortChange}
-				serverFilterQuery={searchQuery}
-			/>
-		</div>
+			expandedRowId={expandedDeviceId}
+			expandedContent={expandedRow}
+			externalSortKey={sortKey || null}
+			externalSortDirection={sortKey ? sortDir : 'none'}
+			onSortChange={onSortChange}
+			serverFilterQuery={searchQuery}
+		>
+			{#snippet cell(row, col)}
+				{@const id = Number(row.id)}
+				{#if col.key === '_select'}
+					<input
+						type="checkbox"
+						checked={selectedIds.has(id)}
+						onchange={() => toggleSelect(id)}
+						aria-label={m['common.Select Row']({ name: String(row.name ?? id) })}
+						class="w-4 h-4 rounded border-border text-primary focus:ring-primary cursor-pointer"
+					/>
+				{:else if col.key === '_expand'}
+					<button
+						type="button"
+						onclick={() => { expandedDeviceId = expandedDeviceId === id ? null : id; }}
+						aria-expanded={expandedDeviceId === id}
+						aria-label={expandedDeviceId === id ? m['common.Collapse']() : m['common.Expand']()}
+						class="p-1 rounded hover:bg-primary/10 transition-colors text-muted"
+					>
+						<ChevronRight class="w-3.5 h-3.5 transition-transform duration-200 {expandedDeviceId === id ? 'rotate-90' : ''}" />
+					</button>
+				{:else if col.key === 'status'}
+					{@const s = String(row.status ?? 'unknown')}
+					<span class="inline-block w-2.5 h-2.5 rounded-full {statusDotClass(s)}" title={statusDotTitle(s, row)}></span>
+				{:else if col.key === 'name'}
+					{@const best = identityBestMatch(row)}
+					{@const tags = (row.dictionary_tags as { key: string; name: string; color: string; builtin: boolean }[] | undefined) ?? []}
+					{@const lc = lifecycleBadgeClass(row.lifecycle_state)}
+					<button
+						type="button"
+						onclick={() => goto(`/devices/detail/${id}`)}
+						class="text-left font-medium text-primary hover:underline"
+						title={m['devices.View Details']()}
+					>{String(row.name ?? '')}</button>
+					{#if best || rowIpAliases(row).length > 0}
+						<span class="ml-1 inline-flex gap-1 align-middle">
+							{#if best}
+								{@const cls = best.confidence === 'high' ? 'bg-warning/15 text-warning'
+									: best.confidence === 'medium' ? 'bg-info/15 text-info'
+									: 'bg-border text-text-muted'}
+								<button
+									type="button"
+									onclick={() => openIdentity(row)}
+									class="text-xs px-1.5 py-0.5 rounded {cls} hover:opacity-80"
+									title="{m['identity.Review Device Named']({ name: String(row.name ?? '') })} · {identityConfidenceLabel(best.confidence)}"
+								>{m['identity.Matches']()} · {identityConfidenceLabel(best.confidence)}</button>
+							{/if}
+							{#if rowIpAliases(row).length > 0}
+								<span class="text-xs px-1.5 py-0.5 rounded bg-info/15 text-info" title={m['devices.Multihomed Hint']()}>{m['devices.Multihomed Badge']()}</span>
+							{/if}
+						</span>
+					{/if}
+					{#if lc}
+						<span class="ml-1 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-medium align-middle {lc}" title={m['devices.Lifecycle']()}>{lifecycleLabel(String(row.lifecycle_state ?? ''))}</span>
+					{/if}
+					{#each tags as t (t.key)}
+						{@const color = /^#[0-9a-fA-F]{3,8}$/.test(t.color || '') ? t.color : '#2563eb'}
+						<span class="ml-1 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-medium align-middle" style="background:{color}22;color:{color}">{tagDisplayName(t)}</span>
+					{/each}
+				{:else if col.key === 'type'}
+					{@const t = String(row.type ?? 'other')}
+					{@const label = typeLabel[t] || typeLabel['other']!}
+					{@const sa = row.scan_attributes as { inferred_type_source?: string } | undefined}
+					{#if sa?.inferred_type_source === 'heuristic'}
+						<span class="text-muted" title={m['devices.Inferred Type Hint']()}>{label}<span class="ml-0.5 text-muted/60">?</span></span>
+					{:else}
+						{label}
+					{/if}
+				{:else if col.key === 'ip_address'}
+					{@const ip = row.ip_address ? String(row.ip_address) : ''}
+					{#if ip.startsWith('#park:')}
+						<span class="text-xs text-muted" title={m['devices.Parked Hint']()}>{m['devices.Parked Badge']()}</span>
+					{:else if ip}
+						<span class="font-mono">{ip}</span>
+					{:else}
+						-
+					{/if}
+				{:else if col.key === 'actions'}
+					<div class="flex gap-2 items-center">
+						<button type="button" onclick={() => goto(`/devices/detail/${id}`)} class="text-xs px-2 py-1 rounded text-primary hover:bg-primary/10">{m['devices.Details']()}</button>
+						{#if isRemoteDevice(row as Pick<Device, 'network_id'>)}
+							{@const mb = mirrorBadgeData(row)}
+							{#if mb.stale}
+								<span class="text-xs px-1.5 py-0.5 rounded bg-warning/15 text-warning" title={mb.title}>{m['devices.Mirror Stale']()}</span>
+							{:else}
+								<span class="text-xs px-1.5 py-0.5 rounded bg-bg-hover text-text-muted" title={mb.title}>{m['devices.Remote Network']()}</span>
+							{/if}
+						{:else}
+							<button type="button" onclick={() => openEditByRow(row)} class="text-xs px-2 py-1 rounded text-accent hover:bg-accent/10">{m['common.Edit']()}</button>
+							<button type="button" onclick={() => openLinkByRow(row)} class="text-xs px-2 py-1 rounded text-primary hover:bg-primary/10">{m['documents.Link Document']()}</button>
+							<button type="button" onclick={() => openDeleteByRow(row)} class="text-xs px-2 py-1 rounded text-error hover:bg-error/10">{m['common.Delete']()}</button>
+						{/if}
+					</div>
+				{:else}
+					{@const d = optionalCellData(col.key, row)}
+					<span class={d.mono ? 'font-mono text-xs' : ''}>{d.text}{#if d.laa}<span class="ml-0.5 text-warning/80" title={m['devices.Locally Administered MAC Hint']()}>⚠</span>{/if}</span>
+				{/if}
+			{/snippet}
+		</DataTable>
 
 		<!-- Pagination -->
 		<Pagination {total} {limit} {offset} onPageChange={(o) => { offset = o; expandedDeviceId = null; selectedIds = new Set(); fetchDevices(); }} onPageSizeChange={onPageSizeChange} />

@@ -10,7 +10,7 @@
 
 <script lang="ts">
 	import { api } from '#lib/api/client.ts';
-	import { auth } from '#lib/stores/auth.ts';
+	import { auth, type AuthUser } from '#lib/stores/auth.ts';
 	import { addToast } from '#lib/stores/toast.ts';
 	import { getErrorMessage } from '#lib/utils/error.ts';
 	import { settingsSchema, profileSchema, validateField, validateForm } from '#lib/utils/validation.ts';
@@ -149,7 +149,7 @@ onMount(() => {
         .then((res) => {
             profile = res;
             email = res.email || '';
-            auth.setUser(res as any);
+            auth.setUser(res as AuthUser);
         })
         .catch((err: unknown) => {
             error = getErrorMessage(err);
@@ -227,7 +227,7 @@ onDestroy(() => {
 		try {
 			const res = await api.put<Profile>('/auth/profile', { email });
 			profile = res;
-			auth.setUser(res as any);
+			auth.setUser(res as AuthUser);
 			addToast('success', m["common.Success"]());
 		} catch (err: unknown) {
 			const msg = getErrorMessage(err);
@@ -319,7 +319,8 @@ function handleCancel2FASetup() {
 </script>
 
 <div class="p-6 max-w-5xl">
-	<h2 class="text-2xl font-bold text-primary mb-6">{m["navigation.Settings"]()}</h2>
+	<h2 class="text-2xl font-bold text-primary mb-2">{m["navigation.Settings"]()}</h2>
+	<p class="text-xs text-muted mb-5 rounded-lg border border-border bg-surface px-3 py-2">{m["settings.Effective Source Hint"]()}</p>
 
 	{#if loading}
 		<PageSkeleton type="form" />

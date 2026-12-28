@@ -21,6 +21,7 @@
 	import NotificationBell from '#lib/components/NotificationBell.svelte';
 	import logo from '#lib/assets/logo.svg';
 	import Toast from '#lib/components/Toast.svelte';
+	import GlobalSearch from '#lib/components/GlobalSearch.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -33,13 +34,15 @@
 		Menu,
 		X,
 		Network,
-		Activity
+		Activity,
+		Search
 	} from '@lucide/svelte';
 	import type { Component, Snippet } from 'svelte';
 
 	let { children }: { children: Snippet } = $props();
 
 	let sidebarOpen = $state(false);
+	let searchOpen = $state(false);
 
 	// /login renders standalone: no sidebar, no hamburger. An authenticated
 	// user landing there is bounced to /dashboard by the page's onMount (#430);
@@ -214,6 +217,12 @@
 			// see non-bubbling synthetic keydowns — both halves now live in the
 			// component with the closable/confirmDiscard guards intact.
 
+			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+				e.preventDefault();
+				searchOpen = !searchOpen;
+				return;
+			}
+
 			if (e.key === '/') {
 				e.preventDefault();
 				// Focus the search input on table pages. Use an explicit
@@ -306,6 +315,18 @@
 			{/each}
 		</nav>
 		<div class="p-3 border-t border-border space-y-2">
+			{#if $auth.token}
+				<button
+					type="button"
+					onclick={() => (searchOpen = true)}
+					class="w-full flex items-center gap-2 px-2.5 py-2 rounded-md border border-border text-xs text-muted hover:text-text hover:bg-surface-2 transition-colors"
+					aria-label={m['navigation.Global Search']()}
+				>
+					<Search class="w-3.5 h-3.5 shrink-0" />
+					<span class="flex-1 text-left truncate">{m['navigation.Global Search']()}</span>
+					<kbd class="text-[10px] px-1 rounded bg-border/60 font-mono">Ctrl K</kbd>
+				</button>
+			{/if}
 			<div class="flex items-center justify-between gap-1">
 				<div class="flex items-center gap-1">
 					<LanguageSwitcher />
@@ -396,6 +417,7 @@
 </div>
 
 <Toast />
+<GlobalSearch bind:open={searchOpen} />
 
 <style>
 	/* Section label for grouped nav (Core / Library / Administration).

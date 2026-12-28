@@ -54,8 +54,8 @@ type metricsSourceResponse struct {
 }
 
 // Get handles GET /api/v1/metrics-source.
-func (h *MetricsSourceHandler) Get(w http.ResponseWriter, _ *http.Request) {
-	JSON(w, http.StatusOK, h.buildResponse(context.Background()))
+func (h *MetricsSourceHandler) Get(w http.ResponseWriter, r *http.Request) {
+	JSON(w, http.StatusOK, h.buildResponse(r.Context()))
 }
 
 // Update handles PUT /api/v1/metrics-source: validates + persists, then runs

@@ -20,34 +20,34 @@ import (
 
 // Defines values for AgentCommandCommand.
 const (
-	ConfigReload AgentCommandCommand = "config-reload"
-	Egress       AgentCommandCommand = "egress"
-	GatewayProbe AgentCommandCommand = "gateway_probe"
-	LogsTail     AgentCommandCommand = "logs-tail"
-	Probe        AgentCommandCommand = "probe"
-	Restart      AgentCommandCommand = "restart"
-	Scan         AgentCommandCommand = "scan"
-	Wake         AgentCommandCommand = "wake"
+	AgentCommandCommandConfigReload AgentCommandCommand = "config-reload"
+	AgentCommandCommandEgress       AgentCommandCommand = "egress"
+	AgentCommandCommandGatewayProbe AgentCommandCommand = "gateway_probe"
+	AgentCommandCommandLogsTail     AgentCommandCommand = "logs-tail"
+	AgentCommandCommandProbe        AgentCommandCommand = "probe"
+	AgentCommandCommandRestart      AgentCommandCommand = "restart"
+	AgentCommandCommandScan         AgentCommandCommand = "scan"
+	AgentCommandCommandWake         AgentCommandCommand = "wake"
 )
 
 // Valid indicates whether the value is a known member of the AgentCommandCommand enum.
 func (e AgentCommandCommand) Valid() bool {
 	switch e {
-	case ConfigReload:
+	case AgentCommandCommandConfigReload:
 		return true
-	case Egress:
+	case AgentCommandCommandEgress:
 		return true
-	case GatewayProbe:
+	case AgentCommandCommandGatewayProbe:
 		return true
-	case LogsTail:
+	case AgentCommandCommandLogsTail:
 		return true
-	case Probe:
+	case AgentCommandCommandProbe:
 		return true
-	case Restart:
+	case AgentCommandCommandRestart:
 		return true
-	case Scan:
+	case AgentCommandCommandScan:
 		return true
-	case Wake:
+	case AgentCommandCommandWake:
 		return true
 	default:
 		return false
@@ -2481,6 +2481,27 @@ const (
 func (e GetSdParamsKind) Valid() bool {
 	switch e {
 	case NodeExporter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetSearch200JSONResponseBodyResultsKind.
+const (
+	GetSearch200JSONResponseBodyResultsKindDevice  GetSearch200JSONResponseBodyResultsKind = "device"
+	GetSearch200JSONResponseBodyResultsKindNetwork GetSearch200JSONResponseBodyResultsKind = "network"
+	GetSearch200JSONResponseBodyResultsKindProbe   GetSearch200JSONResponseBodyResultsKind = "probe"
+)
+
+// Valid indicates whether the value is a known member of the GetSearch200JSONResponseBodyResultsKind enum.
+func (e GetSearch200JSONResponseBodyResultsKind) Valid() bool {
+	switch e {
+	case GetSearch200JSONResponseBodyResultsKindDevice:
+		return true
+	case GetSearch200JSONResponseBodyResultsKindNetwork:
+		return true
+	case GetSearch200JSONResponseBodyResultsKindProbe:
 		return true
 	default:
 		return false
@@ -5657,6 +5678,15 @@ type GetSdParams struct {
 // GetSdParamsKind defines parameters for GetSd.
 type GetSdParamsKind string
 
+// GetSearchParams defines parameters for GetSearch.
+type GetSearchParams struct {
+	Q     string `form:"q" json:"q"`
+	Limit *int   `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetSearch200JSONResponseBodyResultsKind defines parameters for GetSearch.
+type GetSearch200JSONResponseBodyResultsKind string
+
 // PutSettingsProbesJSONBody defines parameters for PutSettingsProbes.
 type PutSettingsProbesJSONBody struct {
 	// Autogen Web-editable slice of probe.autogen
@@ -7073,6 +7103,13 @@ type ClientInterface interface {
 	// Corresponds with POST /fingerprints/upstream/apply (the `PostFingerprintsUpstreamApply` operationId).
 	PostFingerprintsUpstreamApply(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetFleetCompatibility Read-only center/agent consistency check
+	//
+	// Center build/schema/fingerprint rev plus per-agent report freshness, clock offset and fingerprint corpus drift. Advisory only, not an alert.
+	//
+	// Corresponds with GET /fleet/compatibility (the `GetFleetCompatibility` operationId).
+	GetFleetCompatibility(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetHealth Liveness + version (public); also served at the root as /health for conventional monitors/probes (#571)
 	//
 	// Corresponds with GET /health (the `GetHealth` operationId).
@@ -7373,6 +7410,13 @@ type ClientInterface interface {
 	// Corresponds with POST /probe-targets/autogen-sweep (the `PostProbeTargetsAutogenSweep` operationId).
 	PostProbeTargetsAutogenSweep(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetProbeTargetsCertificatesSummary Batch leaf-certificate expiry summary for all probe targets
+	//
+	// One grouped read returning the latest non-empty leaf not_after per probe target, replacing per-target certificate requests on the probes list page.
+	//
+	// Corresponds with GET /probe-targets/certificates/summary (the `GetProbeTargetsCertificatesSummary` operationId).
+	GetProbeTargetsCertificatesSummary(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeleteProbeTargetsId Delete a target
 	//
 	// Corresponds with DELETE /probe-targets/{id} (the `DeleteProbeTargetsId` operationId).
@@ -7509,6 +7553,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /sd (the `GetSd` operationId).
 	GetSd(ctx context.Context, params *GetSdParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSearch Global cross-entity search for the command palette (Ctrl+K)
+	//
+	// Scope-safe lookup across active devices, networks and probe targets (probe targets require probe:read). Respects the caller's object-level network grants; queries shorter than 2 characters return an empty list.
+	//
+	// Corresponds with GET /search (the `GetSearch` operationId).
+	GetSearch(ctx context.Context, params *GetSearchParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSettingsAuth Effective auth settings (password policy + lockout; DB overlay > YAML)
 	//
@@ -9752,6 +9803,23 @@ func (c *Client) PostFingerprintsUpstreamApply(ctx context.Context, reqEditors .
 	return c.Client.Do(req)
 }
 
+// GetFleetCompatibility Read-only center/agent consistency check
+//
+// Center build/schema/fingerprint rev plus per-agent report freshness, clock offset and fingerprint corpus drift. Advisory only, not an alert.
+//
+// Corresponds with GET /fleet/compatibility (the `GetFleetCompatibility` operationId).
+func (c *Client) GetFleetCompatibility(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFleetCompatibilityRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetHealth Liveness + version (public); also served at the root as /health for conventional monitors/probes (#571)
 //
 // Corresponds with GET /health (the `GetHealth` operationId).
@@ -10572,6 +10640,23 @@ func (c *Client) PostProbeTargetsAutogenSweep(ctx context.Context, reqEditors ..
 	return c.Client.Do(req)
 }
 
+// GetProbeTargetsCertificatesSummary Batch leaf-certificate expiry summary for all probe targets
+//
+// One grouped read returning the latest non-empty leaf not_after per probe target, replacing per-target certificate requests on the probes list page.
+//
+// Corresponds with GET /probe-targets/certificates/summary (the `GetProbeTargetsCertificatesSummary` operationId).
+func (c *Client) GetProbeTargetsCertificatesSummary(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProbeTargetsCertificatesSummaryRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // DeleteProbeTargetsId Delete a target
 //
 // Corresponds with DELETE /probe-targets/{id} (the `DeleteProbeTargetsId` operationId).
@@ -10969,6 +11054,23 @@ func (c *Client) PostScannerTasksIdTrigger(ctx context.Context, id Id, reqEditor
 // Corresponds with GET /sd (the `GetSd` operationId).
 func (c *Client) GetSd(ctx context.Context, params *GetSdParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSdRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSearch Global cross-entity search for the command palette (Ctrl+K)
+//
+// Scope-safe lookup across active devices, networks and probe targets (probe targets require probe:read). Respects the caller's object-level network grants; queries shorter than 2 characters return an empty list.
+//
+// Corresponds with GET /search (the `GetSearch` operationId).
+func (c *Client) GetSearch(ctx context.Context, params *GetSearchParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSearchRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -16422,6 +16524,33 @@ func NewPostFingerprintsUpstreamApplyRequest(server string) (*http.Request, erro
 	return req, nil
 }
 
+// NewGetFleetCompatibilityRequest constructs an http.Request for the GetFleetCompatibility method
+func NewGetFleetCompatibilityRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/fleet/compatibility")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetHealthRequest constructs an http.Request for the GetHealth method
 func NewGetHealthRequest(server string) (*http.Request, error) {
 	var err error
@@ -18320,6 +18449,33 @@ func NewPostProbeTargetsAutogenSweepRequest(server string) (*http.Request, error
 	return req, nil
 }
 
+// NewGetProbeTargetsCertificatesSummaryRequest constructs an http.Request for the GetProbeTargetsCertificatesSummary method
+func NewGetProbeTargetsCertificatesSummaryRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/probe-targets/certificates/summary")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewDeleteProbeTargetsIdRequest constructs an http.Request for the DeleteProbeTargetsId method
 func NewDeleteProbeTargetsIdRequest(server string, id Id) (*http.Request, error) {
 	var err error
@@ -19563,6 +19719,68 @@ func NewGetSdRequest(server string, params *GetSdParams) (*http.Request, error) 
 		if params.Kind != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetSearchRequest constructs an http.Request for the GetSearch method
+func NewGetSearchRequest(server string, params *GetSearchParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/search")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22045,6 +22263,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /fingerprints/upstream/apply (the `PostFingerprintsUpstreamApply` operationId).
 	PostFingerprintsUpstreamApplyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PostFingerprintsUpstreamApplyResponse, error)
 
+	// GetFleetCompatibilityWithResponse Read-only center/agent consistency check
+	//
+	// Center build/schema/fingerprint rev plus per-agent report freshness, clock offset and fingerprint corpus drift. Advisory only, not an alert.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /fleet/compatibility (the `GetFleetCompatibility` operationId).
+	GetFleetCompatibilityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFleetCompatibilityResponse, error)
+
 	// GetHealthWithResponse Liveness + version (public); also served at the root as /health for conventional monitors/probes (#571)
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -22429,6 +22656,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /probe-targets/autogen-sweep (the `PostProbeTargetsAutogenSweep` operationId).
 	PostProbeTargetsAutogenSweepWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PostProbeTargetsAutogenSweepResponse, error)
 
+	// GetProbeTargetsCertificatesSummaryWithResponse Batch leaf-certificate expiry summary for all probe targets
+	//
+	// One grouped read returning the latest non-empty leaf not_after per probe target, replacing per-target certificate requests on the probes list page.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /probe-targets/certificates/summary (the `GetProbeTargetsCertificatesSummary` operationId).
+	GetProbeTargetsCertificatesSummaryWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetProbeTargetsCertificatesSummaryResponse, error)
+
 	// DeleteProbeTargetsIdWithResponse Delete a target
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -22619,6 +22855,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /sd (the `GetSd` operationId).
 	GetSdWithResponse(ctx context.Context, params *GetSdParams, reqEditors ...RequestEditorFn) (*GetSdResponse, error)
+
+	// GetSearchWithResponse Global cross-entity search for the command palette (Ctrl+K)
+	//
+	// Scope-safe lookup across active devices, networks and probe targets (probe targets require probe:read). Respects the caller's object-level network grants; queries shorter than 2 characters return an empty list.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /search (the `GetSearch` operationId).
+	GetSearchWithResponse(ctx context.Context, params *GetSearchParams, reqEditors ...RequestEditorFn) (*GetSearchResponse, error)
 
 	// GetSettingsAuthWithResponse Effective auth settings (password policy + lockout; DB overlay > YAML)
 	//
@@ -27701,6 +27946,93 @@ func (r PostFingerprintsUpstreamApplyResponse) ContentType() string {
 	return ""
 }
 
+type GetFleetCompatibilityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Agents []struct {
+			AgentId        *string   `json:"agent_id,omitempty"`
+			FingerprintRev *string   `json:"fingerprint_rev,omitempty"`
+			GoVersion      *string   `json:"go_version,omitempty"`
+			LastReportAt   *string   `json:"last_report_at,omitempty"`
+			Reasons        *[]string `json:"reasons,omitempty"`
+			SntpOffsetMs   *float32  `json:"sntp_offset_ms,omitempty"`
+			StaleSeconds   *int      `json:"stale_seconds,omitempty"`
+			Status         *string   `json:"status,omitempty"`
+			Version        *string   `json:"version,omitempty"`
+		} `json:"agents"`
+		Center struct {
+			FingerprintRev *string `json:"fingerprint_rev,omitempty"`
+			GoVersion      *string `json:"go_version,omitempty"`
+			SchemaVersion  *int    `json:"schema_version,omitempty"`
+			Version        *string `json:"version,omitempty"`
+		} `json:"center"`
+		Summary struct {
+			Healthy  *int `json:"healthy,omitempty"`
+			Total    *int `json:"total,omitempty"`
+			Warnings *int `json:"warnings,omitempty"`
+		} `json:"summary"`
+	}
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFleetCompatibilityResponse) GetJSON200() *struct {
+	Agents []struct {
+		AgentId        *string   `json:"agent_id,omitempty"`
+		FingerprintRev *string   `json:"fingerprint_rev,omitempty"`
+		GoVersion      *string   `json:"go_version,omitempty"`
+		LastReportAt   *string   `json:"last_report_at,omitempty"`
+		Reasons        *[]string `json:"reasons,omitempty"`
+		SntpOffsetMs   *float32  `json:"sntp_offset_ms,omitempty"`
+		StaleSeconds   *int      `json:"stale_seconds,omitempty"`
+		Status         *string   `json:"status,omitempty"`
+		Version        *string   `json:"version,omitempty"`
+	} `json:"agents"`
+	Center struct {
+		FingerprintRev *string `json:"fingerprint_rev,omitempty"`
+		GoVersion      *string `json:"go_version,omitempty"`
+		SchemaVersion  *int    `json:"schema_version,omitempty"`
+		Version        *string `json:"version,omitempty"`
+	} `json:"center"`
+	Summary struct {
+		Healthy  *int `json:"healthy,omitempty"`
+		Total    *int `json:"total,omitempty"`
+		Warnings *int `json:"warnings,omitempty"`
+	} `json:"summary"`
+} {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFleetCompatibilityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFleetCompatibilityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFleetCompatibilityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFleetCompatibilityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetHealthResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -29778,6 +30110,53 @@ func (r PostProbeTargetsAutogenSweepResponse) ContentType() string {
 	return ""
 }
 
+type GetProbeTargetsCertificatesSummaryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Expiries map[string]string `json:"expiries"`
+		Total    int               `json:"total"`
+	}
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProbeTargetsCertificatesSummaryResponse) GetJSON200() *struct {
+	Expiries map[string]string `json:"expiries"`
+	Total    int               `json:"total"`
+} {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProbeTargetsCertificatesSummaryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProbeTargetsCertificatesSummaryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProbeTargetsCertificatesSummaryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProbeTargetsCertificatesSummaryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeleteProbeTargetsIdResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -30851,6 +31230,67 @@ func (r GetSdResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetSdResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetSearchResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Query   string `json:"query"`
+		Results []struct {
+			Href     string                                  `json:"href"`
+			Id       int                                     `json:"id"`
+			Kind     GetSearch200JSONResponseBodyResultsKind `json:"kind"`
+			Subtitle string                                  `json:"subtitle"`
+			Title    string                                  `json:"title"`
+		} `json:"results"`
+		Total int `json:"total"`
+	}
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSearchResponse) GetJSON200() *struct {
+	Query   string `json:"query"`
+	Results []struct {
+		Href     string                                  `json:"href"`
+		Id       int                                     `json:"id"`
+		Kind     GetSearch200JSONResponseBodyResultsKind `json:"kind"`
+		Subtitle string                                  `json:"subtitle"`
+		Title    string                                  `json:"title"`
+	} `json:"results"`
+	Total int `json:"total"`
+} {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSearchResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSearchResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSearchResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSearchResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -34188,6 +34628,21 @@ func (c *ClientWithResponses) PostFingerprintsUpstreamApplyWithResponse(ctx cont
 	return ParsePostFingerprintsUpstreamApplyResponse(rsp)
 }
 
+// GetFleetCompatibilityWithResponse Read-only center/agent consistency check
+//
+// Center build/schema/fingerprint rev plus per-agent report freshness, clock offset and fingerprint corpus drift. Advisory only, not an alert.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /fleet/compatibility (the `GetFleetCompatibility` operationId).
+func (c *ClientWithResponses) GetFleetCompatibilityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFleetCompatibilityResponse, error) {
+	rsp, err := c.GetFleetCompatibility(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFleetCompatibilityResponse(rsp)
+}
+
 // GetHealthWithResponse Liveness + version (public); also served at the root as /health for conventional monitors/probes (#571)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -34884,6 +35339,21 @@ func (c *ClientWithResponses) PostProbeTargetsAutogenSweepWithResponse(ctx conte
 	return ParsePostProbeTargetsAutogenSweepResponse(rsp)
 }
 
+// GetProbeTargetsCertificatesSummaryWithResponse Batch leaf-certificate expiry summary for all probe targets
+//
+// One grouped read returning the latest non-empty leaf not_after per probe target, replacing per-target certificate requests on the probes list page.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /probe-targets/certificates/summary (the `GetProbeTargetsCertificatesSummary` operationId).
+func (c *ClientWithResponses) GetProbeTargetsCertificatesSummaryWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetProbeTargetsCertificatesSummaryResponse, error) {
+	rsp, err := c.GetProbeTargetsCertificatesSummary(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProbeTargetsCertificatesSummaryResponse(rsp)
+}
+
 // DeleteProbeTargetsIdWithResponse Delete a target
 //
 // Returns a wrapper object for the known response body format(s).
@@ -35235,6 +35705,21 @@ func (c *ClientWithResponses) GetSdWithResponse(ctx context.Context, params *Get
 		return nil, err
 	}
 	return ParseGetSdResponse(rsp)
+}
+
+// GetSearchWithResponse Global cross-entity search for the command palette (Ctrl+K)
+//
+// Scope-safe lookup across active devices, networks and probe targets (probe targets require probe:read). Respects the caller's object-level network grants; queries shorter than 2 characters return an empty list.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /search (the `GetSearch` operationId).
+func (c *ClientWithResponses) GetSearchWithResponse(ctx context.Context, params *GetSearchParams, reqEditors ...RequestEditorFn) (*GetSearchResponse, error) {
+	rsp, err := c.GetSearch(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSearchResponse(rsp)
 }
 
 // GetSettingsAuthWithResponse Effective auth settings (password policy + lockout; DB overlay > YAML)
@@ -38814,6 +39299,58 @@ func ParsePostFingerprintsUpstreamApplyResponse(rsp *http.Response) (*PostFinger
 	return response, nil
 }
 
+// ParseGetFleetCompatibilityResponse parses an HTTP response from a GetFleetCompatibilityWithResponse call
+func ParseGetFleetCompatibilityResponse(rsp *http.Response) (*GetFleetCompatibilityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFleetCompatibilityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Agents []struct {
+				AgentId        *string   `json:"agent_id,omitempty"`
+				FingerprintRev *string   `json:"fingerprint_rev,omitempty"`
+				GoVersion      *string   `json:"go_version,omitempty"`
+				LastReportAt   *string   `json:"last_report_at,omitempty"`
+				Reasons        *[]string `json:"reasons,omitempty"`
+				SntpOffsetMs   *float32  `json:"sntp_offset_ms,omitempty"`
+				StaleSeconds   *int      `json:"stale_seconds,omitempty"`
+				Status         *string   `json:"status,omitempty"`
+				Version        *string   `json:"version,omitempty"`
+			} `json:"agents"`
+			Center struct {
+				FingerprintRev *string `json:"fingerprint_rev,omitempty"`
+				GoVersion      *string `json:"go_version,omitempty"`
+				SchemaVersion  *int    `json:"schema_version,omitempty"`
+				Version        *string `json:"version,omitempty"`
+			} `json:"center"`
+			Summary struct {
+				Healthy  *int `json:"healthy,omitempty"`
+				Total    *int `json:"total,omitempty"`
+				Warnings *int `json:"warnings,omitempty"`
+			} `json:"summary"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
 // ParseGetHealthResponse parses an HTTP response from a GetHealthWithResponse call
 func ParseGetHealthResponse(rsp *http.Response) (*GetHealthResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -40157,6 +40694,38 @@ func ParsePostProbeTargetsAutogenSweepResponse(rsp *http.Response) (*PostProbeTa
 	return response, nil
 }
 
+// ParseGetProbeTargetsCertificatesSummaryResponse parses an HTTP response from a GetProbeTargetsCertificatesSummaryWithResponse call
+func ParseGetProbeTargetsCertificatesSummaryResponse(rsp *http.Response) (*GetProbeTargetsCertificatesSummaryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProbeTargetsCertificatesSummaryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Expiries map[string]string `json:"expiries"`
+			Total    int               `json:"total"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
 // ParseDeleteProbeTargetsIdResponse parses an HTTP response from a DeleteProbeTargetsIdWithResponse call
 func ParseDeleteProbeTargetsIdResponse(rsp *http.Response) (*DeleteProbeTargetsIdResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -40811,6 +41380,48 @@ func ParseGetSdResponse(rsp *http.Response) (*GetSdResponse, error) {
 	response := &GetSdResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetSearchResponse parses an HTTP response from a GetSearchWithResponse call
+func ParseGetSearchResponse(rsp *http.Response) (*GetSearchResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSearchResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Query   string `json:"query"`
+			Results []struct {
+				Href     string                                  `json:"href"`
+				Id       int                                     `json:"id"`
+				Kind     GetSearch200JSONResponseBodyResultsKind `json:"kind"`
+				Subtitle string                                  `json:"subtitle"`
+				Title    string                                  `json:"title"`
+			} `json:"results"`
+			Total int `json:"total"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
 	}
 
 	return response, nil
