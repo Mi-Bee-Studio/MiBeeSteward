@@ -62,3 +62,24 @@ func TestCompatibilityHandler_Verdicts(t *testing.T) {
 	require.Contains(t, byID["stale"].Reasons, "stale_report")
 	require.Contains(t, byID["drifted"].Reasons, "fingerprint_drift")
 }
+
+func TestCompatibilityHandler_ErrorPaths(t *testing.T) {
+	conn, err := testutil.SetupTestDBFromSchema()
+	require.NoError(t, err)
+	defer conn.Close()
+	h := handler.NewCompatibilityHandler(conn, nil)
+	rec := httptest.NewRecorder()
+	h.Compatibility(rec, httptest.NewRequest(http.MethodGet, "/api/v1/fleet/compatibility", nil))
+	require.Equal(t, http.StatusOK, rec.Code)
+	var body handler.FleetCompatibilityResponse
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	require.Equal(t, 0, body.Summary.Total)
+	require.Equal(t, 0, body.Summary.Healthy)
+	require.Empty(t, body.Agents)
+
+	// Closed DB → 500 on agent_status query.
+	require.NoError(t, conn.Close())
+	rec = httptest.NewRecorder()
+	h.Compatibility(rec, httptest.NewRequest(http.MethodGet, "/api/v1/fleet/compatibility", nil))
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+}

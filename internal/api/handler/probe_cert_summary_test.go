@@ -39,3 +39,19 @@ func TestCertExpirySummaryHandler_OneRead(t *testing.T) {
 	require.Equal(t, "2027-01-01T00:00:00Z", body.Expiries["1"])
 	require.Equal(t, "2027-06-01T00:00:00Z", body.Expiries["2"])
 }
+
+func TestCertExpirySummaryHandler_EmptyAndClosedDB(t *testing.T) {
+	conn, err := testutil.SetupTestDBFromSchema()
+	require.NoError(t, err)
+	defer conn.Close()
+	h := handler.NewCertExpirySummaryHandler(conn)
+	rec := httptest.NewRecorder()
+	h.Summary(rec, httptest.NewRequest(http.MethodGet, "/api/v1/probe-targets/certificates/summary", nil))
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), `"total":0`)
+
+	require.NoError(t, conn.Close())
+	rec = httptest.NewRecorder()
+	h.Summary(rec, httptest.NewRequest(http.MethodGet, "/api/v1/probe-targets/certificates/summary", nil))
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+}

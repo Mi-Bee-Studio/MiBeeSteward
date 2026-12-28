@@ -29,6 +29,7 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import EpisodeDetail from '#lib/components/EpisodeDetail.svelte';
 	import ProbeHealthSummary from '#lib/components/ProbeHealthSummary.svelte';
+	import ProbeEpisodeBanner from '#lib/components/ProbeEpisodeBanner.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -2136,57 +2137,15 @@
 		     same-window change to attribute). Hidden entirely when the last
 		     24h saw no episode. -->
 		{#if showEpisodeBanner}
-			<button
-				type="button"
-				onclick={openEpisodesModal}
-				data-quality-banner
-				class="flex w-full flex-col gap-1.5 rounded-lg border px-4 py-2.5 text-left {notifiedActive ? 'border-error/40 bg-error/5' : 'border-warning/40 bg-warning/5'}"
-			>
-				<span class="flex w-full items-center gap-2">
-					<span class="text-sm font-semibold {notifiedActive ? 'text-error' : 'text-warning'}">
-						{activeEpisodes.length > 0
-							? m['probes.Episode Banner Active']({ count: activeEpisodes.length })
-							: m['probes.Episode Banner Recent']({ count: episodes!.length })}
-					</span>
-					<span class="text-xs text-text-muted">{m['probes.Episode Banner Hint']()}</span>
-					<span class="ml-auto text-xs text-text-muted">{m['probes.Episode Banner View']()} →</span>
-				</span>
-				{#if episodeStrip.length > 0}
-					<!-- 24h distribution strip (#UI-declutter): when it happened
-						     answers more than how many. Bars = episodes over the fetch
-						     window; red = notified AND still active. -->
-					<span class="relative block h-3.5 w-full overflow-hidden rounded bg-surface-2" data-episode-strip
-						role="img"
-						aria-label={m['probes.Episode Strip Aria']({ count: episodeStrip.length })}
-					>
-						{#each episodeStrip as b (b.episode.id)}
-							<span
-								class="absolute top-0 h-full {b.cls === 'bar-error' ? 'bg-error' : 'bg-warning'}"
-								style="left: {b.leftPct}%; width: {b.widthPct}%"
-								title={episodeBarTitle(b)}
-							></span>
-						{/each}
-					</span>
-					<!-- Clock-aligned axis (6h ticks): bars answer "when", the ticks
-						     answer "what time was that". Midnight ticks carry the date;
-						     decorative — aria-hidden, the modal is the accessible detail. -->
-					{#if episodeAxis.length > 0}
-						<span class="relative block h-5 w-full text-[10px] leading-none text-text-muted" data-episode-axis aria-hidden="true">
-							{#each episodeAxis as tick (tick.atMs)}
-								<span
-									class="absolute top-0 flex flex-col items-center"
-									style="left: {tick.pct}%; transform: translateX({tick.pct <= 0 ? '0' : tick.pct >= 100 ? '-100%' : '-50%'})"
-								>
-									<span class="h-1 w-px bg-border"></span>
-									<span class="mt-0.5 whitespace-nowrap tabular-nums">
-										{tick.midnight ? `${formatShortDate(tick.atMs)} ${formatClockTime(tick.atMs)}` : formatClockTime(tick.atMs)}
-									</span>
-								</span>
-							{/each}
-						</span>
-					{/if}
-				{/if}
-			</button>
+			<ProbeEpisodeBanner
+				activeCount={activeEpisodes.length}
+				totalCount={episodes!.length}
+				{notifiedActive}
+				{episodeStrip}
+				{episodeAxis}
+				barTitle={episodeBarTitle}
+				onOpen={openEpisodesModal}
+			/>
 		{/if}
 
 		<!-- Site-to-site matrix (#748): the N×N grid over the mesh-* autogen

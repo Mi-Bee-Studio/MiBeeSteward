@@ -10,6 +10,7 @@
 
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
+	import { virtualWindow } from '#lib/utils/virtualWindow.ts';
 	import { Search, X, ChevronUp, ChevronDown, Inbox } from '@lucide/svelte';
 	import { m } from '#lib/i18n-paraglide.ts';
 
@@ -77,6 +78,9 @@
 		// create-first-item CTA. Pass the current query string for the message
 		// (#169). For DataTable's own search box, this falls back to searchQuery.
 		serverFilterQuery = '',
+		virtualize = false,
+		rowHeight = 44,
+		viewportHeight = 600,
 		// Optional per-row class (e.g. devices grays rows whose agent/peer
 		// mirror went stale, #557). Null/empty keeps the default rendering.
 		rowClassName = null,
@@ -99,6 +103,10 @@
 		onSortChange?: (key: string, direction: 'asc' | 'desc') => void;
 		onSearchChange?: (query: string) => void;
 		serverFilterQuery?: string;
+		/** Fixed-height DOM virtualization for very large client-side tables. */
+		virtualize?: boolean;
+		rowHeight?: number;
+		viewportHeight?: number;
 		rowClassName?: ((row: Record<string, unknown>) => string) | null;
 	} = $props();
 
@@ -106,6 +114,8 @@
 	let hasSecondary = $derived(columns.some((c) => c.secondary));
 	// Bounded client-side DOM: very large in-memory tables (e.g. a 1000-row
 	// CSV preview) render in increments instead of mounting thousands of rows.
+	let scrollTop = $state(0);
+	let scrollEl = $state<HTMLDivElement | undefined>(undefined);
 	let visibleLimit = $state(500);
 	$effect(() => {
 		void rows;
@@ -173,7 +183,10 @@
 	});
 
 	const displayRows = $derived(sortedRows());
-	const renderedRows = $derived(displayRows.slice(0, visibleLimit));
+	const win = $derived(virtualize && displayRows.length > 200
+		? virtualWindow(displayRows.length, scrollTop, viewportHeight, rowHeight)
+		: { start: 0, end: Math.min(displayRows.length, visibleLimit), padTop: 0, padBottom: Math.max(0, displayRows.length - visibleLimit) * rowHeight });
+	const renderedRows = $derived(displayRows.slice(win.start, win.end));
 	const isEmpty = $derived(displayRows.length === 0 && rows.length > 0);
 	const isTotallyEmpty = $derived(rows.length === 0);
 	// The active server-side query term: caller-provided (covers pages with an
@@ -243,7 +256,12 @@
 
 	<!-- Table -->
 	{#if !isTotallyEmpty}
-		<div class="overflow-x-auto rounded-lg border border-border">
+		<div
+			class="overflow-x-auto rounded-lg border border-border"
+			bind:this={scrollEl}
+			onscroll={() => (scrollTop = scrollEl?.scrollTop ?? 0)}
+			style={virtualize ? `max-height:${viewportHeight}px; overflow-y:auto` : undefined}
+		>
 			<table class="w-full">
 				<thead>
 					<tr class="border-b border-border text-left text-xs text-muted bg-surface">
@@ -287,6 +305,9 @@
 							</td>
 						</tr>
 					{:else}
+						{#if win.padTop > 0}
+							<tr aria-hidden="true" style="height:{win.padTop}px"><td colspan={columns.length} class="p-0 border-0"></td></tr>
+						{/if}
 						{#each renderedRows as row, i}
 							<tr class="border-b border-border last:border-b-0 hover:bg-surface-2 transition-colors {rowClassName ? rowClassName(row) : ''}">
 								{#each columns as col, colIndex}
@@ -309,6 +330,9 @@
 						</tr>
 						{/if}
 					{/each}
+					{#if win.padBottom > 0}
+						<tr aria-hidden="true" style="height:{win.padBottom}px"><td colspan={columns.length} class="p-0 border-0"></td></tr>
+					{/if}
 				{/if}
 			</tbody>
 			</table>

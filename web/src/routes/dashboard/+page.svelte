@@ -234,7 +234,17 @@ import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '#lib/chart
 		getCSSVar, getTextColor, getTextMutedColor, getBorderColor, getPrimaryColor
 	});
 
-	function promToGaugeOption(data: any, widgetName: string): EChartsOption {
+	interface PromSeriesSample {
+		metric: Record<string, string>;
+		value?: [number, string];
+		values?: [number, string][];
+	}
+	interface PromMatrixResponse {
+		status?: string;
+		data?: { resultType?: string; result?: PromSeriesSample[] };
+	}
+
+	function promToGaugeOption(data: PromMatrixResponse, widgetName: string): EChartsOption {
 		const value = data?.data?.result?.[0]?.value?.[1]
 			? parseFloat(data.data.result[0].value[1])
 			: 0;
@@ -269,8 +279,7 @@ import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '#lib/chart
 		};
 	}
 
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	function promToLineOption(data: any, widgetName: string): EChartsOption {
+	function promToLineOption(data: PromMatrixResponse, widgetName: string): EChartsOption {
 		const result = data?.data?.result?.[0];
 		const primary = getPrimaryColor();
 		const border = getBorderColor();
@@ -280,10 +289,8 @@ import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '#lib/chart
 				title: { text: m["dashboard.No Data"](), left: 'center', top: 'center', textStyle: { color: getTextMutedColor(), fontSize: 14 } }
 			};
 		}
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const times = result.values.map((v: any) => formatTime(v[0] * 1000));
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const values = result.values.map((v: any) => parseFloat(v[1]));
+		const times = result.values.map((v) => formatTime(v[0] * 1000));
+		const values = result.values.map((v) => parseFloat(v[1]));
 		return {
 			backgroundColor: 'transparent',
 			tooltip: { trigger: 'axis' },
@@ -294,8 +301,7 @@ import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '#lib/chart
 		};
 	}
 
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	function promToBarOption(data: any, widgetName: string): EChartsOption {
+	function promToBarOption(data: PromMatrixResponse, widgetName: string): EChartsOption {
 		const results = data?.data?.result || [];
 		const primary = getPrimaryColor();
 		const border = getBorderColor();
@@ -306,7 +312,7 @@ import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '#lib/chart
 			};
 		}
 		const labels = results.map((r: { metric: { [key: string]: string } }) => r.metric.__name__ || r.metric.job || widgetName);
-		const values = results.map((r: { value: [number, string] }) => parseFloat(r.value[1]));
+		const values = results.map((r) => (r.value ? parseFloat(r.value[1]) : 0));
 		return {
 			backgroundColor: 'transparent',
 			tooltip: { trigger: 'axis' },
@@ -317,8 +323,7 @@ import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '#lib/chart
 		};
 	}
 
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	function promToPieOption(data: any, widgetName: string): EChartsOption {
+	function promToPieOption(data: PromMatrixResponse, widgetName: string): EChartsOption {
 		const results = data?.data?.result || [];
 		if (results.length === 0) {
 			return {
@@ -336,8 +341,8 @@ import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '#lib/chart
 			getCSSVar('--color-error', '#ef4444'),
 			getCSSVar('--color-success', '#10b981')
 		];
-		const pieData = results.map((r: { metric: { [key: string]: string }; value: [number, string] }, i: number) => ({
-			value: parseFloat(r.value[1]),
+		const pieData = results.map((r, i) => ({
+			value: r.value ? parseFloat(r.value[1]) : 0,
 			name: r.metric.__name__ || r.metric.job || `${widgetName} ${i + 1}`,
 			itemStyle: { color: palette[i % palette.length] }
 		}));
@@ -423,10 +428,10 @@ import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '#lib/chart
 			let chartOption: EChartsOption;
 
 			if (w.type === 'line') {
-				const data = await api.get(`/dashboard/query_range?query=${encodeURIComponent(w.query)}&start=${now - 3600}&end=${now}&step=60`);
+				const data = await api.get<PromMatrixResponse>(`/dashboard/query_range?query=${encodeURIComponent(w.query)}&start=${now - 3600}&end=${now}&step=60`);
 				chartOption = promToLineOption(data, w.name);
 			} else {
-				const data = await api.get(`/dashboard/query?query=${encodeURIComponent(w.query)}&time=${now}`);
+				const data = await api.get<PromMatrixResponse>(`/dashboard/query?query=${encodeURIComponent(w.query)}&time=${now}`);
 				if (w.type === 'gauge') chartOption = promToGaugeOption(data, w.name);
 				else if (w.type === 'bar') chartOption = promToBarOption(data, w.name);
 				else chartOption = promToPieOption(data, w.name);
@@ -504,15 +509,15 @@ import { buildPie3d, buildVBar3d, buildHBar3d, type Pie3dItem } from '#lib/chart
 	// before/after JSON snapshots (after_data preferred: it is the newest
 	// state for adds/changes; lost rows only have before_data).
 	function changeToItem(row: ChangeRow): DashboardListItem {
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		let payload: any = {};
+		let payload: Record<string, unknown> = {};
 		try {
 			payload = JSON.parse(row.after_data || row.before_data || '{}');
 		} catch {
 			// Malformed snapshot: fall back to the raw change type as title.
 		}
-		const ip: string = payload.ip_address ?? '';
-		const name = payload.name && !IPV4_OR_V6.test(payload.name) ? payload.name : ip;
+		const ip = typeof payload.ip_address === 'string' ? payload.ip_address : '';
+		const rawName = typeof payload.name === 'string' ? payload.name : '';
+		const name = rawName && !IPV4_OR_V6.test(rawName) ? rawName : ip;
 		return {
 			title: name || row.change_type,
 			subtitle: ip && ip !== name ? ip : undefined,
