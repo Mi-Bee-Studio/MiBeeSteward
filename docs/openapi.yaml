@@ -1889,6 +1889,46 @@ paths:
       parameters: [{$ref: "#/components/parameters/id"}]
       responses:
         "204": {description: Revoked}
+  /agents/tokens/{id}/networks:
+    get:
+      tags: [Agents]
+      summary: Granted networks of an agent token (multi-network agent, E3)
+      parameters: [{$ref: "#/components/parameters/id"}]
+      responses:
+        "200":
+          description: Granted network ids
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token_id, network_ids, total]
+                properties:
+                  token_id: {type: integer, format: int64}
+                  network_ids: {type: array, items: {type: integer, format: int64}}
+                  total: {type: integer}
+        "404": {description: "Token not found"}
+    put:
+      tags: [Agents]
+      summary: Replace granted networks of an agent token (additive, no restart)
+      description: >-
+        Declares which networks one agent may collect for. Reported hosts are
+        attributed to the most specific granted CIDR; hosts matching no grant
+        stay on the token's primary network_id. Empty list returns to
+        single-network mode.
+      parameters: [{$ref: "#/components/parameters/id"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [network_ids]
+              properties:
+                network_ids: {type: array, items: {type: integer, format: int64}}
+      responses:
+        "200": {description: "Updated grants"}
+        "400": {description: "Invalid network id"}
+        "404": {description: "Token not found"}
   /agents/status:
     get:
       tags: [Agents]
@@ -4655,6 +4695,7 @@ components:
         id: {type: integer, format: int64}
         agent_id: {type: string}
         network_id: {type: integer, format: int64, description: Absent when unbound}
+        network_ids: {type: array, items: {type: integer, format: int64}, description: "Additional granted networks (E3)"}
         name: {type: string}
         created_at: {type: string, format: date-time}
         last_used_at: {type: string, format: date-time}

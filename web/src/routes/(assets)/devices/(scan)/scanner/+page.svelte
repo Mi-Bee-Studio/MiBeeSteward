@@ -355,7 +355,7 @@
 		<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 		<div class="md:col-span-1">
 			<div class="flex items-center justify-between">
-				<label class="label text-sm">{m['scanner.Targets']()}</label>
+				<span class="label text-sm">{m['scanner.Targets']()}</span>
 				<button
 					type="button"
 					class="text-xs text-primary hover:underline"
@@ -386,8 +386,8 @@
 				{/if}
 			</div>
 			<div>
-				<label class="label text-sm">{m['scanner.Community']()}</label>
-				<input
+				<label class="label text-sm" for="fld-ets--devices--scan--scanner--page-svelte-1">{m['scanner.Community']()}</label>
+				<input id="fld-ets--devices--scan--scanner--page-svelte-1"
 					type="text"
 					bind:value={community}
 					placeholder="public"
@@ -400,8 +400,8 @@
 			</div>
 			{#if credentials.length > 0}
 				<div>
-					<label class="label text-sm">{m['snmpCredentials.Title']()}</label>
-					<select
+					<label class="label text-sm" for="fld-ets--devices--scan--scanner--page-svelte-2">{m['snmpCredentials.Title']()}</label>
+					<select id="fld-ets--devices--scan--scanner--page-svelte-2"
 						bind:value={selectedCredentialId}
 						class="input"
 						disabled={scanning}
@@ -414,8 +414,8 @@
 				</div>
 			{/if}
 			<div>
-				<label class="label text-sm">{m['scanner.Timeout']()}</label>
-				<input
+				<label class="label text-sm" for="fld-ets--devices--scan--scanner--page-svelte-3">{m['scanner.Timeout']()}</label>
+				<input id="fld-ets--devices--scan--scanner--page-svelte-3"
 					type="number"
 					bind:value={timeout}
 					min="5"

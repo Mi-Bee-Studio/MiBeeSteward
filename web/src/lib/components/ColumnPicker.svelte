@@ -116,7 +116,6 @@
 	{#if open}
 		<div
 			class="absolute right-0 z-30 mt-1 w-56 rounded-lg border border-border bg-surface shadow-lg"
-			onclick={(e) => e.stopPropagation()}
 			role="menu"
 		>
 			<div class="flex items-center justify-between px-3 py-2 border-b border-border">

@@ -273,3 +273,11 @@ agent 无需任何二进制或包更新即可与中心保持指纹语料一致�
 - [单机部署](deployment.md)，无需分布式的单网络场景
 - [OpenWrt 部署](openwrt.md)，形态 B 即分布式采集器的路由器形态
 - [配置参考](configuration.md)，采集器与中心的全部配置项
+
+## 一机多网段的通用 agent 归属（E3）
+
+一台采集器可以声明式地负责**多个网段**，无需为每个网段单独运行 agent 实例或绑定多块网卡：
+
+- **授权模型**：`agent_tokens.network_id` 仍是主网段（向后兼容，单网段 agent 不变）；增量表 `agent_token_networks` 记录同一令牌被授权的全部网段（随服务启动以 `CREATE TABLE IF NOT EXISTS` 安装，不 bump schema 版本）。
+- **管理 API**：管理员用 `GET /api/v1/agents/tokens/{id}/networks` 查询、`PUT /api/v1/agents/tokens/{id}/networks` 以 `{ "network_ids": [1, 2] }` 替换授权集合；空数组回到单网段模式。`GET /api/v1/agents/tokens` 的每条记录也附带 `network_ids`。Web 采集器页的「创建令牌」表单可直接勾选额外采集网段，列表「网络」列显示 `主网段 +N`。
+- **上报归因**：采集器上报的每台设备按授权网段的 CIDR 做**最长前缀匹配**归属到对应 `network_id`（例如 `/24` 优先于 `/16`）；不匹配任何授权 CIDR 的设备仍落在主网段，保持原有边界检查与防越权语义。上报来源依旧由令牌认证决定，请求体无法指定 `network_id`。

@@ -19,6 +19,7 @@ import (
 
 	"mibee-steward/internal/db"
 	"mibee-steward/internal/domain"
+	"mibee-steward/internal/service/agentnetworks"
 )
 
 // agentQueries is the DB handle used by RequireAgentToken to look up agent
@@ -26,6 +27,15 @@ import (
 // registered after DB open, so this is wired in routes.go before the agent
 // route group).
 var agentQueries *db.Queries
+
+// agentNetworkStore optionally supplies multi-network grants (E3). Nil keeps
+// the legacy single-network behavior untouched.
+var agentNetworkStore *agentnetworks.Store
+
+// SetAgentNetworkStore wires the optional multi-network grant store.
+func SetAgentNetworkStore(s *agentnetworks.Store) {
+	agentNetworkStore = s
+}
 
 // SetAgentQueries wires the DB querier that RequireAgentToken uses to verify
 // agent bearer tokens. Called once during router setup.
@@ -74,6 +84,18 @@ func RequireAgentToken(next http.Handler) http.Handler {
 		ctx = context.WithValue(ctx, domain.ContextKeyAgentID, row.AgentID)
 		if row.NetworkID != nil {
 			ctx = context.WithValue(ctx, domain.ContextKeyAgentNetworkID, *row.NetworkID)
+		}
+		// Multi-network grants (E3): inject the full granted network id set
+		// when configured. A read failure degrades to primary-only (never
+		// fails an otherwise valid agent authentication).
+		if agentNetworkStore != nil {
+			if grants, err := agentNetworkStore.ListForToken(ctx, row.ID); err == nil && len(grants) > 0 {
+				ids := make([]int64, 0, len(grants))
+				for _, g := range grants {
+					ids = append(ids, g.NetworkID)
+				}
+				ctx = context.WithValue(ctx, domain.ContextKeyAgentNetworkIDs, ids)
+			}
 		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})

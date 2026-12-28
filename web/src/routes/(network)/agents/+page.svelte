@@ -15,7 +15,7 @@
 	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount, onDestroy } from 'svelte';
 	import { getErrorMessage } from '#lib/utils/error.ts';
-	import { html, formatDateTime as formatTime } from '#lib/utils/index.ts';
+	import { html, escapeAttr, formatDateTime as formatTime } from '#lib/utils/index.ts';
 	import { agentTokenSchema, validateField, validateForm, validateScanTarget } from '#lib/utils/validation.ts';
 	import { addToast } from '#lib/stores/toast.ts';
 
@@ -78,6 +78,7 @@
 	let createModalOpen = $state(false);
 	let formAgentId = $state('');
 	let formNetworkId = $state('');
+	let formExtraNetworkIds = $state<string[]>([]);
 	let formName = $state('');
 	let formLoading = $state(false);
 	let fieldErrors = $state<Record<string, string>>({});
@@ -174,6 +175,7 @@
 	function resetForm() {
 		formAgentId = '';
 		formNetworkId = '';
+		formExtraNetworkIds = [];
 		formName = '';
 		createdToken = null;
 	}
@@ -214,6 +216,14 @@
 				network_id: Number(formNetworkId),
 				name: formName || undefined
 			});
+			// Multi-network grants (E3): declare the additional networks for this
+			// token right after minting; single-network tokens skip the call.
+			const extra = formExtraNetworkIds.map(Number).filter((n) => n > 0 && n !== Number(formNetworkId));
+			if (res.id && extra.length > 0) {
+				await api.put(`/agents/tokens/${res.id}/networks`, {
+					network_ids: [Number(formNetworkId), ...extra]
+				});
+			}
 			// Show the one-time token instead of closing the modal.
 			createdToken = res.token;
 			addToast('success', m['agents.Token Created']());
@@ -363,8 +373,10 @@
 			label: m['agents.Network'](),
 			render: (row: Record<string, unknown>) => {
 				const nid = row.network_id as number | undefined;
+				const extras = ((row.network_ids as number[] | undefined) ?? []).filter((id) => id !== nid);
 				const name = nid ? (networkNames[nid] ?? `#${nid}`) : '-';
-				return html`<span class="text-text-muted">${name}</span>`;
+				const extraNames = extras.map((id) => networkNames[id] ?? `#${id}`);
+				return html`<span class="text-text-muted" title="${escapeAttr(extraNames.join(', '))}">${name}${extras.length ? ` +${extras.length}` : ''}</span>`;
 			}
 		},
 		{
@@ -690,9 +702,9 @@
 				⚠️ {m['agents.Token Warning']()}
 			</div>
 			<div>
-				<label class="block text-xs text-text-muted mb-1">Token</label>
+				<label for="fld-created-token" class="block text-xs text-text-muted mb-1">Token</label>
 				<div class="flex gap-2">
-					<input readonly value={createdToken} class="input font-mono text-xs" />
+					<input id="fld-created-token" readonly value={createdToken} class="input font-mono text-xs" />
 					<button onclick={copyToken} class="btn btn-secondary whitespace-nowrap">
 						{m['agents.Copy Token']()}
 					</button>
@@ -713,8 +725,8 @@
 		<form onsubmit={handleSubmit} class="space-y-4">
 			<!-- Agent ID -->
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m['agents.Agent ID']()} *</label>
-				<input bind:value={formAgentId} required placeholder={m['agents.Agent ID Placeholder']()}
+				<label class="block text-xs text-text-muted mb-1" for="fld-src-routes--network--agents--page-svelte-1">{m['agents.Agent ID']()} *</label>
+				<input id="fld-src-routes--network--agents--page-svelte-1" bind:value={formAgentId} required placeholder={m['agents.Agent ID Placeholder']()}
 					onblur={() => {
 						const r = validateField(agentTokenSchema, 'agent_id', formAgentId);
 						fieldErrors = r.valid
@@ -729,8 +741,8 @@
 
 			<!-- Network -->
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m['agents.Network']()} *</label>
-				<select bind:value={formNetworkId} required
+				<label class="block text-xs text-text-muted mb-1" for="fld-src-routes--network--agents--page-svelte-2">{m['agents.Network']()} *</label>
+				<select id="fld-src-routes--network--agents--page-svelte-2" bind:value={formNetworkId} required
 					onblur={() => {
 						const r = validateField(agentTokenSchema, 'network_id', Number(formNetworkId));
 						fieldErrors = r.valid
@@ -746,12 +758,32 @@
 				{#if fieldErrors.network_id}
 					<p class="mt-1 text-xs text-error">{fieldErrors.network_id}</p>
 				{/if}
+				{#if networks.length > 1}
+					<p class="mt-3 text-xs text-text-muted">{m['agents.Extra Networks']()}</p>
+					<p class="text-[11px] text-text-muted opacity-80">{m['agents.Extra Networks Desc']()}</p>
+					<div class="mt-2 flex flex-wrap gap-2">
+						{#each networks as net}
+							{#if String(net.id) !== formNetworkId}
+								<label class="inline-flex items-center gap-1.5 text-xs text-text cursor-pointer">
+									<input type="checkbox" checked={formExtraNetworkIds.includes(String(net.id))}
+										onchange={() => {
+											formExtraNetworkIds = formExtraNetworkIds.includes(String(net.id))
+												? formExtraNetworkIds.filter((v) => v !== String(net.id))
+												: [...formExtraNetworkIds, String(net.id)];
+										}}
+										class="checkbox" />
+									{net.name}
+								</label>
+							{/if}
+						{/each}
+					</div>
+				{/if}
 			</div>
 
 			<!-- Name (optional) -->
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m['agents.Name']()}</label>
-				<input bind:value={formName} placeholder={m['agents.Agent Name Placeholder']()} class="input" />
+				<label class="block text-xs text-text-muted mb-1" for="fld-src-routes--network--agents--page-svelte-3">{m['agents.Name']()}</label>
+				<input id="fld-src-routes--network--agents--page-svelte-3" bind:value={formName} placeholder={m['agents.Agent Name Placeholder']()} class="input" />
 			</div>
 
 			<!-- Actions -->
@@ -792,8 +824,8 @@
 	<form onsubmit={handleScanSubmit} class="space-y-4">
 		<!-- Targets -->
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m['agents.Scan Targets']()} *</label>
-			<input
+			<label class="block text-xs text-text-muted mb-1" for="fld-src-routes--network--agents--page-svelte-4">{m['agents.Scan Targets']()} *</label>
+			<input id="fld-src-routes--network--agents--page-svelte-4"
 				bind:value={scanTargets}
 				required
 				placeholder={m['agents.Scan Targets Placeholder']()}
@@ -807,8 +839,8 @@
 
 		<!-- Timeout -->
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m['agents.Timeout']()}</label>
-			<input type="number" bind:value={scanTimeout} min="10" max="600" class="input" />
+			<label class="block text-xs text-text-muted mb-1" for="fld-src-routes--network--agents--page-svelte-5">{m['agents.Timeout']()}</label>
+			<input id="fld-src-routes--network--agents--page-svelte-5" type="number" bind:value={scanTimeout} min="10" max="600" class="input" />
 		</div>
 
 		<!-- Actions -->

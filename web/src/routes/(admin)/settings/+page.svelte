@@ -340,14 +340,14 @@ function handleCancel2FASetup() {
 			open={openSection === 'profile'} onToggle={() => toggleSection('profile')}>
 			<form onsubmit={handleProfileSubmit} class="space-y-4">
 				<div>
-				<label class="block text-xs text-muted mb-1">{m["auth.Username"]()}</label>
-					<input value={profile?.username || ''} disabled
+				<label class="block text-xs text-muted mb-1" for="fld-src-routes--admin--settings--page-svelte-1">{m["auth.Username"]()}</label>
+					<input id="fld-src-routes--admin--settings--page-svelte-1" value={profile?.username || ''} disabled
 						class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-muted
 							cursor-not-allowed opacity-60" />
 				</div>
 				<div>
-				<label class="block text-xs text-muted mb-1">{m["auth.Email"]()}</label>
-					<input bind:value={email} type="email"
+				<label class="block text-xs text-muted mb-1" for="fld-src-routes--admin--settings--page-svelte-2">{m["auth.Email"]()}</label>
+					<input id="fld-src-routes--admin--settings--page-svelte-2" bind:value={email} type="email"
 						onblur={() => {
 							const r = validateField(profileSchema, 'email', email);
 							profileFieldErrors = r.valid
@@ -360,8 +360,8 @@ function handleCancel2FASetup() {
 					{/if}
 				</div>
 				<div>
-				<label class="block text-xs text-muted mb-1">{m["users.Role"]()}</label>
-					<input value={profile?.role || ''} disabled
+				<label class="block text-xs text-muted mb-1" for="fld-src-routes--admin--settings--page-svelte-3">{m["users.Role"]()}</label>
+					<input id="fld-src-routes--admin--settings--page-svelte-3" value={profile?.role || ''} disabled
 						class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-muted
 							cursor-not-allowed opacity-60" />
 				</div>
@@ -374,8 +374,8 @@ function handleCancel2FASetup() {
 			open={openSection === 'password'} onToggle={() => toggleSection('password')}>
 			<form onsubmit={handlePasswordSubmit} class="space-y-4">
 				<div>
-				<label class="block text-xs text-muted mb-1">{m["auth.Old Password"]()}</label>
-					<input bind:value={currentPassword} type="password" required autocomplete="current-password"
+				<label class="block text-xs text-muted mb-1" for="fld-src-routes--admin--settings--page-svelte-4">{m["auth.Old Password"]()}</label>
+					<input id="fld-src-routes--admin--settings--page-svelte-4" bind:value={currentPassword} type="password" required autocomplete="current-password"
 						onblur={() => handleFieldBlur('currentPassword')}
 						class="input" />
 					{#if touched.currentPassword && fieldErrors.currentPassword}
@@ -383,8 +383,8 @@ function handleCancel2FASetup() {
 					{/if}
 				</div>
 				<div>
-				<label class="block text-xs text-muted mb-1">{m["auth.New Password"]()}</label>
-					<input bind:value={newPassword} type="password" required autocomplete="new-password"
+				<label class="block text-xs text-muted mb-1" for="fld-src-routes--admin--settings--page-svelte-5">{m["auth.New Password"]()}</label>
+					<input id="fld-src-routes--admin--settings--page-svelte-5" bind:value={newPassword} type="password" required autocomplete="new-password"
 						onblur={() => handleFieldBlur('newPassword')}
 						class="input" />
 					{#if touched.newPassword && fieldErrors.newPassword}
@@ -392,8 +392,8 @@ function handleCancel2FASetup() {
 					{/if}
 				</div>
 				<div>
-				<label class="block text-xs text-muted mb-1">{m["auth.Confirm Password"]()}</label>
-					<input bind:value={confirmPassword} type="password" required autocomplete="new-password"
+				<label class="block text-xs text-muted mb-1" for="fld-src-routes--admin--settings--page-svelte-6">{m["auth.Confirm Password"]()}</label>
+					<input id="fld-src-routes--admin--settings--page-svelte-6" bind:value={confirmPassword} type="password" required autocomplete="new-password"
 						onblur={() => handleFieldBlur('confirmPassword')}
 						class="input" />
 					{#if touched.confirmPassword && fieldErrors.confirmPassword}
@@ -440,7 +440,7 @@ function handleCancel2FASetup() {
                         {/if}
                     </div>
                     <div>
-                        <label class="block text-xs text-muted mb-1">{m["auth.2fa_secret"]()}</label>
+                        <span class="block text-xs text-muted mb-1">{m["auth.2fa_secret"]()}</span>
                         <div class="flex items-center gap-2">
                             <code class="flex-1 px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text font-mono break-all select-all">{twoFASetupData.secret}</code>
                             <button type="button" onclick={() => handleCopyToClipboard(twoFASetupData!.secret)}
@@ -451,7 +451,7 @@ function handleCancel2FASetup() {
                         </div>
                     </div>
                     <div>
-                        <label class="block text-xs text-muted mb-1">{m["auth.2fa_backup_codes"]()}</label>
+                        <span class="block text-xs text-muted mb-1">{m["auth.2fa_backup_codes"]()}</span>
                         <div class="p-3 bg-bg border border-border rounded-lg mb-2">
                             <div class="grid grid-cols-2 gap-1">
                                 {#each twoFASetupData.backup_codes as code}
@@ -467,8 +467,8 @@ function handleCancel2FASetup() {
                     </div>
                     <form onsubmit={handle2FAEnable} class="flex items-end gap-3">
                         <div class="flex-1">
-                            <label class="block text-xs text-muted mb-1">{m["auth.2fa_verify_code"]()}</label>
-                            <input type="text" maxlength="6" bind:value={twoFAVerifyCode} placeholder="000000"
+                            <label class="block text-xs text-muted mb-1" for="fld-src-routes--admin--settings--page-svelte-7">{m["auth.2fa_verify_code"]()}</label>
+                            <input id="fld-src-routes--admin--settings--page-svelte-7" type="text" maxlength="6" bind:value={twoFAVerifyCode} placeholder="000000"
                                 class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text font-mono tracking-widest focus:border-primary focus:outline-none" />
                         </div>
                         <button type="button" onclick={handleCancel2FASetup}

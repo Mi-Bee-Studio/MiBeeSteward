@@ -194,21 +194,21 @@
 	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
 		<div class="w-full max-w-md rounded-lg border border-border bg-card p-5">
 			<h2 class="mb-4 text-lg font-semibold">{m['tags.New']()}</h2>
-			<label class="mb-1 block text-xs text-muted">Key</label>
-			<input
+			<label class="mb-1 block text-xs text-muted" for="fld-outes--admin--settings-tags--page-svelte-1">Key</label>
+			<input id="fld-outes--admin--settings-tags--page-svelte-1"
 				class="mb-3 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono"
 				placeholder="visitor"
 				bind:value={formKey}
 			/>
-			<label class="mb-1 block text-xs text-muted">{m['tags.Col Tag']()}</label>
-			<input
+			<label class="mb-1 block text-xs text-muted" for="fld-outes--admin--settings-tags--page-svelte-2">{m['tags.Col Tag']()}</label>
+			<input id="fld-outes--admin--settings-tags--page-svelte-2"
 				class="mb-3 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
 				bind:value={formName}
 			/>
-			<label class="mb-1 block text-xs text-muted">{m['tags.Color']()}</label>
-			<input type="color" class="mb-3 h-9 w-full rounded-lg border border-border bg-background" bind:value={formColor} />
-			<label class="mb-1 block text-xs text-muted">{m['tags.Col Desc']()}</label>
-			<input
+			<label class="mb-1 block text-xs text-muted" for="fld-outes--admin--settings-tags--page-svelte-3">{m['tags.Color']()}</label>
+			<input id="fld-outes--admin--settings-tags--page-svelte-3" type="color" class="mb-3 h-9 w-full rounded-lg border border-border bg-background" bind:value={formColor} />
+			<label class="mb-1 block text-xs text-muted" for="fld-outes--admin--settings-tags--page-svelte-4">{m['tags.Col Desc']()}</label>
+			<input id="fld-outes--admin--settings-tags--page-svelte-4"
 				class="mb-4 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
 				bind:value={formDesc}
 			/>
@@ -232,15 +232,15 @@
 	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
 		<div class="w-full max-w-md rounded-lg border border-border bg-card p-5">
 			<h2 class="mb-4 text-lg font-semibold">{m['common.Edit']()}: {editTarget.name}</h2>
-			<label class="mb-1 block text-xs text-muted">{m['tags.Col Tag']()}</label>
-			<input
+			<label class="mb-1 block text-xs text-muted" for="fld-outes--admin--settings-tags--page-svelte-5">{m['tags.Col Tag']()}</label>
+			<input id="fld-outes--admin--settings-tags--page-svelte-5"
 				class="mb-3 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
 				bind:value={formName}
 			/>
-			<label class="mb-1 block text-xs text-muted">{m['tags.Color']()}</label>
-			<input type="color" class="mb-3 h-9 w-full rounded-lg border border-border bg-background" bind:value={formColor} />
-			<label class="mb-1 block text-xs text-muted">{m['tags.Col Desc']()}</label>
-			<input
+			<label class="mb-1 block text-xs text-muted" for="fld-outes--admin--settings-tags--page-svelte-6">{m['tags.Color']()}</label>
+			<input id="fld-outes--admin--settings-tags--page-svelte-6" type="color" class="mb-3 h-9 w-full rounded-lg border border-border bg-background" bind:value={formColor} />
+			<label class="mb-1 block text-xs text-muted" for="fld-outes--admin--settings-tags--page-svelte-7">{m['tags.Col Desc']()}</label>
+			<input id="fld-outes--admin--settings-tags--page-svelte-7"
 				class="mb-4 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
 				bind:value={formDesc}
 			/>

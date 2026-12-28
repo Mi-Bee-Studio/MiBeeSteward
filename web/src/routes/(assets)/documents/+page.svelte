@@ -536,20 +536,20 @@
 			</div>
 		{/if}
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m["documents.Title"]()} *</label>
-			<input bind:value={formTitle} required
+			<label class="block text-xs text-text-muted mb-1" for="fld-c-routes--assets--documents--page-svelte-1">{m["documents.Title"]()} *</label>
+			<input id="fld-c-routes--assets--documents--page-svelte-1" bind:value={formTitle} required
 				class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
 					focus:border-primary focus:outline-none" />
 		</div>
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m["documents.URL"]()} *</label>
-			<input bind:value={formUrl} required type="url" placeholder={m['documents.URL Placeholder']()}
+			<label class="block text-xs text-text-muted mb-1" for="fld-c-routes--assets--documents--page-svelte-2">{m["documents.URL"]()} *</label>
+			<input id="fld-c-routes--assets--documents--page-svelte-2" bind:value={formUrl} required type="url" placeholder={m['documents.URL Placeholder']()}
 				class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
 					focus:border-primary focus:outline-none font-mono" />
 		</div>
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m["documents.Description"]()}</label>
-			<textarea bind:value={formDescription} rows="3"
+			<label class="block text-xs text-text-muted mb-1" for="fld-c-routes--assets--documents--page-svelte-3">{m["documents.Description"]()}</label>
+			<textarea id="fld-c-routes--assets--documents--page-svelte-3" bind:value={formDescription} rows="3"
 				class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
 					focus:border-primary focus:outline-none resize-none"></textarea>
 		</div>
@@ -578,20 +578,20 @@
 			</div>
 		{/if}
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m["documents.Title"]()} *</label>
-			<input bind:value={formFileTitle} required
+			<label class="block text-xs text-text-muted mb-1" for="fld-c-routes--assets--documents--page-svelte-4">{m["documents.Title"]()} *</label>
+			<input id="fld-c-routes--assets--documents--page-svelte-4" bind:value={formFileTitle} required
 				class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
 					focus:border-primary focus:outline-none" />
 		</div>
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m["documents.File"]()} *</label>
-			<input type="file" onchange={(e) => { const el = (e.target as HTMLInputElement); formFile = el.files?.[0] || null; }} required
+			<label class="block text-xs text-text-muted mb-1" for="fld-c-routes--assets--documents--page-svelte-5">{m["documents.File"]()} *</label>
+			<input id="fld-c-routes--assets--documents--page-svelte-5" type="file" onchange={(e) => { const el = (e.target as HTMLInputElement); formFile = el.files?.[0] || null; }} required
 				class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
 					focus:border-primary focus:outline-none" />
 		</div>
 		<div>
-			<label class="block text-xs text-text-muted mb-1">{m["documents.Description"]()}</label>
-			<textarea bind:value={formFileDescription} rows="3"
+			<label class="block text-xs text-text-muted mb-1" for="fld-c-routes--assets--documents--page-svelte-6">{m["documents.Description"]()}</label>
+			<textarea id="fld-c-routes--assets--documents--page-svelte-6" bind:value={formFileDescription} rows="3"
 				class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
 					focus:border-primary focus:outline-none resize-none"></textarea>
 		</div>

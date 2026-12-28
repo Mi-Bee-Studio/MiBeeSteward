@@ -27,6 +27,7 @@ import (
 	"mibee-steward/internal/domain"
 	"mibee-steward/internal/metrics"
 	"mibee-steward/internal/service"
+	"mibee-steward/internal/service/agentnetworks"
 	"mibee-steward/internal/service/scannerv2"
 	"mibee-steward/internal/service/scannerv2/runner"
 	"mibee-steward/internal/service/scannerv2/store"
@@ -66,6 +67,15 @@ type AgentReportHandler struct {
 	// map; reads are cheap (one map lookup), writes rare (network config change).
 	cidrMu    sync.RWMutex
 	cidrCache map[int64]*net.IPNet
+
+	// networks optionally routes multi-network agent hosts to their granted
+	// network by CIDR (E3). Nil = legacy single-network mode.
+	networks *agentnetworks.Store
+}
+
+// SetNetworkStore enables multi-network CIDR attribution on report ingestion.
+func (h *AgentReportHandler) SetNetworkStore(s *agentnetworks.Store) {
+	h.networks = s
 }
 
 // NewAgentReportHandler constructs the handler. runner is the center's scan
@@ -112,7 +122,6 @@ func (h *AgentReportHandler) Report(w http.ResponseWriter, r *http.Request) {
 		Error(w, http.StatusForbidden, "agent token has no bound network")
 		return
 	}
-	nid := sql.NullInt64{Int64: *networkID, Valid: true}
 
 	// Liveness signal for the AgentReportStale alert (#279): stamped on every
 	// authenticated report, including empty and anti-entropy fast-path ones.
@@ -214,10 +223,59 @@ func (h *AgentReportHandler) Report(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Multi-network agent grants (E3): when this token is authorized for more
+	// than one network, route each reported host to the most specific granted
+	// CIDR and run the existing single-network ingestion per resolved network.
+	// Hosts outside every grant stay on the token's primary network.
+	if h.networks != nil {
+		if tokenID, err := h.networks.TokenIDForAgent(r.Context(), agentID); err == nil {
+			if grants, err := h.networks.ListForToken(r.Context(), tokenID); err == nil && len(grants) > 0 {
+				ips := make([]string, len(rep.Hosts))
+				for i, host := range rep.Hosts {
+					ips[i] = host.IP
+				}
+				groups := agentnetworks.PartitionHosts(grants, *networkID, ips)
+				if len(groups) > 1 {
+					var total reportAck
+					for _, groupNetID := range agentnetworks.SortedKeys(groups) {
+						nidCopy := groupNetID
+						rr := r.WithContext(context.WithValue(r.Context(), domain.ContextKeyAgentNetworkID, nidCopy))
+						// A state hash belongs to one network's alive set; never
+						// apply it across grouped networks.
+						rr.Header = r.Header.Clone()
+						rr.Header.Del("X-Network-State-Hash")
+						repCopy := rep
+						repCopy.Hosts = make([]domain.ReportedHost, 0, len(groups[groupNetID]))
+						for _, idx := range groups[groupNetID] {
+							repCopy.Hosts = append(repCopy.Hosts, rep.Hosts[idx])
+						}
+						part := h.processNetworkReport(rr, repCopy, agentID, &nidCopy)
+						total.Accepted += part.Accepted
+						total.Added += part.Added
+						total.Updated += part.Updated
+						total.Skipped += part.Skipped
+						total.OutOfNetwork += part.OutOfNetwork
+						total.Reconciled += part.Reconciled
+						total.Stable = total.Stable && part.Stable
+					}
+					Success(w, total)
+					return
+				}
+			}
+		}
+	}
+
+	Success(w, h.processNetworkReport(r, rep, agentID, networkID))
+}
+
+// processNetworkReport ingests one network's slice of an agent report using
+// the established single-network pipeline. Returns the ack so a multi-network
+// report can aggregate all groups into one JSON response.
+func (h *AgentReportHandler) processNetworkReport(r *http.Request, rep domain.AgentReport, agentID string, networkID *int64) reportAck {
+	nid := sql.NullInt64{Int64: *networkID, Valid: true}
 	if len(rep.Hosts) == 0 {
 		// An empty report is valid (an agent may have found nothing alive); ack it.
-		Success(w, reportAck{Accepted: 0})
-		return
+		return reportAck{Accepted: 0}
 	}
 
 	// Anti-entropy: when the agent's state hash matches the last one we saw for
@@ -272,8 +330,7 @@ func (h *AgentReportHandler) Report(w http.ResponseWriter, r *http.Request) {
 			slog.Debug("agent report: stable network, skipped device bridge",
 				"agent_id", rep.AgentID, "network_id", *networkID, "hosts", len(rep.Hosts),
 				"reconciled", reconciled, "healed", healed)
-			Success(w, reportAck{Accepted: 0, Stable: true, OutOfNetwork: oon, Reconciled: reconciled})
-			return
+			return reportAck{Accepted: 0, Stable: true, OutOfNetwork: oon, Reconciled: reconciled}
 		}
 	}
 
@@ -443,10 +500,10 @@ func (h *AgentReportHandler) Report(w http.ResponseWriter, r *http.Request) {
 		h.backfillAgentRunStats(r.Context(), *networkID, len(inNetwork), added, updated)
 	}
 
-	Success(w, reportAck{
+	return reportAck{
 		Accepted: added + updated, Added: added, Updated: updated, Skipped: skipped,
 		OutOfNetwork: outOfNetwork,
-	})
+	}
 }
 
 // recordAgentScanResults writes per-host scan_results rows for a scan-origin

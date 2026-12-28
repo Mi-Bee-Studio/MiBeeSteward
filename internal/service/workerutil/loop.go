@@ -16,6 +16,8 @@ import (
 	"context"
 	"log/slog"
 	"time"
+
+	"mibee-steward/internal/metrics"
 )
 
 // Periodic runs fn once per interval until ctx is cancelled. Each invocation
@@ -38,20 +40,33 @@ func Periodic(ctx context.Context, interval, cycleTimeout time.Duration, name st
 		case <-ticker.C:
 		}
 		cycleCtx, cancel := context.WithTimeout(ctx, cycleTimeout)
+		start := time.Now()
+		var tickErr error
 		done := make(chan struct{})
 		go func() {
-			defer close(done)
-			if err := fn(cycleCtx); err != nil && cycleCtx.Err() == nil {
-				slog.Warn("periodic worker tick failed", "worker", name, "error", err)
-			}
+			tickErr = fn(cycleCtx) // safe to read after <-done (channel close is happens-before)
+			close(done)
 		}()
+		var result string
 		select {
 		case <-done:
+			switch {
+			case tickErr != nil && cycleCtx.Err() == context.DeadlineExceeded:
+				result = "timeout"
+			case tickErr != nil:
+				result = "error"
+				slog.Warn("periodic worker tick failed", "worker", name, "error", tickErr)
+			default:
+				result = "ok"
+			}
 			cancel()
 		case <-ctx.Done():
 			cancel()
 			<-done
 			return
 		}
+		metrics.MibeeWorkerTicksTotal.WithLabelValues(name, result).Inc()
+		metrics.MibeeWorkerTickDurationSeconds.WithLabelValues(name).Observe(time.Since(start).Seconds())
+		metrics.MibeeWorkerLastTickTimestampSeconds.WithLabelValues(name).SetToCurrentTime()
 	}
 }

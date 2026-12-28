@@ -238,9 +238,9 @@
 
 			{#if showConfirm}
 				<!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
-				<div class="modal-confirm-overlay" onclick={() => (showConfirm = false)}>
-					<!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
-					<div class="modal-confirm-card" onclick={(e) => e.stopPropagation()}>
+				<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+				<div class="modal-confirm-overlay" onclick={(e) => { if (e.target === e.currentTarget) showConfirm = false; }}>
+					<div class="modal-confirm-card">
 						<h3 class="modal-confirm-title">{resolvedDiscardTitle}</h3>
 						<p class="modal-confirm-desc">{resolvedDiscardMessage}</p>
 						<div class="modal-confirm-actions">

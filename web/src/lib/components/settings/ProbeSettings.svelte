@@ -123,6 +123,7 @@
 				onclick={() => (qualityEnabled = !qualityEnabled)}
 				role="switch"
 				aria-checked={qualityEnabled}
+				aria-label={m['common.Toggle Setting']({ name: m['probeSettings.quality.title']() })}
 				class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors {qualityEnabled ? 'bg-success' : 'bg-border'}"
 			>
 				<span class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform {qualityEnabled ? 'translate-x-4.5' : 'translate-x-0.5'}"></span>
@@ -147,6 +148,7 @@
 				onclick={() => (egressEnabled = !egressEnabled)}
 				role="switch"
 				aria-checked={egressEnabled}
+				aria-label={m['common.Toggle Setting']({ name: m['probeSettings.egress.title']() })}
 				class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors {egressEnabled ? 'bg-success' : 'bg-border'}"
 			>
 				<span class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform {egressEnabled ? 'translate-x-4.5' : 'translate-x-0.5'}"></span>
@@ -171,6 +173,7 @@
 				onclick={() => (autogenEnabled = !autogenEnabled)}
 				role="switch"
 				aria-checked={autogenEnabled}
+				aria-label={m['common.Toggle Setting']({ name: m['probeSettings.autogen.title']() })}
 				class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors {autogenEnabled ? 'bg-success' : 'bg-border'}"
 			>
 				<span class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform {autogenEnabled ? 'translate-x-4.5' : 'translate-x-0.5'}"></span>
@@ -198,6 +201,7 @@
 				onclick={() => (egressEnabled = !egressEnabled)}
 				role="switch"
 				aria-checked={egressEnabled}
+				aria-label={m['common.Toggle Setting']({ name: m['probeSettings.egress.title']() })}
 				class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors {egressEnabled ? 'bg-success' : 'bg-border'}"
 			>
 				<span class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform {egressEnabled ? 'translate-x-4.5' : 'translate-x-0.5'}"></span>

@@ -857,8 +857,8 @@
 		<div class="grid grid-cols-2 gap-4">
 			<!-- Name -->
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m['scanner.Task Name']()} *</label>
-				<input
+				<label class="block text-xs text-text-muted mb-1" for="fld---devices--scan--scan-tasks--page-svelte-1">{m['scanner.Task Name']()} *</label>
+				<input id="fld---devices--scan--scan-tasks--page-svelte-1"
 					bind:value={formName}
 					required
 					placeholder={m['scanner.Task Name Placeholder']()}
@@ -879,7 +879,7 @@
 			<!-- Targets -->
 			<div>
 				<div class="flex items-center justify-between mb-1">
-					<label class="block text-xs text-text-muted">{m['scanner.Targets']()} *</label>
+					<label for="fld-task-targets" class="block text-xs text-text-muted">{m['scanner.Targets']()} *</label>
 					<button
 						type="button"
 						class="text-xs text-primary hover:underline"
@@ -889,6 +889,7 @@
 					</button>
 				</div>
 				<input
+					id="fld-task-targets"
 					bind:value={formTargets}
 					required
 					placeholder={m['scanner.Targets Placeholder']()}
@@ -914,8 +915,8 @@
 
 			<!-- Schedule (preset dropdown → derived cron; custom keeps raw input) -->
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m['scanner.cron.schedule']()} *</label>
-				<select
+				<label class="block text-xs text-text-muted mb-1" for="fld---devices--scan--scan-tasks--page-svelte-2">{m['scanner.cron.schedule']()} *</label>
+				<select id="fld---devices--scan--scan-tasks--page-svelte-2"
 					value={formScheduleKey}
 					onchange={onScheduleChange}
 					class="w-full px-3 py-2 bg-bg border rounded-lg text-sm text-text
@@ -957,8 +958,8 @@
 				</summary>
 			<!-- Timeout -->
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m['scanner.Timeout Seconds']()}</label>
-				<input
+				<label class="block text-xs text-text-muted mb-1" for="fld---devices--scan--scan-tasks--page-svelte-3">{m['scanner.Timeout Seconds']()}</label>
+				<input id="fld---devices--scan--scan-tasks--page-svelte-3"
 					type="number"
 					bind:value={formTimeout}
 					min="1"
@@ -979,8 +980,8 @@
 
 			<!-- Concurrent hosts -->
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m['scanner.Concurrent Hosts']()}</label>
-				<input
+				<label class="block text-xs text-text-muted mb-1" for="fld---devices--scan--scan-tasks--page-svelte-4">{m['scanner.Concurrent Hosts']()}</label>
+				<input id="fld---devices--scan--scan-tasks--page-svelte-4"
 					type="number"
 					bind:value={formConcurrentHosts}
 					min="1"
@@ -995,8 +996,8 @@
 
 			<!-- Community -->
 			<div>
-				<label class="block text-xs text-text-muted mb-1">{m['scanner.Community']()}</label>
-				<input
+				<label class="block text-xs text-text-muted mb-1" for="fld---devices--scan--scan-tasks--page-svelte-5">{m['scanner.Community']()}</label>
+				<input id="fld---devices--scan--scan-tasks--page-svelte-5"
 					bind:value={formCommunity}
 					placeholder="public"
 					disabled={formCredentialId !== null}
@@ -1008,8 +1009,8 @@
 			<!-- SNMP credential (issue #135): shown only when credentials exist -->
 			{#if credentials.length > 0}
 				<div>
-					<label class="block text-xs text-text-muted mb-1">{m['snmpCredentials.Title']()}</label>
-					<select
+					<label class="block text-xs text-text-muted mb-1" for="fld---devices--scan--scan-tasks--page-svelte-6">{m['snmpCredentials.Title']()}</label>
+					<select id="fld---devices--scan--scan-tasks--page-svelte-6"
 						bind:value={formCredentialId}
 						class="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text
 							focus:border-primary focus:outline-none"
@@ -1024,14 +1025,15 @@
 
 			<!-- Enabled toggle -->
 			<div class="flex items-end gap-2 pb-1">
-				<label class="text-xs text-text-muted">{m['scanner.Enabled']()}</label>
+				<span class="text-xs text-text-muted">{m['scanner.Enabled']()}</span>
 				<button
 					type="button"
 					onclick={() => { formEnabled = !formEnabled; }}
-					class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors
-						{formEnabled ? 'bg-primary' : 'bg-border'}"
 					role="switch"
 					aria-checked={formEnabled}
+					aria-label={m['common.Toggle Setting']({ name: m['scanner.Enabled']() })}
+					class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors
+						{formEnabled ? 'bg-primary' : 'bg-border'}"
 				>
 					<span class="inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform
 						{formEnabled ? 'translate-x-4' : 'translate-x-0.5'}"></span>
@@ -1041,9 +1043,9 @@
 
 		<!-- Pipeline config -->
 		<div>
-			<label class="block text-xs font-semibold text-text-muted uppercase tracking-wider mb-2">
+			<div class="block text-xs font-semibold text-text-muted uppercase tracking-wider mb-2">
 				{m['scanner.pipeline.title']()}
-			</label>
+			</div>
 			<PipelineConfigEditor bind:config={formPipelineConfig} />
 		</div>
 

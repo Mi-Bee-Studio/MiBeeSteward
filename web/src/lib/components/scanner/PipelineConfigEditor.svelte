@@ -216,7 +216,7 @@
 					<div class="stage-config-panel">
 						{#if stage.key === 'icmp'}
 							<div class="config-field">
-								<label class="config-label">{m['scanner.pipeline.field_timeout']()}</label>
+								<span class="config-label">{m['scanner.pipeline.field_timeout']()}</span>
 								<div class="flex items-center gap-2">
 									<input
 										type="number"
@@ -235,8 +235,8 @@
 								     input here would be silently dropped on save. -->
 								<div class="space-y-3">
 									<div class="config-field">
-										<label class="config-label">{m['scanner.pipeline.field_community']()}</label>
-										<input
+										<label class="config-label" for="fld-ents-scanner-PipelineConfigEditor-svelte-1">{m['scanner.pipeline.field_community']()}</label>
+										<input id="fld-ents-scanner-PipelineConfigEditor-svelte-1"
 											type="text"
 											bind:value={config.snmp.community}
 											placeholder="public"
@@ -247,7 +247,7 @@
 								</div>
 							{:else if stage.key === 'port_scan'}
 								<div class="config-field">
-									<label class="config-label">{m['scanner.pipeline.field_ports']()}</label>
+									<span class="config-label">{m['scanner.pipeline.field_ports']()}</span>
 									<div class="flex flex-wrap gap-1.5 mb-2">
 										{#each portTemplates as tpl (tpl.ports)}
 											<button
@@ -269,8 +269,8 @@
 								</div>
 							{:else if stage.key === 'prometheus'}
 								<div class="config-field">
-									<label class="config-label">{m['scanner.pipeline.field_ports']()}</label>
-									<input
+									<label class="config-label" for="fld-ents-scanner-PipelineConfigEditor-svelte-2">{m['scanner.pipeline.field_ports']()}</label>
+									<input id="fld-ents-scanner-PipelineConfigEditor-svelte-2"
 										type="text"
 										bind:value={config.prometheus.ports}
 										placeholder="9090"
