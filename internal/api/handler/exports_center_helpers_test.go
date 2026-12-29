@@ -76,3 +76,9 @@ func TestTruncateOrDefaultAndNetLookups(t *testing.T) {
 	require.Equal(t, "", netCidrFor(nil, map[int64]string{3: "n/24"}))
 	require.Equal(t, "n/24", netCidrFor(&id, map[int64]string{3: "n/24"}))
 }
+
+func TestNetboxDNSName(t *testing.T) {
+	require.Equal(t, "R68s", netboxDNSName("R68s"))
+	require.Equal(t, "", netboxDNSName("10.0.0.1"), "a bare IP is not a DNS name")
+	require.Equal(t, "", netboxDNSName(""))
+}
