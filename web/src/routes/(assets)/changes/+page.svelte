@@ -9,6 +9,7 @@
 -->
 
 <script lang="ts">
+	import { readUrlState, syncUrlState } from '#lib/utils/urlState.ts';
 	import { api } from '#lib/api/client.ts';
 	import { auth } from '#lib/stores/auth.ts';
 	import { m } from '#lib/i18n-paraglide.ts';
@@ -117,21 +118,16 @@
 	}
 
 	function syncUrl() {
-		const params = new URLSearchParams();
-		if (searchQuery) params.set('search', searchQuery);
-		params.set('offset', String(offset));
-		const qs = params.toString();
-		history.replaceState(null, '', qs ? `?${qs}` : '?');
+		syncUrlState({ search: searchQuery || null, offset: String(offset) });
 	}
 
 	function hydrateFromUrl() {
-		const sp = new URLSearchParams(window.location.search);
-		const s = sp.get('search');
-		if (s) {
-			searchInput = s;
-			searchQuery = s;
+		const s = readUrlState(['search', 'offset']);
+		if (s.search) {
+			searchInput = s.search;
+			searchQuery = s.search;
 		}
-		const o = Number(sp.get('offset'));
+		const o = Number(s.offset);
 		if (!Number.isNaN(o) && o >= 0) offset = o;
 	}
 

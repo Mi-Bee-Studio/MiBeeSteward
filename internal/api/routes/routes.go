@@ -22,7 +22,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/prometheus/client_golang/prometheus"
 
 	"mibee-steward/internal/api/handler"
@@ -38,7 +37,6 @@ import (
 	"mibee-steward/internal/service/agentwatch"
 	"mibee-steward/internal/service/archive"
 	"mibee-steward/internal/service/copilot"
-	"mibee-steward/internal/service/demoseed"
 	"mibee-steward/internal/service/diagnostics"
 	"mibee-steward/internal/service/discovery"
 	"mibee-steward/internal/service/flows"
@@ -119,41 +117,7 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	probeDB := dbopen.WrapBusyRetry(dbConn, "probe")
 	notifyDB := dbopen.WrapBusyRetry(dbConn, "notification")
 
-	// Subnet hygiene: drop observed-subnet rows that cannot describe a segment
-	// of their network (host routes, foreign interfaces from multi-homed
-	// agents). Ingest filters new rows; this heals databases written before
-	// the filter existed. Idempotent.
-	if n := PruneInvalidSubnets(context.Background(), dbConn, slog.Default()); n > 0 {
-		slog.Info("subnet hygiene: pruned invalid observed subnets", "rows", n)
-	}
-	// Device hygiene: migrate legacy un-attributed (no-cidr "default" pool)
-	// devices into the network whose cidr contains their address, archiving the
-	// MAC-less agent twin that occupies the slot. Runtime adoption handles live
-	// reports; this heals rows that are offline at upgrade time.
-	if moved, merged := ReconcileUnattributedDevices(context.Background(), dbConn, slog.Default()); moved > 0 {
-		slog.Info("device hygiene: migrated unattributed devices", "moved", moved, "placeholders_merged", merged)
-	}
-	if n := EnsureICMPHeartbeats(context.Background(), dbConn, slog.Default()); n > 0 {
-		slog.Info("device hygiene: added missing ICMP heartbeat configs", "rows", n)
-	}
-	if n := HealProtocolDeviceTypes(context.Background(), dbConn, slog.Default()); n > 0 {
-		slog.Info("device hygiene: promoted protocol-evidenced device types", "rows", n)
-	}
-	if n := HealStaleMACIdentity(context.Background(), dbConn, slog.Default()); n > 0 {
-		slog.Info("device hygiene: healed stale MAC-derived identity", "rows", n)
-	}
-	if n := DemoteParkedDevices(context.Background(), dbConn, slog.Default()); n > 0 {
-		slog.Info("device hygiene: demoted parked devices to offline", "rows", n)
-	}
-	if n := PruneSupersededParkedDevices(context.Background(), dbConn, slog.Default()); n > 0 {
-		slog.Info("device hygiene: archived superseded parked devices", "rows", n)
-	}
-	if n := PruneHistoricalJunk(context.Background(), dbConn, slog.Default()); n > 0 {
-		slog.Info("device hygiene: archived historical scan artifacts", "rows", n)
-	}
-	if n := PruneStaleAgentStatus(context.Background(), dbConn, slog.Default()); n > 0 {
-		slog.Info("fleet hygiene: pruned stale agent status rows", "rows", n)
-	}
+	runStartupHygiene(context.Background(), dbConn, slog.Default())
 
 	auditRepo := service.NewAuditRepository(auditDB)
 
@@ -174,70 +138,15 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 
 	// NOTE: export handler is constructed after the heartbeat store opens below,
 	// so heartbeat-results export can read from the dedicated store. See comment there.
-	// Rate limiters
-	loginRate := cfg.RateLimit.LoginPerMinute
-	if loginRate <= 0 {
-		loginRate = 10
-	}
-	globalRate := cfg.RateLimit.GlobalPerMinute
-	if globalRate <= 0 {
-		globalRate = 100
-	}
-	loginLimiter := middleware.NewRateLimiter(loginRate/60.0, int(loginRate))
-	globalLimiter := middleware.NewRateLimiter(globalRate/60.0, int(globalRate))
-	scanRate := cfg.RateLimit.ScanPerMinute
-	if scanRate <= 0 {
-		scanRate = 10
-	}
-	scanLimiter := middleware.NewScanRateLimiter(int(scanRate))
+	limits := newRateLimiters(cfg)
+	loginLimiter, globalLimiter, scanLimiter := limits.login, limits.global, limits.scan
 
-	// Middleware chain: RequestID → RealIP → Logging → Metrics → Recoverer → SecurityHeaders
-	r.Use(chimw.RequestID)
-	// RealIP is trusted-proxy-aware: X-Forwarded-For is honored ONLY when the
-	// TCP peer is in server.trusted_proxies (default empty = trust no proxy,
-	// use the TCP peer as the client, safe for direct exposure). Deploy behind
-	// nginx and set trusted_proxies to the proxy's source range (#133).
-	r.Use(middleware.RealIP(middleware.ParseCIDRs(cfg.Server.TrustedProxies)))
-	r.Use(middleware.Logging)
-	r.Use(middleware.Metrics)
-	r.Use(chimw.Recoverer)
-	r.Use(middleware.CORS(cfg.CORS.AllowedOrigins))
-	r.Use(middleware.SecurityHeaders(cfg.Server.FrameAncestors))
-	r.Use(middleware.CSRF)
-	r.Use(globalLimiter.Middleware)
+	installCoreMiddleware(r, cfg, globalLimiter)
 
 	// API routes (public: health, login, metrics, sd, demo status)
 	r.Get("/api/v1/health", handler.HealthHandler(dbConn))
 
-	// Demo mode (#285): on an EMPTY database the first boot seeds the
-	// fictional inventory (RFC 5737 TEST-NET ranges only, never a real
-	// network) and an activity ticker keeps the dashboard moving. /demo/status
-	// is public so the SPA can show the banner pre-login; wiping is admin.
-	// Local (not package-global) so a second NewRouter can't overwrite and
-	// orphan the first instance's activity goroutine.
-	var demoActivity *demoseed.Activity
-	if cfg.Server.DemoMode {
-		if demoseed.IsDemoEmpty(dbConn) {
-			if err := demoseed.Seed(context.Background(), dbConn, slog.Default()); err != nil {
-				slog.Warn("demo seed failed", "error", err)
-			}
-		} else {
-			slog.Info("demo mode active; database not empty, skipping seed")
-		}
-		demoActivity = demoseed.StartActivity(dbConn, slog.Default())
-		r.Get("/api/v1/demo/status", func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"demo": true}`))
-		})
-		r.With(middleware.RequireCapability(domain.CapDeviceWrite)).Post("/api/v1/demo/wipe", func(w http.ResponseWriter, req *http.Request) {
-			if err := demoseed.Wipe(req.Context(), dbConn); err != nil {
-				handler.Error(w, http.StatusInternalServerError, "failed to wipe demo data")
-				return
-			}
-			handler.Success(w, map[string]string{"message": "demo data wiped; scan a real subnet to populate the inventory"})
-		})
-		slog.Info("demo mode enabled: fictional inventory seeded, activity ticker running")
-	}
+	demoActivity := registerDemoRoutes(r, cfg, dbConn, slog.Default())
 
 	registerAuthRoutes(r, loginLimiter, userHandler, totpHandler)
 
@@ -488,8 +397,8 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 	// stopped in the cleanup closure below before db.Close().
 	hsBackfillCtx, hsBackfillCancel := context.WithCancel(context.Background())
 	go func(repo scannerv2.Repository) {
-		run := func() {
-			n, err := repo.BackfillHostServiceUUIDs(hsBackfillCtx)
+		run := func(ctx context.Context) {
+			n, err := repo.BackfillHostServiceUUIDs(ctx)
 			switch {
 			case err != nil:
 				slog.Default().Debug("host_services uuid backfill failed", "error", err)
@@ -497,17 +406,16 @@ func NewRouter(dbConn *sql.DB, cfg *config.Config) (http.Handler, *service.Heart
 				slog.Default().Info("host_services uuid backfill healed rows", "rows", n)
 			}
 		}
-		run()
-		t := time.NewTicker(time.Hour)
-		defer t.Stop()
-		for {
-			select {
-			case <-hsBackfillCtx.Done():
-				return
-			case <-t.C:
-				run()
+		run(hsBackfillCtx)
+		workerutil.Periodic(hsBackfillCtx, time.Hour, 30*time.Minute, "host-services-uuid-backfill", func(cycle context.Context) error {
+			n, err := repo.BackfillHostServiceUUIDs(cycle)
+			if err != nil {
+				slog.Default().Debug("host_services uuid backfill failed", "error", err)
+			} else if n > 0 {
+				slog.Default().Info("host_services uuid backfill healed rows", "rows", n)
 			}
-		}
+			return err
+		})
 	}(v2Engine.Repository)
 
 	// Passive discovery service: a long-running, near-zero-traffic watcher that

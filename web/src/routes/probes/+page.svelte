@@ -723,7 +723,7 @@
 		});
 		return {
 			animation: false,
-			grid: { left: 44, right: 12, top: 12, bottom: 40 },
+			grid: { left: 44, right: 12, top: 12, bottom: 52 },
 			tooltip: {
 				trigger: 'axis',
 				valueFormatter: (v: unknown) => `${v}%`
@@ -731,7 +731,10 @@
 			legend: { bottom: 0, type: 'scroll', textStyle: { fontSize: 10 } },
 			xAxis: { type: 'time', axisLabel: { hideOverlap: true } },
 			yAxis: { type: 'value', min: 0, max: 100, axisLabel: { formatter: '{value}%' } },
-			series
+			dataZoom: [{ type: 'inside' }, { type: 'slider', height: 14, bottom: 22 }],
+			series: series.length
+				? [{ ...series[0], markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', color: 'var(--color-warning)' }, label: { formatter: '95%' }, data: [{ yAxis: 95 }] } }, ...series.slice(1)]
+				: series
 		};
 	}
 
@@ -2952,6 +2955,7 @@
 										<DataTable
 											{columns}
 											rows={sec.rows as unknown as Record<string, unknown>[]}
+											virtualize={true}
 											rowClassName={rowClass}
 											expandedRowId={expandedId}
 											expandedContent={expandedRow}
