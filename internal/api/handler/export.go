@@ -68,7 +68,7 @@ func (h *ExportHandler) ExportDevices(w http.ResponseWriter, r *http.Request) {
 // domain.DeviceFilter — the same contract DeviceHandler.List uses, minus
 // pagination (the export streams everything matching the filter). Archived
 // defaults to "all" (the export is the whole inventory, matching the
-// historical behavior; pass archived=only/'' to narrow it).
+// historical behavior; archived=only narrows the stream to the archive).
 func parseDeviceFilterQuery(r *http.Request) (domain.DeviceFilter, error) {
 	q := r.URL.Query()
 	filter := domain.DeviceFilter{

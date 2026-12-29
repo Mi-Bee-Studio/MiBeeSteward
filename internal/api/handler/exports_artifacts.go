@@ -798,7 +798,7 @@ var exportArtifacts = []*artifactDef{
 				var y int
 				for _, d := range devs {
 					label := xmlEscape(displayName(d) + "\n" + d.IpAddress)
-					cells.WriteString(fmt.Sprintf(`<mxCell id="n%d" value="%s" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="%d" y="%d" width="160" height="48" as="geometry"/></mxCell>`, d.ID, label, colX, y))
+					fmt.Fprintf(&cells, `<mxCell id="n%d" value="%s" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="%d" y="%d" width="160" height="48" as="geometry"/></mxCell>`, d.ID, label, colX, y)
 					y += 80
 				}
 				colX += 260
@@ -809,7 +809,7 @@ var exportArtifacts = []*artifactDef{
 			}
 			emit("unassigned", unassigned)
 			for _, e := range snap.Edges {
-				cells.WriteString(fmt.Sprintf(`<mxCell id="e%d" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="n%d" target="n%d"><mxGeometry relative="1" as="geometry"/></mxCell>`, id, e.From, e.To))
+				fmt.Fprintf(&cells, `<mxCell id="e%d" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="n%d" target="n%d"><mxGeometry relative="1" as="geometry"/></mxCell>`, id, e.From, e.To)
 				id++
 			}
 			xml := `<mxfile host="mibee-steward"><diagram id="steward-topology" name="Steward topology"><mxGraphModel dx="800" dy="600" grid="1" gridSize="10" page="1"><root><mxCell id="0"/><mxCell id="1" parent="0"/>` + cells.String() + `</root></mxGraphModel></diagram></mxfile>`
@@ -946,7 +946,7 @@ func artifactInfos() []artifactInfo {
 
 // ListFormats handles GET /api/v1/exports/formats — the artifact catalog the
 // UI renders (read-capable; the downloads themselves are manage-gated).
-func (h *ExportCenterHandler) ListFormats(w http.ResponseWriter, r *http.Request) {
+func (h *ExportCenterHandler) ListFormats(w http.ResponseWriter, _ *http.Request) {
 	JSON(w, http.StatusOK, map[string]any{"artifacts": artifactInfos()})
 }
 

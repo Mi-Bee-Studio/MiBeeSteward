@@ -557,12 +557,13 @@ func (h *ScannerResultHandler) ExportScanResults(w http.ResponseWriter, r *http.
 
 	const exportLimit = 100000
 	var results []db.ScanResult
-	if !scope.IsGlobal() {
+	switch {
+	case !scope.IsGlobal():
 		results, _, err = h.listResultsScoped(r.Context(), scope, taskID, ipFilter,
 			aliveSentinel, aliveVal, sortBy, order, exportLimit, 0)
-	} else if sortBy != "" {
+	case sortBy != "":
 		results, err = h.listResultsSorted(r.Context(), taskID, ipFilter, aliveSentinel, aliveVal, sortBy, order, exportLimit, 0)
-	} else {
+	default:
 		results, err = h.queries.ListScanResults(r.Context(), db.ListScanResultsParams{
 			Column1: taskID,
 			TaskID:  taskID,
