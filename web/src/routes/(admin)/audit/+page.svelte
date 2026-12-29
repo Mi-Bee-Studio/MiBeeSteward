@@ -189,6 +189,9 @@
 			if (filterResourceType) params.set('resource_type', filterResourceType);
 			if (filterDateFrom) params.set('date_from', filterDateFrom);
 			if (filterDateTo) params.set('date_to', filterDateTo);
+			// The export must match what the page shows: the committed search
+			// term is part of the filter (the backend parses bare dates too).
+			if (searchQuery) params.set('search', searchQuery);
 			const blob = await api.download(`/audit-logs/export?${params}`);
 			const url = URL.createObjectURL(blob);
 			const a = document.createElement('a');

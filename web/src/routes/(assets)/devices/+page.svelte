@@ -495,11 +495,17 @@ interface AddDevicesResponse {
 	// --- Export ---
 	async function exportDevices(format: string) {
 		try {
-			// Go through api.download() so CSRF + cookie auth + 401 handling
-			// match every other request. The previous raw fetch() bypass dropped
-			// the X-CSRF-Token header and manually extracted a Bearer token;
-			// both deviations from the client contract.
-			const blob = await api.download(`/devices/export?format=${format}`);
+			// Export mirrors the CURRENT list filters: buildParams() is the same
+			// query the table is showing (status/type/lifecycle/network/tag/
+			// search/created-range/sort), minus pagination — the export streams
+			// everything matching the filter. Goes through api.download() so
+			// CSRF + cookie auth + 401 handling match every other request.
+			const params = buildParams();
+			params.delete('limit');
+			params.delete('offset');
+			params.delete('view');
+			params.set('format', format);
+			const blob = await api.download(`/devices/export?${params}`);
 			const url = URL.createObjectURL(blob);
 			const a = document.createElement('a');
 			a.href = url;

@@ -10,6 +10,7 @@
 package handler_test
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/require"
 
 	"mibee-steward/internal/api/handler"
@@ -152,7 +154,7 @@ func TestZabbixExport_Structure(t *testing.T) {
 			Hosts []struct {
 				Host   string `json:"host"`
 				Name   string `json:"name"`
-				Status int    `json:"status"`
+				Status string `json:"status"`
 				Groups []struct {
 					Name string `json:"name"`
 				} `json:"groups"`
@@ -170,8 +172,9 @@ func TestZabbixExport_Structure(t *testing.T) {
 	require.Len(t, zx.Groups, 1, "unassigned devices collapse into one group")
 	require.Equal(t, "Steward/unassigned", zx.Groups[0].Name)
 	require.Len(t, zx.Hosts, 2)
+	require.Equal(t, "1", zx.Hosts[0].Status, "6.0 export uses the numeric-string DISABLED enum")
 	for _, host := range zx.Hosts {
-		require.Equal(t, 1, host.Status, "default export must be DISABLED to avoid unavailable alerts")
+		require.Equal(t, "1", host.Status, "default export must be DISABLED to avoid unavailable alerts")
 		require.Len(t, host.Interfaces, 1)
 		require.Equal(t, "10050", host.Interfaces[0]["port"])
 	}
@@ -192,7 +195,7 @@ func TestZabbixExport_Monitored(t *testing.T) {
 	zx := payload["zabbix_export"].(map[string]any)
 	hosts := zx["hosts"].([]any)
 	require.Len(t, hosts, 1)
-	require.EqualValues(t, 0, hosts[0].(map[string]any)["status"], "monitored=1 must flip to ENABLED")
+	require.Equal(t, "0", hosts[0].(map[string]any)["status"], "monitored=1 must flip to ENABLED (6.0 numeric string)")
 }
 
 // ---- NetBox ----
@@ -303,11 +306,11 @@ func TestExportCenterCandidatesAndConfirm(t *testing.T) {
 		} `json:"device"`
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
-	require.Equal(t, "http://10.0.6.10:9100", got.Device.NodeExporterURL)
+	require.Equal(t, "http://10.0.6.10:9100/metrics", got.Device.NodeExporterURL, "the confirmed URL is persisted normalized")
 
 	var stored string
 	require.NoError(t, d.QueryRow(`SELECT node_exporter_url FROM devices WHERE id = ?`, deviceID).Scan(&stored))
-	require.Equal(t, "http://10.0.6.10:9100", stored)
+	require.Equal(t, "http://10.0.6.10:9100/metrics", stored, "raw client strings never reach the scrape column")
 
 	// After confirmation the candidate list drops the confirmed row.
 	w = httptest.NewRecorder()
@@ -417,4 +420,27 @@ func TestExportCenter_DeadDB(t *testing.T) {
 	w := httptest.NewRecorder()
 	hNil.ExportSSHConfig(w, httptest.NewRequest("GET", "/exports/ssh-config", nil))
 	require.Equal(t, http.StatusInternalServerError, w.Code)
+}
+
+// TestExportArtifact_DeadDBAndUnknownID: the registry route 404s unknown ids
+// before touching the DB, and a dead DB surfaces as 500 for a known id.
+func TestExportArtifact_DeadDBAndUnknownID(t *testing.T) {
+	dead := handler.NewExportCenterHandler(closedDB(t), closedDB(t))
+
+	req := httptest.NewRequest("GET", "/exports/artifacts/zabbix", nil)
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("id", "zabbix")
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	w := httptest.NewRecorder()
+	dead.ExportArtifact(w, req)
+	require.Equal(t, http.StatusInternalServerError, w.Code)
+
+	// Unknown id → 404 without a DB round-trip.
+	req2 := httptest.NewRequest("GET", "/exports/artifacts/nope", nil)
+	rctx2 := chi.NewRouteContext()
+	rctx2.URLParams.Add("id", "nope")
+	req2 = req2.WithContext(context.WithValue(req2.Context(), chi.RouteCtxKey, rctx2))
+	w2 := httptest.NewRecorder()
+	dead.ExportArtifact(w2, req2)
+	require.Equal(t, http.StatusNotFound, w2.Code)
 }

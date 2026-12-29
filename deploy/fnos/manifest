@@ -1,7 +1,7 @@
 appname               = mibee-steward
 version               = 0.0.0
 display_name          = MiBee Steward
-desc                  = 网络与 IoT 资产发现与登记中心（CMDB-lite）：主动探测（ICMP/TCP/HTTP/TLS/DNS/SNMP）、被动发现、指纹分类、拨测合成监测与分布式 center/agent 模型。单二进制、内嵌 Web UI、零云依赖，数据全部留在本机。开源免费（AGPL-3.0）。
+desc                  = MiBeeSteward 是一款开源的网络与 IoT 资产管理工具，提供设备发现、自动识别和资产注册功能。通过多种协议主动探测与被动监听相结合的方式，自动发现网络中的设备，利用协议指纹推断设备类型、品牌和型号，并持续跟踪资产状态变化。<br /><br /><strong>核心功能</strong><br />• 多协议探测：支持 ICMP、TCP、SNMP v1/v2c/v3、HTTP、RTSP、ONVIF、mDNS 等多种协议主动探测<br />• 设备指纹识别：内置协议指纹库，自动识别设备类型、品牌、型号<br />• 资产注册管理：CMDB 轻量级资产库，支持设备心跳监测、变更检测（新增/变更/丢失）和配置变更监控<br />• 拓扑发现：支持 L2 拓扑发现，通过 Bridge-MIB SNMP 走访交换机转发表，学习 MAC 与端口对应关系<br />• 配置备份：支持 Oxidized/RANCID 风格的 SSH running-config 定时备份，版本化管理与差异对比<br />• 通知告警：支持 webhook/email 规则驱动的告警通知，内置反抖动冷却机制<br />• Prometheus 集成：提供 /metrics 指标端点和 /sd 服务发现，无缝接入 Prometheus 生态<br />• 分布式探测：支持远程 LAN 轻量级代理（mibee-agent）上报中心<br />• TLS 证书管理：自动收集 TLS 证书链，监控证书过期状态<br />• Web UI：内置 SvelteKit 驱动的仪表板，支持实时监控、设备过滤、变更历史查看<br /><br /><strong>技术特性</strong><br />• 单二进制部署：零依赖静态编译（CGO_ENABLED=0），前端嵌入可执行文件<br />• RBAC 权限控制：基于能力的角色管理（管理员/操作员/查看者）+ 网络级权限隔离<br />• JWT 认证：TOTP 双因素认证 + 机器认证 Token<br />• 多语言支持：中英文双语界面<br /><br /><strong>适用场景</strong><br />• 家庭/办公室网络设备管理<br />• 小型网络监控中心（NOC）<br />• IoT 设备发现与追踪<br />• DevOps 资产生命周期管理<br /><br />开源免费（AGPL-3.0）。
 platform              = arm
 os_min_version        = 1.2.0
 source                = thirdparty

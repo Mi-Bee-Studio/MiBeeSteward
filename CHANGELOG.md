@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Export center: full-ecosystem artifact registry** — the Assets → Export & Integrations tab is reorganized into three sections (持续集成源 / 文件导出 / Exporter 确认) and now renders the inventory into ready-to-import artifacts for every ecosystem in the integration review: Prometheus/vmagent HTTP SD + file_sd, Netdata targets, Prometheus/Alertmanager alerting rules, Zabbix hosts (6.x and 7.0 schemas selectable), LibreNMS, Checkmk, Uptime Kuma, NetBox + Nautobot IPAM, phpIPAM, TeemIP, Snipe-IT, GLPI, generic inventory CSV/JSON, SSH config, Oxidized + RANCID router.db, Mermaid + draw.io topology, generic JSON/NDJSON for n8n/webhooks, Ansible inventory (YAML/INI), and Consul/Eureka service registries. New registry endpoints `GET /api/v1/exports/formats` + `GET /api/v1/exports/artifacts/{id}` (compatibility routes `/exports/ssh-config`, `/exports/zabbix`, `/exports/netbox` kept); the UI catalog carries per-artifact format/version options, full-content copy (preview display is capped, the clipboard never is), and a configurable SD base URL for snippets.
+
+### Fixed
+
+- **Export-center scope isolation (#138)**: every `/api/v1/exports/*` route now runs behind `NetworkScope` — overview/candidates/confirm and all exports/artifacts see only the caller's granted networks (scan results scope through `scan_tasks.network_id`); confirming an out-of-scope device 404s like an unregistered one, so closed-mode viewers can no longer enumerate/export other networks' inventory.
+- **Exporter confirm persists the normalized URL**: the URL validated was not the URL stored — raw client strings (or a bare default) landed in `devices.node_exporter_url` verbatim. The endpoint now accepts the candidate URL from the UI and stores the normalized `scheme://host:port/path` form.
+- **"Export current filters" on the list pages**: `/devices/export` now parses the full device-list query (status/type/search/created-range/network/tag/lifecycle/sort/order — previously it silently ignored all of them) and the devices page sends its active filters; `/audit-logs/export` honors user/action/resource-type/date-range/search (the audit page sends its filters, including search; bare YYYY-MM-DD dates now parse as inclusive day bounds — the date filter used to be silently dropped); `/scanner/results/export` honors the ip/alive filters and column sort like the results list.
+- **Export correctness fixes**: Zabbix export emits the per-version schema (6.0 numeric-string enums + root `groups`; 7.0 named enums + `host_groups`/`monitored_by`, previously always a 6.0-shaped document labeled 6.0); NetBox addresses on IPv6 devices get /128 instead of a bogus /32; SSH aliases and Zabbix technical names are IPv6-safe; `truncate` is rune-safe (CJK descriptions no longer corrupt the CSV with split multibyte runes); the SSH-port probe matches `protocol` case-insensitively.
+- **Export-center UI robustness**: candidate list is searchable and paginated (previously capped at 20 rows with no hint), confirms send the detected URL, SD preview/loading/error states no longer render stale targets after filter changes, and manage-only actions (downloads/confirm) are hidden for read-only roles instead of failing at click time.
+
 ## [0.11.0] - 2026-12-29
 
 ### Added

@@ -77,6 +77,11 @@ func setupExportTest(t *testing.T) (*ExportService, *sql.DB) {
 			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 			updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 		);
+		-- networks exists for ListFiltered's LEFT JOIN (network_name column).
+		CREATE TABLE IF NOT EXISTS networks (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL UNIQUE
+		);
 		CREATE TABLE IF NOT EXISTS heartbeat_configs (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			device_id INTEGER NOT NULL,
@@ -177,7 +182,7 @@ func TestExport_Devices_CSV(t *testing.T) {
 	exportSeedDevices(t, dbConn, 3)
 
 	var buf bytes.Buffer
-	err := svc.Devices(context.Background(), "csv", &buf, domain.Scope{Global: true})
+	err := svc.Devices(context.Background(), "csv", &buf, domain.DeviceFilter{Archived: "all"})
 	require.NoError(t, err)
 
 	// Check UTF-8 BOM
@@ -213,7 +218,7 @@ func TestExport_Devices_JSON(t *testing.T) {
 	exportSeedDevices(t, dbConn, 2)
 
 	var buf bytes.Buffer
-	err := svc.Devices(context.Background(), "json", &buf, domain.Scope{Global: true})
+	err := svc.Devices(context.Background(), "json", &buf, domain.DeviceFilter{Archived: "all"})
 	require.NoError(t, err)
 
 	// Should be a valid JSON array
@@ -228,7 +233,7 @@ func TestExport_Devices_Empty(t *testing.T) {
 	svc, _ := setupExportTest(t)
 
 	var buf bytes.Buffer
-	err := svc.Devices(context.Background(), "csv", &buf, domain.Scope{Global: true})
+	err := svc.Devices(context.Background(), "csv", &buf, domain.DeviceFilter{Archived: "all"})
 	require.NoError(t, err)
 
 	// Should have BOM + header only
@@ -242,7 +247,7 @@ func TestExport_Devices_StreamChunks(t *testing.T) {
 	exportSeedDevices(t, dbConn, 2500)
 
 	var buf bytes.Buffer
-	err := svc.Devices(context.Background(), "csv", &buf, domain.Scope{Global: true})
+	err := svc.Devices(context.Background(), "csv", &buf, domain.DeviceFilter{Archived: "all"})
 	require.NoError(t, err)
 
 	// Skip BOM and header
@@ -327,7 +332,7 @@ func TestExport_AuditLogs_CSV(t *testing.T) {
 	exportSeedAuditLogs(t, dbConn, 3)
 
 	var buf bytes.Buffer
-	err := svc.AuditLogs(context.Background(), "csv", &buf)
+	err := svc.AuditLogs(context.Background(), "csv", &buf, domain.AuditLogFilter{})
 	require.NoError(t, err)
 
 	require.True(t, bytes.HasPrefix(buf.Bytes(), []byte{0xEF, 0xBB, 0xBF}))
@@ -356,7 +361,7 @@ func TestExport_AuditLogs_JSON(t *testing.T) {
 	exportSeedAuditLogs(t, dbConn, 2)
 
 	var buf bytes.Buffer
-	err := svc.AuditLogs(context.Background(), "json", &buf)
+	err := svc.AuditLogs(context.Background(), "json", &buf, domain.AuditLogFilter{})
 	require.NoError(t, err)
 
 	var result []json.RawMessage
@@ -370,7 +375,7 @@ func TestExport_AuditLogs_Empty(t *testing.T) {
 	svc, _ := setupExportTest(t)
 
 	var buf bytes.Buffer
-	err := svc.AuditLogs(context.Background(), "csv", &buf)
+	err := svc.AuditLogs(context.Background(), "csv", &buf, domain.AuditLogFilter{})
 	require.NoError(t, err)
 
 	require.True(t, bytes.HasPrefix(buf.Bytes(), []byte{0xEF, 0xBB, 0xBF}))
@@ -383,7 +388,7 @@ func TestExport_InvalidFormat_DefaultsToCSV(t *testing.T) {
 	exportSeedDevices(t, dbConn, 1)
 
 	var buf bytes.Buffer
-	err := svc.Devices(context.Background(), "yaml", &buf, domain.Scope{Global: true})
+	err := svc.Devices(context.Background(), "yaml", &buf, domain.DeviceFilter{Archived: "all"})
 	require.NoError(t, err)
 	require.True(t, bytes.HasPrefix(buf.Bytes(), []byte{0xEF, 0xBB, 0xBF}), "invalid format should default to CSV")
 }

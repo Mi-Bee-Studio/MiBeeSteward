@@ -43,85 +43,28 @@ func (s *AuditService) List(ctx context.Context, filter domain.AuditLogFilter) (
 		offset = 0
 	}
 
-	// For each filter, we need to pass a sentinel + value pair to sqlc.
-	// Sentinel = 0 for user_id, "" for strings/empty time, means "no filter".
-	var userIDSentinel int64
-	var userIDVal *int64
-	if filter.UserID != nil {
-		userIDSentinel = *filter.UserID
-		userIDVal = filter.UserID
-	}
+	params := auditQueryParams(filter, int64(limit), int64(offset))
 
-	actionSentinel := ""
-	actionVal := ""
-	if filter.Action != nil {
-		actionSentinel = *filter.Action
-		actionVal = *filter.Action
-	}
-
-	resourceTypeSentinel := ""
-	resourceTypeVal := ""
-	if filter.ResourceType != nil {
-		resourceTypeSentinel = *filter.ResourceType
-		resourceTypeVal = *filter.ResourceType
-	}
-
-	var dateFromSentinel interface{} = ""
-	var dateFromVal *time.Time
-	if filter.DateFrom != nil {
-		dateFromSentinel = *filter.DateFrom
-		dateFromVal = filter.DateFrom
-	}
-
-	var dateToSentinel interface{} = ""
-	var dateToVal *time.Time
-	if filter.DateTo != nil {
-		dateToSentinel = *filter.DateTo
-		dateToVal = filter.DateTo
-	}
-
-	// Search sentinel: empty string ⇒ no substring filter (the (? = '' OR ...)
-	// clause short-circuits). The search term is bound once per searched column
-	// (action/resource_type/ip_address), see ListAuditLogs SQL.
-	searchVal := filter.Search
-
-	logs, err := s.queries.ListAuditLogs(ctx, db.ListAuditLogsParams{
-		Column1:      userIDSentinel,
-		UserID:       userIDVal,
-		Column3:      actionSentinel,
-		Action:       actionVal,
-		Column5:      resourceTypeSentinel,
-		ResourceType: resourceTypeVal,
-		Column7:      dateFromSentinel,
-		CreatedAt:    dateFromVal,
-		Column9:      dateToSentinel,
-		CreatedAt_2:  dateToVal,
-		Column11:     searchVal,
-		LOWER:        searchVal,
-		LOWER_2:      searchVal,
-		LOWER_3:      searchVal,
-		Limit:        int64(limit),
-		Offset:       int64(offset),
-	})
+	logs, err := s.queries.ListAuditLogs(ctx, params)
 	if err != nil {
 		return nil, err
 	}
 
 	total, err := s.queries.CountAuditLogs(ctx, db.CountAuditLogsParams{
-		Column1:      userIDSentinel,
-		UserID:       userIDVal,
-		Column3:      actionSentinel,
-		Action:       actionVal,
-		Column5:      resourceTypeSentinel,
-		ResourceType: resourceTypeVal,
-		Column7:      dateFromSentinel,
-		CreatedAt:    dateFromVal,
-		Column9:      dateToSentinel,
-		CreatedAt_2:  dateToVal,
-		Column11:     searchVal,
-		LOWER:        searchVal,
-		LOWER_2:      searchVal,
-		LOWER_3:      searchVal,
+		Column1:      params.Column1,
+		UserID:       params.UserID,
+		Column3:      params.Column3,
+		Action:       params.Action,
+		Column5:      params.Column5,
+		ResourceType: params.ResourceType,
+		Column7:      params.Column7,
+		CreatedAt:    params.CreatedAt,
+		Column9:      params.Column9,
+		CreatedAt_2:  params.CreatedAt_2,
+		Column11:     params.Column11,
+		LOWER:        params.LOWER,
+		LOWER_2:      params.LOWER_2,
+		LOWER_3:      params.LOWER_3,
 	})
 	if err != nil {
 		return nil, err
@@ -162,6 +105,69 @@ func (s *AuditService) Facets(ctx context.Context) (*domain.AuditFacetsResponse,
 		Actions:       actions,
 		ResourceTypes: resourceTypes,
 	}, nil
+}
+
+// auditQueryParams maps an AuditLogFilter onto the sqlc sentinel params shared
+// by the list/count queries AND the streaming export. For each filter we pass
+// a sentinel + value pair: sentinel = 0 for user_id, "" for strings/empty
+// time, means "no filter". The search term is bound once per searched column
+// (action/resource_type/ip_address), see ListAuditLogs SQL.
+func auditQueryParams(filter domain.AuditLogFilter, limit, offset int64) db.ListAuditLogsParams {
+	var userIDSentinel int64
+	var userIDVal *int64
+	if filter.UserID != nil {
+		userIDSentinel = *filter.UserID
+		userIDVal = filter.UserID
+	}
+
+	actionSentinel := ""
+	actionVal := ""
+	if filter.Action != nil {
+		actionSentinel = *filter.Action
+		actionVal = *filter.Action
+	}
+
+	resourceTypeSentinel := ""
+	resourceTypeVal := ""
+	if filter.ResourceType != nil {
+		resourceTypeSentinel = *filter.ResourceType
+		resourceTypeVal = *filter.ResourceType
+	}
+
+	var dateFromSentinel interface{} = ""
+	var dateFromVal *time.Time
+	if filter.DateFrom != nil {
+		dateFromSentinel = *filter.DateFrom
+		dateFromVal = filter.DateFrom
+	}
+
+	var dateToSentinel interface{} = ""
+	var dateToVal *time.Time
+	if filter.DateTo != nil {
+		dateToSentinel = *filter.DateTo
+		dateToVal = filter.DateTo
+	}
+
+	searchVal := filter.Search
+
+	return db.ListAuditLogsParams{
+		Column1:      userIDSentinel,
+		UserID:       userIDVal,
+		Column3:      actionSentinel,
+		Action:       actionVal,
+		Column5:      resourceTypeSentinel,
+		ResourceType: resourceTypeVal,
+		Column7:      dateFromSentinel,
+		CreatedAt:    dateFromVal,
+		Column9:      dateToSentinel,
+		CreatedAt_2:  dateToVal,
+		Column11:     searchVal,
+		LOWER:        searchVal,
+		LOWER_2:      searchVal,
+		LOWER_3:      searchVal,
+		Limit:        limit,
+		Offset:       offset,
+	}
 }
 
 // toAuditLogResponse converts a ListAuditLogsRow to a domain.AuditLogResponse.

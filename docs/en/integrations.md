@@ -93,11 +93,57 @@ This is a deliberately generic contract: no receiver is special-cased in Steward
 
 Every channel has a **Test send** button in the UI (Settings → Notifications → channel row), use it to verify delivery before wiring rules.
 
+## Export Center: One-Click File Exports (All Ecosystems)
+
+Assets → **Export & Integrations** renders the whole inventory (shared filters: status / network / search) into ready-to-import files for every supported ecosystem. Every artifact is generated from one **network-scoped** snapshot: in closed mode a restricted user exports only their granted networks; downloads and confirmation require `dashboard:manage` (admin). Every card has a preview, and "Copy full content" always emits the complete file (only the display is truncated).
+
+API shape (also usable from scripts — see the n8n example below):
+
+- `GET /api/v1/exports/formats` — the artifact catalog (id / name / category / formats).
+- `GET /api/v1/exports/artifacts/{id}?format=…&status=&network_id=&search=…` — render one artifact.
+- Compatibility routes remain: `/exports/ssh-config`, `/exports/zabbix` (`?version=6.0|7.0&monitored=1`), `/exports/netbox` (`?format=csv|json`).
+
+| Category | Artifact (id) | Formats | Import location / usage |
+|---|---|---|---|
+| CI sources | `prometheus-http-sd` | http_sd JSON | Point `http_sd_configs` at this endpoint or the public `/sd`; targets carry `__scheme__`/`__metrics_path__`, zero relabel rules |
+| | `prometheus-file-sd` | file_sd YAML | Air-gapped setups poll the file via `file_sd_configs.files` |
+| | `netdata-targets` | YAML / txt | Scrape targets for Netdata's built-in Prometheus endpoint (`:19999/metrics`) |
+| | `alerting-rules` | rules YAML | Prometheus `rule_files`; alerts route through Alertmanager (Steward generates the file — it does not run the alerting stack) |
+| Monitoring | `zabbix` | zabbix_export JSON | Data collection → Hosts → Import; `version=6.0` (default; numeric-string enums, root key `groups`) or `7.0` (named enums, root key `host_groups`, `monitored_by`); imports DISABLED by default, `monitored=1` flips |
+| | `librenms` | CSV / add_device JSON | POST each JSON body to `/api/v0/devices` (LibreNMS API token) |
+| | `checkmk` | CSV | Setup → Hosts → Import (interactive column mapping; hostname + ipaddress are the essentials) |
+| | `uptime-kuma` | backup JSON | Settings → Backup import (one ping monitor per device + one HTTP monitor per confirmed exporter; verify keys against your Kuma version) |
+| IPAM | `netbox` | CSV / JSON | Data → IP Addresses → Import; JSON POSTs to `/api/ipam/ip-addresses/` (prefix from the owning network CIDR, /32 / /128 fallback) |
+| | `nautobot` | CSV / JSON | `/api/ipam/ip-addresses/` (same convention as NetBox) |
+| | `phpipam` | CSV | Administration → Import → IP addresses (`section`/`ip_addr`/`hostname`…) |
+| | `teemip` | CSV | iTop / TeemIP CSV import (interactive column mapping) |
+| ITAM | `snipe-it` | CSV | Snipe-IT importer (interactive mapping; `asset_tag` falls back to `STEW-<id>`) |
+| | `glpi` | CSV / JSON | Assets → Computers → Import from file |
+| | `inventory` | CSV / JSON | Generic inventory (network name / CIDR / site / lifecycle / owner) |
+| Config backup | `ssh-config` | ssh_config | One Host block per device (port from detection; User from the linked SSH credential's **username** — secrets never leave the store) |
+| | `oxidized` | router.db | Oxidized csv source (`hostname:ip:…:group`; credential columns empty, input/model configured Oxidized-side) |
+| | `rancid` | router.db | RANCID `hostname;type;status;state` |
+| Topology | `mermaid-topology` | Mermaid | Paste into any Mermaid renderer; network subgraphs + discovered links |
+| | `drawio-topology` | draw.io XML | Open in diagrams.net; one column per network, orthogonal edges |
+| Automation | `generic-json` | JSON / NDJSON | The generic feed for n8n / webhooks / scripts (see below) |
+| | `ansible-inventory` | YAML / INI | `ansible -i inventory.yml all -m ping`; grouped per network, stable aliases |
+| | `consul` | service definitions JSON | `{"service": …}` array for the Consul catalog |
+| | `eureka` | NDJSON | One Eureka register document per line (the `POST /eureka/apps/{app}` body) |
+
+**n8n / webhook feed**: an n8n HTTP Request node GETs this API directly (Header `Authorization: Bearer <token>`; log in once per run, see the login details in the next section); `format=ndjson` returns one device object per line for streaming consumers:
+
+```http
+GET {STEWARD}/api/v1/exports/artifacts/generic-json?format=json
+Authorization: Bearer <token>
+```
+
+> **Boundary**: all of the above are **exports** — Steward does not build in alerting, dashboards, status pages or service registries; it only produces importable files/payloads. Running those stacks stays the target system's job.
+
 ## Asset Sync: NetBox, Zabbix, GLPI
 
 Steward owns **discovery and identification**; your CMDB and monitoring systems own lifecycle management and alerting. The sync direction shown here is Steward → target: a small scheduled script pulls the asset list from Steward's REST API and upserts it into the target system. The reverse direction exists too — `POST /api/v1/devices` creates a manual device, `POST /api/v1/scanner/add-devices` imports scan results as assets.
 
-> **No-script path:** Assets → **Export & Integrations** generates the same artifacts from the UI — a Zabbix host-import JSON, NetBox IP-address CSV/JSON, and an SSH config — with live previews and status/network filters, plus managed Prometheus service discovery (target preview, copyable URL, and one-click confirmation of detected exporters). Use the scripted path below when you need scheduling, custom field mapping, or reverse sync.
+> **No-script path:** Assets → **Export & Integrations** generates ready-to-import files for every supported ecosystem from the UI (Zabbix / NetBox / GLPI / Checkmk / LibreNMS / Snipe-IT / Ansible / phpIPAM… — the full catalog is in the next section, "Export Center"), with live previews and status/network/search filters, plus managed Prometheus service discovery (target preview, copyable URL, and one-click confirmation of detected exporters). Use the scripted path below when you need scheduling, custom field mapping, or reverse sync.
 
 The Steward side is identical for every target system:
 

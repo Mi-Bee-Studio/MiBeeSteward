@@ -29,7 +29,11 @@ func NewExportHandler(svc *service.ExportService) *ExportHandler {
 	return &ExportHandler{svc: svc}
 }
 
-// ExportDevices handles GET /api/v1/devices/export?format=csv
+// ExportDevices handles GET /api/v1/devices/export?format=csv — the query
+// mirrors the device LIST endpoint (#current-filters export): whatever
+// status/type/search/lifecycle/network/tag/created-range/sort the page is
+// showing is what the export contains. Object-level network scope applies on
+// top (a closed-mode caller exports only their granted networks).
 func (h *ExportHandler) ExportDevices(w http.ResponseWriter, r *http.Request) {
 	format := r.URL.Query().Get("format")
 	if format == "" {
@@ -37,6 +41,12 @@ func (h *ExportHandler) ExportDevices(w http.ResponseWriter, r *http.Request) {
 	}
 	if format != "csv" && format != "json" {
 		Error(w, http.StatusBadRequest, "unsupported export format, use csv or json")
+		return
+	}
+
+	filter, err := parseDeviceFilterQuery(r)
+	if err != nil {
+		Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -49,9 +59,60 @@ func (h *ExportHandler) ExportDevices(w http.ResponseWriter, r *http.Request) {
 		f.Flush()
 	}
 
-	if err := h.svc.Devices(r.Context(), format, w, domain.ScopeFromContext(r.Context())); err != nil {
+	if err := h.svc.Devices(r.Context(), format, w, filter); err != nil {
 		Error(w, http.StatusInternalServerError, "export failed")
 	}
+}
+
+// parseDeviceFilterQuery maps the device-list query params onto a
+// domain.DeviceFilter — the same contract DeviceHandler.List uses, minus
+// pagination (the export streams everything matching the filter). Archived
+// defaults to "all" (the export is the whole inventory, matching the
+// historical behavior; archived=only narrows the stream to the archive).
+func parseDeviceFilterQuery(r *http.Request) (domain.DeviceFilter, error) {
+	q := r.URL.Query()
+	filter := domain.DeviceFilter{
+		Status:   q.Get("status"),
+		Type:     q.Get("type"),
+		Search:   q.Get("search"),
+		SortBy:   q.Get("sort"),
+		Order:    q.Get("order"),
+		Archived: "all",
+	}
+	if v := q.Get("archived"); v != "" {
+		filter.Archived = v
+	}
+	if v := q.Get("created_from"); v != "" {
+		if t, ok := parseFlexibleTime(v); ok {
+			filter.CreatedAtFrom = &t
+		}
+	}
+	if v := q.Get("created_to"); v != "" {
+		if t, ok := parseFlexibleTime(v); ok {
+			filter.CreatedAtTo = &t
+		}
+	}
+	if v := q.Get("network_id"); v != "" {
+		if id, err := strconv.ParseInt(v, 10, 64); err == nil && id > 0 {
+			filter.NetworkID = &id
+		} else {
+			return filter, nil //nolint:nilerr // malformed ids degrade to "no filter", same as the list
+		}
+	}
+	if v := q.Get("tag_id"); v != "" {
+		if id, err := strconv.ParseInt(v, 10, 64); err == nil && id > 0 {
+			filter.TagID = &id
+		}
+	}
+	if v := q.Get("lifecycle_state"); domain.ValidLifecycleState(v) {
+		filter.LifecycleState = v
+	}
+	// Object-level network scope (#138 Phase 2), same as the list endpoint.
+	if scope := domain.ScopeFromContext(r.Context()); !scope.IsGlobal() {
+		filter.ScopeRestricted = true
+		filter.ScopeNetworkIDs = scope.NetworkIDs
+	}
+	return filter, nil
 }
 
 // ExportHeartbeatResults handles GET /api/v1/devices/{id}/heartbeat-results/export?format=csv
@@ -86,7 +147,9 @@ func (h *ExportHandler) ExportHeartbeatResults(w http.ResponseWriter, r *http.Re
 	}
 }
 
-// ExportAuditLogs handles GET /api/v1/audit-logs/export?format=csv
+// ExportAuditLogs handles GET /api/v1/audit-logs/export?format=csv — the query
+// mirrors the audit LIST endpoint (user_id/action/resource_type/date range/
+// search), so the export contains exactly what the page is showing.
 func (h *ExportHandler) ExportAuditLogs(w http.ResponseWriter, r *http.Request) {
 	format := r.URL.Query().Get("format")
 	if format == "" {
@@ -94,6 +157,12 @@ func (h *ExportHandler) ExportAuditLogs(w http.ResponseWriter, r *http.Request) 
 	}
 	if format != "csv" && format != "json" {
 		Error(w, http.StatusBadRequest, "unsupported export format, use csv or json")
+		return
+	}
+
+	filter, err := parseAuditFilterQuery(r)
+	if err != nil {
+		Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -106,9 +175,15 @@ func (h *ExportHandler) ExportAuditLogs(w http.ResponseWriter, r *http.Request) 
 		f.Flush()
 	}
 
-	if err := h.svc.AuditLogs(r.Context(), format, w); err != nil {
+	if err := h.svc.AuditLogs(r.Context(), format, w, filter); err != nil {
 		Error(w, http.StatusInternalServerError, "export failed")
 	}
+}
+
+// parseAuditFilterQuery maps the audit-list query onto domain.AuditLogFilter
+// (no pagination: the export streams everything matching the filter).
+func parseAuditFilterQuery(r *http.Request) (domain.AuditLogFilter, error) {
+	return parseAuditQuery(r.URL.Query())
 }
 
 // exportHeaders returns Content-Type and Content-Disposition for the given format.

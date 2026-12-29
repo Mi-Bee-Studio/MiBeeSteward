@@ -124,12 +124,12 @@ func TestExportService_DeadDB_FirstFetchFails(t *testing.T) {
 	svc := NewExportService(dead, dead, conn)
 
 	var sb strings.Builder
-	require.Error(t, svc.Devices(context.Background(), "csv", &sb, domain.Scope{Global: true}))
-	require.Error(t, svc.Devices(context.Background(), "json", &sb, domain.Scope{Global: true}))
+	require.Error(t, svc.Devices(context.Background(), "csv", &sb, domain.DeviceFilter{Archived: "all"}))
+	require.Error(t, svc.Devices(context.Background(), "json", &sb, domain.DeviceFilter{Archived: "all"}))
 	require.Error(t, svc.HeartbeatResults(context.Background(), 1, "csv", &sb))
 	require.Error(t, svc.HeartbeatResults(context.Background(), 1, "json", &sb))
-	require.Error(t, svc.AuditLogs(context.Background(), "csv", &sb))
-	require.Error(t, svc.AuditLogs(context.Background(), "json", &sb))
+	require.Error(t, svc.AuditLogs(context.Background(), "csv", &sb, domain.AuditLogFilter{}))
+	require.Error(t, svc.AuditLogs(context.Background(), "json", &sb, domain.AuditLogFilter{}))
 }
 
 // TestDeviceRepository_ListFiltered_FilterArgs drives the dynamic-filter

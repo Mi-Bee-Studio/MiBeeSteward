@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -2220,18 +2222,36 @@ func (e WakeStatusSenderKind) Valid() bool {
 	}
 }
 
+// Defines values for GetAuditLogsExportParamsFormat.
+const (
+	GetAuditLogsExportParamsFormatCsv  GetAuditLogsExportParamsFormat = "csv"
+	GetAuditLogsExportParamsFormatJson GetAuditLogsExportParamsFormat = "json"
+)
+
+// Valid indicates whether the value is a known member of the GetAuditLogsExportParamsFormat enum.
+func (e GetAuditLogsExportParamsFormat) Valid() bool {
+	switch e {
+	case GetAuditLogsExportParamsFormatCsv:
+		return true
+	case GetAuditLogsExportParamsFormatJson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetDevicesParamsOrder.
 const (
-	Asc  GetDevicesParamsOrder = "asc"
-	Desc GetDevicesParamsOrder = "desc"
+	GetDevicesParamsOrderAsc  GetDevicesParamsOrder = "asc"
+	GetDevicesParamsOrderDesc GetDevicesParamsOrder = "desc"
 )
 
 // Valid indicates whether the value is a known member of the GetDevicesParamsOrder enum.
 func (e GetDevicesParamsOrder) Valid() bool {
 	switch e {
-	case Asc:
+	case GetDevicesParamsOrderAsc:
 		return true
-	case Desc:
+	case GetDevicesParamsOrderDesc:
 		return true
 	default:
 		return false
@@ -2280,6 +2300,111 @@ func (e GetDevicesParamsLifecycleState) Valid() bool {
 	case GetDevicesParamsLifecycleStateRetired:
 		return true
 	case GetDevicesParamsLifecycleStateSpare:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetDevicesExportParamsFormat.
+const (
+	GetDevicesExportParamsFormatCsv  GetDevicesExportParamsFormat = "csv"
+	GetDevicesExportParamsFormatJson GetDevicesExportParamsFormat = "json"
+)
+
+// Valid indicates whether the value is a known member of the GetDevicesExportParamsFormat enum.
+func (e GetDevicesExportParamsFormat) Valid() bool {
+	switch e {
+	case GetDevicesExportParamsFormatCsv:
+		return true
+	case GetDevicesExportParamsFormatJson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetDevicesExportParamsStatus.
+const (
+	GetDevicesExportParamsStatusOffline GetDevicesExportParamsStatus = "offline"
+	GetDevicesExportParamsStatusOnline  GetDevicesExportParamsStatus = "online"
+	GetDevicesExportParamsStatusUnknown GetDevicesExportParamsStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the GetDevicesExportParamsStatus enum.
+func (e GetDevicesExportParamsStatus) Valid() bool {
+	switch e {
+	case GetDevicesExportParamsStatusOffline:
+		return true
+	case GetDevicesExportParamsStatusOnline:
+		return true
+	case GetDevicesExportParamsStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetDevicesExportParamsLifecycleState.
+const (
+	GetDevicesExportParamsLifecycleStateInUse   GetDevicesExportParamsLifecycleState = "in_use"
+	GetDevicesExportParamsLifecycleStateLent    GetDevicesExportParamsLifecycleState = "lent"
+	GetDevicesExportParamsLifecycleStateRepair  GetDevicesExportParamsLifecycleState = "repair"
+	GetDevicesExportParamsLifecycleStateRetired GetDevicesExportParamsLifecycleState = "retired"
+	GetDevicesExportParamsLifecycleStateSpare   GetDevicesExportParamsLifecycleState = "spare"
+)
+
+// Valid indicates whether the value is a known member of the GetDevicesExportParamsLifecycleState enum.
+func (e GetDevicesExportParamsLifecycleState) Valid() bool {
+	switch e {
+	case GetDevicesExportParamsLifecycleStateInUse:
+		return true
+	case GetDevicesExportParamsLifecycleStateLent:
+		return true
+	case GetDevicesExportParamsLifecycleStateRepair:
+		return true
+	case GetDevicesExportParamsLifecycleStateRetired:
+		return true
+	case GetDevicesExportParamsLifecycleStateSpare:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetDevicesExportParamsArchived.
+const (
+	GetDevicesExportParamsArchivedAll   GetDevicesExportParamsArchived = "all"
+	GetDevicesExportParamsArchivedEmpty GetDevicesExportParamsArchived = ""
+	GetDevicesExportParamsArchivedOnly  GetDevicesExportParamsArchived = "only"
+)
+
+// Valid indicates whether the value is a known member of the GetDevicesExportParamsArchived enum.
+func (e GetDevicesExportParamsArchived) Valid() bool {
+	switch e {
+	case GetDevicesExportParamsArchivedAll:
+		return true
+	case GetDevicesExportParamsArchivedEmpty:
+		return true
+	case GetDevicesExportParamsArchivedOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetDevicesExportParamsOrder.
+const (
+	GetDevicesExportParamsOrderAsc  GetDevicesExportParamsOrder = "asc"
+	GetDevicesExportParamsOrderDesc GetDevicesExportParamsOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the GetDevicesExportParamsOrder enum.
+func (e GetDevicesExportParamsOrder) Valid() bool {
+	switch e {
+	case GetDevicesExportParamsOrderAsc:
+		return true
+	case GetDevicesExportParamsOrderDesc:
 		return true
 	default:
 		return false
@@ -2355,18 +2480,117 @@ func (e GetDevicesIdMetricsParamsRange) Valid() bool {
 	}
 }
 
+// Defines values for GetExportsArtifactsIdParamsStatus.
+const (
+	GetExportsArtifactsIdParamsStatusOffline GetExportsArtifactsIdParamsStatus = "offline"
+	GetExportsArtifactsIdParamsStatusOnline  GetExportsArtifactsIdParamsStatus = "online"
+)
+
+// Valid indicates whether the value is a known member of the GetExportsArtifactsIdParamsStatus enum.
+func (e GetExportsArtifactsIdParamsStatus) Valid() bool {
+	switch e {
+	case GetExportsArtifactsIdParamsStatusOffline:
+		return true
+	case GetExportsArtifactsIdParamsStatusOnline:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetExportsArtifactsIdParamsVersion.
+const (
+	N60 GetExportsArtifactsIdParamsVersion = "6.0"
+	N70 GetExportsArtifactsIdParamsVersion = "7.0"
+)
+
+// Valid indicates whether the value is a known member of the GetExportsArtifactsIdParamsVersion enum.
+func (e GetExportsArtifactsIdParamsVersion) Valid() bool {
+	switch e {
+	case N60:
+		return true
+	case N70:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetExportsArtifactsIdParamsMonitored.
+const (
+	GetExportsArtifactsIdParamsMonitoredN1 GetExportsArtifactsIdParamsMonitored = "1"
+)
+
+// Valid indicates whether the value is a known member of the GetExportsArtifactsIdParamsMonitored enum.
+func (e GetExportsArtifactsIdParamsMonitored) Valid() bool {
+	switch e {
+	case GetExportsArtifactsIdParamsMonitoredN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetExportsArtifactsIdParamsSshOnly.
+const (
+	GetExportsArtifactsIdParamsSshOnlyN1 GetExportsArtifactsIdParamsSshOnly = "1"
+)
+
+// Valid indicates whether the value is a known member of the GetExportsArtifactsIdParamsSshOnly enum.
+func (e GetExportsArtifactsIdParamsSshOnly) Valid() bool {
+	switch e {
+	case GetExportsArtifactsIdParamsSshOnlyN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetExportsFormats200JSONResponseBodyArtifactsCategory.
+const (
+	Automation   GetExportsFormats200JSONResponseBodyArtifactsCategory = "automation"
+	Ci           GetExportsFormats200JSONResponseBodyArtifactsCategory = "ci"
+	ConfigBackup GetExportsFormats200JSONResponseBodyArtifactsCategory = "config-backup"
+	Ipam         GetExportsFormats200JSONResponseBodyArtifactsCategory = "ipam"
+	Itam         GetExportsFormats200JSONResponseBodyArtifactsCategory = "itam"
+	Monitoring   GetExportsFormats200JSONResponseBodyArtifactsCategory = "monitoring"
+	Topology     GetExportsFormats200JSONResponseBodyArtifactsCategory = "topology"
+)
+
+// Valid indicates whether the value is a known member of the GetExportsFormats200JSONResponseBodyArtifactsCategory enum.
+func (e GetExportsFormats200JSONResponseBodyArtifactsCategory) Valid() bool {
+	switch e {
+	case Automation:
+		return true
+	case Ci:
+		return true
+	case ConfigBackup:
+		return true
+	case Ipam:
+		return true
+	case Itam:
+		return true
+	case Monitoring:
+		return true
+	case Topology:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetExportsNetboxParamsFormat.
 const (
-	Csv  GetExportsNetboxParamsFormat = "csv"
-	Json GetExportsNetboxParamsFormat = "json"
+	GetExportsNetboxParamsFormatCsv  GetExportsNetboxParamsFormat = "csv"
+	GetExportsNetboxParamsFormatJson GetExportsNetboxParamsFormat = "json"
 )
 
 // Valid indicates whether the value is a known member of the GetExportsNetboxParamsFormat enum.
 func (e GetExportsNetboxParamsFormat) Valid() bool {
 	switch e {
-	case Csv:
+	case GetExportsNetboxParamsFormatCsv:
 		return true
-	case Json:
+	case GetExportsNetboxParamsFormatJson:
 		return true
 	default:
 		return false
@@ -2568,6 +2792,63 @@ func (e GetScannerResultsParamsAlive) Valid() bool {
 	case GetScannerResultsParamsAliveN0:
 		return true
 	case GetScannerResultsParamsAliveN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetScannerResultsExportParamsAlive.
+const (
+	GetScannerResultsExportParamsAliveN0 GetScannerResultsExportParamsAlive = "0"
+	GetScannerResultsExportParamsAliveN1 GetScannerResultsExportParamsAlive = "1"
+)
+
+// Valid indicates whether the value is a known member of the GetScannerResultsExportParamsAlive enum.
+func (e GetScannerResultsExportParamsAlive) Valid() bool {
+	switch e {
+	case GetScannerResultsExportParamsAliveN0:
+		return true
+	case GetScannerResultsExportParamsAliveN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetScannerResultsExportParamsSort.
+const (
+	Ip     GetScannerResultsExportParamsSort = "ip"
+	Ports  GetScannerResultsExportParamsSort = "ports"
+	Status GetScannerResultsExportParamsSort = "status"
+)
+
+// Valid indicates whether the value is a known member of the GetScannerResultsExportParamsSort enum.
+func (e GetScannerResultsExportParamsSort) Valid() bool {
+	switch e {
+	case Ip:
+		return true
+	case Ports:
+		return true
+	case Status:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetScannerResultsExportParamsOrder.
+const (
+	GetScannerResultsExportParamsOrderAsc  GetScannerResultsExportParamsOrder = "asc"
+	GetScannerResultsExportParamsOrderDesc GetScannerResultsExportParamsOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the GetScannerResultsExportParamsOrder enum.
+func (e GetScannerResultsExportParamsOrder) Valid() bool {
+	switch e {
+	case GetScannerResultsExportParamsOrderAsc:
+		return true
+	case GetScannerResultsExportParamsOrderDesc:
 		return true
 	default:
 		return false
@@ -5414,6 +5695,26 @@ type GetAuditLogsParams struct {
 	Search       *string    `form:"search,omitempty" json:"search,omitempty"`
 }
 
+// GetAuditLogsExportParams defines parameters for GetAuditLogsExport.
+type GetAuditLogsExportParams struct {
+	Format       *GetAuditLogsExportParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+	UserId       *int                            `form:"user_id,omitempty" json:"user_id,omitempty"`
+	Action       *string                         `form:"action,omitempty" json:"action,omitempty"`
+	ResourceType *string                         `form:"resource_type,omitempty" json:"resource_type,omitempty"`
+
+	// DateFrom RFC3339 or YYYY-MM-DD (start of day)
+	DateFrom *string `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo RFC3339 or YYYY-MM-DD (end of day)
+	DateTo *string `form:"date_to,omitempty" json:"date_to,omitempty"`
+
+	// Search Substring match over action/resource_type/ip_address
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// GetAuditLogsExportParamsFormat defines parameters for GetAuditLogsExport.
+type GetAuditLogsExportParamsFormat string
+
 // PostAuth2faVerifyJSONBody defines parameters for PostAuth2faVerify.
 type PostAuth2faVerifyJSONBody struct {
 	// Challenge One-time challenge returned by /auth/login after password success
@@ -5496,6 +5797,43 @@ type GetDevicesParamsArchived string
 
 // GetDevicesParamsLifecycleState defines parameters for GetDevices.
 type GetDevicesParamsLifecycleState string
+
+// GetDevicesExportParams defines parameters for GetDevicesExport.
+type GetDevicesExportParams struct {
+	Format *GetDevicesExportParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+	Status *GetDevicesExportParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Type   *string                       `form:"type,omitempty" json:"type,omitempty"`
+	Search *string                       `form:"search,omitempty" json:"search,omitempty"`
+
+	// CreatedFrom Date or RFC3339 timestamp (inclusive)
+	CreatedFrom *string `form:"created_from,omitempty" json:"created_from,omitempty"`
+
+	// CreatedTo Date or RFC3339 timestamp (inclusive)
+	CreatedTo      *string                               `form:"created_to,omitempty" json:"created_to,omitempty"`
+	NetworkId      *int                                  `form:"network_id,omitempty" json:"network_id,omitempty"`
+	TagId          *int                                  `form:"tag_id,omitempty" json:"tag_id,omitempty"`
+	LifecycleState *GetDevicesExportParamsLifecycleState `form:"lifecycle_state,omitempty" json:"lifecycle_state,omitempty"`
+
+	// Archived all = whole inventory (default); '' = active library; only = archive
+	Archived *GetDevicesExportParamsArchived `form:"archived,omitempty" json:"archived,omitempty"`
+	Sort     *string                         `form:"sort,omitempty" json:"sort,omitempty"`
+	Order    *GetDevicesExportParamsOrder    `form:"order,omitempty" json:"order,omitempty"`
+}
+
+// GetDevicesExportParamsFormat defines parameters for GetDevicesExport.
+type GetDevicesExportParamsFormat string
+
+// GetDevicesExportParamsStatus defines parameters for GetDevicesExport.
+type GetDevicesExportParamsStatus string
+
+// GetDevicesExportParamsLifecycleState defines parameters for GetDevicesExport.
+type GetDevicesExportParamsLifecycleState string
+
+// GetDevicesExportParamsArchived defines parameters for GetDevicesExport.
+type GetDevicesExportParamsArchived string
+
+// GetDevicesExportParamsOrder defines parameters for GetDevicesExport.
+type GetDevicesExportParamsOrder string
 
 // PostDevicesIdArchiveJSONBody defines parameters for PostDevicesIdArchive.
 type PostDevicesIdArchiveJSONBody struct {
@@ -5630,6 +5968,44 @@ type PostDocumentsUploadMultipartBody struct {
 type GetDocumentsIdDownloadParams struct {
 	Inline *string `form:"inline,omitempty" json:"inline,omitempty"`
 }
+
+// GetExportsArtifactsIdParams defines parameters for GetExportsArtifactsId.
+type GetExportsArtifactsIdParams struct {
+	// Format Output format (defaults to the artifact's first format)
+	Format    *string                            `form:"format,omitempty" json:"format,omitempty"`
+	Status    *GetExportsArtifactsIdParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	NetworkId *int                               `form:"network_id,omitempty" json:"network_id,omitempty"`
+
+	// Search Substring match over name/ip
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+
+	// Version Zabbix artifact only: export schema version
+	Version *GetExportsArtifactsIdParamsVersion `form:"version,omitempty" json:"version,omitempty"`
+
+	// Monitored Zabbix artifact only: import hosts ENABLED
+	Monitored *GetExportsArtifactsIdParamsMonitored `form:"monitored,omitempty" json:"monitored,omitempty"`
+
+	// SshOnly ssh-config artifact only: SSH-detected devices only
+	SshOnly *GetExportsArtifactsIdParamsSshOnly `form:"ssh_only,omitempty" json:"ssh_only,omitempty"`
+
+	// User ssh-config artifact only: default User line (no credentials stored)
+	User *string `form:"user,omitempty" json:"user,omitempty"`
+}
+
+// GetExportsArtifactsIdParamsStatus defines parameters for GetExportsArtifactsId.
+type GetExportsArtifactsIdParamsStatus string
+
+// GetExportsArtifactsIdParamsVersion defines parameters for GetExportsArtifactsId.
+type GetExportsArtifactsIdParamsVersion string
+
+// GetExportsArtifactsIdParamsMonitored defines parameters for GetExportsArtifactsId.
+type GetExportsArtifactsIdParamsMonitored string
+
+// GetExportsArtifactsIdParamsSshOnly defines parameters for GetExportsArtifactsId.
+type GetExportsArtifactsIdParamsSshOnly string
+
+// GetExportsFormats200JSONResponseBodyArtifactsCategory defines parameters for GetExportsFormats.
+type GetExportsFormats200JSONResponseBodyArtifactsCategory string
 
 // GetExportsNetboxParams defines parameters for GetExportsNetbox.
 type GetExportsNetboxParams struct {
@@ -5830,6 +6206,26 @@ type GetScannerResultsParams struct {
 
 // GetScannerResultsParamsAlive defines parameters for GetScannerResults.
 type GetScannerResultsParamsAlive string
+
+// GetScannerResultsExportParams defines parameters for GetScannerResultsExport.
+type GetScannerResultsExportParams struct {
+	TaskId int `form:"task_id" json:"task_id"`
+
+	// Ip Substring filter over the result IP
+	Ip    *string                             `form:"ip,omitempty" json:"ip,omitempty"`
+	Alive *GetScannerResultsExportParamsAlive `form:"alive,omitempty" json:"alive,omitempty"`
+	Sort  *GetScannerResultsExportParamsSort  `form:"sort,omitempty" json:"sort,omitempty"`
+	Order *GetScannerResultsExportParamsOrder `form:"order,omitempty" json:"order,omitempty"`
+}
+
+// GetScannerResultsExportParamsAlive defines parameters for GetScannerResultsExport.
+type GetScannerResultsExportParamsAlive string
+
+// GetScannerResultsExportParamsSort defines parameters for GetScannerResultsExport.
+type GetScannerResultsExportParamsSort string
+
+// GetScannerResultsExportParamsOrder defines parameters for GetScannerResultsExport.
+type GetScannerResultsExportParamsOrder string
 
 // GetScannerRunsParams defines parameters for GetScannerRuns.
 type GetScannerRunsParams struct {
@@ -6743,10 +7139,10 @@ type ClientInterface interface {
 	// Corresponds with GET /audit-logs (the `GetAuditLogs` operationId).
 	GetAuditLogs(ctx context.Context, params *GetAuditLogsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetAuditLogsExport CSV export
+	// GetAuditLogsExport CSV/JSON export (query mirrors the list endpoint)
 	//
 	// Corresponds with GET /audit-logs/export (the `GetAuditLogsExport` operationId).
-	GetAuditLogsExport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetAuditLogsExport(ctx context.Context, params *GetAuditLogsExportParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAuditLogsFacets Distinct action/resource_type values (filter dropdowns)
 	//
@@ -6937,8 +7333,10 @@ type ClientInterface interface {
 
 	// GetDevicesExport CSV/JSON export (query mirrors the list endpoint)
 	//
+	// Streams every device matching the given filter — the same query surface as GET /devices, so a list page can export exactly what it is showing. Object-level network scope applies on top.
+	//
 	// Corresponds with GET /devices/export (the `GetDevicesExport` operationId).
-	GetDevicesExport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetDevicesExport(ctx context.Context, params *GetDevicesExportParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDevicesStats Status/type counters
 	//
@@ -7283,6 +7681,13 @@ type ClientInterface interface {
 	// Corresponds with POST /documents/{id}/restore (the `PostDocumentsIdRestore` operationId).
 	PostDocumentsIdRestore(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetExportsArtifactsId Render one export artifact (Prometheus SD, Ansible, NetBox, Snipe-IT, Zabbix, LibreNMS, GLPI, Checkmk, Nautobot, n8n/webhook JSON, Mermaid/draw.io topology, phpIPAM, TeemIP, Oxidized/RANCID, alerting rules, Uptime Kuma, Netdata, Consul/Eureka, …)
+	//
+	// Renders the requested artifact from the caller's (scoped, filtered) inventory snapshot. 404 on unknown ids, 400 on an unsupported format for that artifact. Requires dashboard:manage like the other exports.
+	//
+	// Corresponds with GET /exports/artifacts/{id} (the `GetExportsArtifactsId` operationId).
+	GetExportsArtifactsId(ctx context.Context, id string, params *GetExportsArtifactsIdParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetExportsCandidates Scan-detected node_exporter endpoints not yet confirmed on a device
 	//
 	// Corresponds with GET /exports/candidates (the `GetExportsCandidates` operationId).
@@ -7305,6 +7710,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /exports/exporters/confirm (the `PostExportsExportersConfirm` operationId).
 	PostExportsExportersConfirm(ctx context.Context, body PostExportsExportersConfirmJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetExportsFormats Export artifact catalog (every ecosystem + format the export center can render)
+	//
+	// Metadata for the artifact registry: id / name / category / description plus the renderable formats of each artifact. Read-capable (dashboard:read); the downloads themselves are dashboard:manage.
+	//
+	// Corresponds with GET /exports/formats (the `GetExportsFormats` operationId).
+	GetExportsFormats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetExportsNetbox NetBox IP-address bulk import (CSV for the UI importer / JSON for the API)
 	//
@@ -7753,10 +8165,10 @@ type ClientInterface interface {
 	// Corresponds with GET /scanner/results (the `GetScannerResults` operationId).
 	GetScannerResults(ctx context.Context, params *GetScannerResultsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetScannerResultsExport CSV export of results
+	// GetScannerResultsExport CSV export of results (query mirrors the results list)
 	//
 	// Corresponds with GET /scanner/results/export (the `GetScannerResultsExport` operationId).
-	GetScannerResultsExport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetScannerResultsExport(ctx context.Context, params *GetScannerResultsExportParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetScannerResultsId One result row
 	//
@@ -8491,11 +8903,11 @@ func (c *Client) GetAuditLogs(ctx context.Context, params *GetAuditLogsParams, r
 	return c.Client.Do(req)
 }
 
-// GetAuditLogsExport CSV export
+// GetAuditLogsExport CSV/JSON export (query mirrors the list endpoint)
 //
 // Corresponds with GET /audit-logs/export (the `GetAuditLogsExport` operationId).
-func (c *Client) GetAuditLogsExport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetAuditLogsExportRequest(c.Server)
+func (c *Client) GetAuditLogsExport(ctx context.Context, params *GetAuditLogsExportParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAuditLogsExportRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -9045,9 +9457,11 @@ func (c *Client) PostDevicesBatchUpdateStatus(ctx context.Context, reqEditors ..
 
 // GetDevicesExport CSV/JSON export (query mirrors the list endpoint)
 //
+// Streams every device matching the given filter — the same query surface as GET /devices, so a list page can export exactly what it is showing. Object-level network scope applies on top.
+//
 // Corresponds with GET /devices/export (the `GetDevicesExport` operationId).
-func (c *Client) GetDevicesExport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetDevicesExportRequest(c.Server)
+func (c *Client) GetDevicesExport(ctx context.Context, params *GetDevicesExportParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDevicesExportRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -9991,6 +10405,23 @@ func (c *Client) PostDocumentsIdRestore(ctx context.Context, id Id, reqEditors .
 	return c.Client.Do(req)
 }
 
+// GetExportsArtifactsId Render one export artifact (Prometheus SD, Ansible, NetBox, Snipe-IT, Zabbix, LibreNMS, GLPI, Checkmk, Nautobot, n8n/webhook JSON, Mermaid/draw.io topology, phpIPAM, TeemIP, Oxidized/RANCID, alerting rules, Uptime Kuma, Netdata, Consul/Eureka, …)
+//
+// Renders the requested artifact from the caller's (scoped, filtered) inventory snapshot. 404 on unknown ids, 400 on an unsupported format for that artifact. Requires dashboard:manage like the other exports.
+//
+// Corresponds with GET /exports/artifacts/{id} (the `GetExportsArtifactsId` operationId).
+func (c *Client) GetExportsArtifactsId(ctx context.Context, id string, params *GetExportsArtifactsIdParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetExportsArtifactsIdRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetExportsCandidates Scan-detected node_exporter endpoints not yet confirmed on a device
 //
 // Corresponds with GET /exports/candidates (the `GetExportsCandidates` operationId).
@@ -10034,6 +10465,23 @@ func (c *Client) PostExportsExportersConfirmWithBody(ctx context.Context, conten
 // Corresponds with POST /exports/exporters/confirm (the `PostExportsExportersConfirm` operationId).
 func (c *Client) PostExportsExportersConfirm(ctx context.Context, body PostExportsExportersConfirmJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostExportsExportersConfirmRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetExportsFormats Export artifact catalog (every ecosystem + format the export center can render)
+//
+// Metadata for the artifact registry: id / name / category / description plus the renderable formats of each artifact. Read-capable (dashboard:read); the downloads themselves are dashboard:manage.
+//
+// Corresponds with GET /exports/formats (the `GetExportsFormats` operationId).
+func (c *Client) GetExportsFormats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetExportsFormatsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -11281,11 +11729,11 @@ func (c *Client) GetScannerResults(ctx context.Context, params *GetScannerResult
 	return c.Client.Do(req)
 }
 
-// GetScannerResultsExport CSV export of results
+// GetScannerResultsExport CSV export of results (query mirrors the results list)
 //
 // Corresponds with GET /scanner/results/export (the `GetScannerResultsExport` operationId).
-func (c *Client) GetScannerResultsExport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetScannerResultsExportRequest(c.Server)
+func (c *Client) GetScannerResultsExport(ctx context.Context, params *GetScannerResultsExportParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetScannerResultsExportRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -13166,7 +13614,7 @@ func NewGetAuditLogsRequest(server string, params *GetAuditLogsParams) (*http.Re
 }
 
 // NewGetAuditLogsExportRequest constructs an http.Request for the GetAuditLogsExport method
-func NewGetAuditLogsExportRequest(server string) (*http.Request, error) {
+func NewGetAuditLogsExportRequest(server string, params *GetAuditLogsExportParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -13182,6 +13630,105 @@ func NewGetAuditLogsExportRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Format != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "format", *params.Format, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.UserId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "user_id", *params.UserId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Action != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ResourceType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "resource_type", *params.ResourceType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DateFrom != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "date_from", *params.DateFrom, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DateTo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "date_to", *params.DateTo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -14414,7 +14961,7 @@ func NewPostDevicesBatchUpdateStatusRequest(server string) (*http.Request, error
 }
 
 // NewGetDevicesExportRequest constructs an http.Request for the GetDevicesExport method
-func NewGetDevicesExportRequest(server string) (*http.Request, error) {
+func NewGetDevicesExportRequest(server string, params *GetDevicesExportParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -14430,6 +14977,165 @@ func NewGetDevicesExportRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Format != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "format", *params.Format, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Type != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "type", *params.Type, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedFrom != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created_from", *params.CreatedFrom, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedTo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "created_to", *params.CreatedTo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NetworkId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "network_id", *params.NetworkId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TagId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag_id", *params.TagId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LifecycleState != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "lifecycle_state", *params.LifecycleState, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Archived != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "archived", *params.Archived, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Order != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "order", *params.Order, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -16793,6 +17499,151 @@ func NewPostDocumentsIdRestoreRequest(server string, id Id) (*http.Request, erro
 	return req, nil
 }
 
+// NewGetExportsArtifactsIdRequest constructs an http.Request for the GetExportsArtifactsId method
+func NewGetExportsArtifactsIdRequest(server string, id string, params *GetExportsArtifactsIdParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/exports/artifacts/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Format != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "format", *params.Format, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NetworkId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "network_id", *params.NetworkId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Version != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", *params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Monitored != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "monitored", *params.Monitored, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SshOnly != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ssh_only", *params.SshOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.User != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "user", *params.User, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetExportsCandidatesRequest constructs an http.Request for the GetExportsCandidates method
 func NewGetExportsCandidatesRequest(server string) (*http.Request, error) {
 	var err error
@@ -16856,6 +17707,33 @@ func NewPostExportsExportersConfirmRequestWithBody(server string, contentType st
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetExportsFormatsRequest constructs an http.Request for the GetExportsFormats method
+func NewGetExportsFormatsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/exports/formats")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -19931,7 +20809,7 @@ func NewGetScannerResultsRequest(server string, params *GetScannerResultsParams)
 }
 
 // NewGetScannerResultsExportRequest constructs an http.Request for the GetScannerResultsExport method
-func NewGetScannerResultsExportRequest(server string) (*http.Request, error) {
+func NewGetScannerResultsExportRequest(server string, params *GetScannerResultsExportParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -19947,6 +20825,77 @@ func NewGetScannerResultsExportRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "task_id", params.TaskId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Ip != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ip", *params.Ip, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Alive != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "alive", *params.Alive, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Order != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "order", *params.Order, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -22398,12 +23347,12 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /audit-logs (the `GetAuditLogs` operationId).
 	GetAuditLogsWithResponse(ctx context.Context, params *GetAuditLogsParams, reqEditors ...RequestEditorFn) (*GetAuditLogsResponse, error)
 
-	// GetAuditLogsExportWithResponse CSV export
+	// GetAuditLogsExportWithResponse CSV/JSON export (query mirrors the list endpoint)
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /audit-logs/export (the `GetAuditLogsExport` operationId).
-	GetAuditLogsExportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAuditLogsExportResponse, error)
+	GetAuditLogsExportWithResponse(ctx context.Context, params *GetAuditLogsExportParams, reqEditors ...RequestEditorFn) (*GetAuditLogsExportResponse, error)
 
 	// GetAuditLogsFacetsWithResponse Distinct action/resource_type values (filter dropdowns)
 	//
@@ -22652,10 +23601,12 @@ type ClientWithResponsesInterface interface {
 
 	// GetDevicesExportWithResponse CSV/JSON export (query mirrors the list endpoint)
 	//
+	// Streams every device matching the given filter — the same query surface as GET /devices, so a list page can export exactly what it is showing. Object-level network scope applies on top.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /devices/export (the `GetDevicesExport` operationId).
-	GetDevicesExportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDevicesExportResponse, error)
+	GetDevicesExportWithResponse(ctx context.Context, params *GetDevicesExportParams, reqEditors ...RequestEditorFn) (*GetDevicesExportResponse, error)
 
 	// GetDevicesStatsWithResponse Status/type counters
 	//
@@ -23088,6 +24039,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /documents/{id}/restore (the `PostDocumentsIdRestore` operationId).
 	PostDocumentsIdRestoreWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*PostDocumentsIdRestoreResponse, error)
 
+	// GetExportsArtifactsIdWithResponse Render one export artifact (Prometheus SD, Ansible, NetBox, Snipe-IT, Zabbix, LibreNMS, GLPI, Checkmk, Nautobot, n8n/webhook JSON, Mermaid/draw.io topology, phpIPAM, TeemIP, Oxidized/RANCID, alerting rules, Uptime Kuma, Netdata, Consul/Eureka, …)
+	//
+	// Renders the requested artifact from the caller's (scoped, filtered) inventory snapshot. 404 on unknown ids, 400 on an unsupported format for that artifact. Requires dashboard:manage like the other exports.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /exports/artifacts/{id} (the `GetExportsArtifactsId` operationId).
+	GetExportsArtifactsIdWithResponse(ctx context.Context, id string, params *GetExportsArtifactsIdParams, reqEditors ...RequestEditorFn) (*GetExportsArtifactsIdResponse, error)
+
 	// GetExportsCandidatesWithResponse Scan-detected node_exporter endpoints not yet confirmed on a device
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -23112,6 +24072,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /exports/exporters/confirm (the `PostExportsExportersConfirm` operationId).
 	PostExportsExportersConfirmWithResponse(ctx context.Context, body PostExportsExportersConfirmJSONRequestBody, reqEditors ...RequestEditorFn) (*PostExportsExportersConfirmResponse, error)
+
+	// GetExportsFormatsWithResponse Export artifact catalog (every ecosystem + format the export center can render)
+	//
+	// Metadata for the artifact registry: id / name / category / description plus the renderable formats of each artifact. Read-capable (dashboard:read); the downloads themselves are dashboard:manage.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /exports/formats (the `GetExportsFormats` operationId).
+	GetExportsFormatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetExportsFormatsResponse, error)
 
 	// GetExportsNetboxWithResponse NetBox IP-address bulk import (CSV for the UI importer / JSON for the API)
 	//
@@ -23694,12 +24663,12 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /scanner/results (the `GetScannerResults` operationId).
 	GetScannerResultsWithResponse(ctx context.Context, params *GetScannerResultsParams, reqEditors ...RequestEditorFn) (*GetScannerResultsResponse, error)
 
-	// GetScannerResultsExportWithResponse CSV export of results
+	// GetScannerResultsExportWithResponse CSV export of results (query mirrors the results list)
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /scanner/results/export (the `GetScannerResultsExport` operationId).
-	GetScannerResultsExportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetScannerResultsExportResponse, error)
+	GetScannerResultsExportWithResponse(ctx context.Context, params *GetScannerResultsExportParams, reqEditors ...RequestEditorFn) (*GetScannerResultsExportResponse, error)
 
 	// GetScannerResultsIdWithResponse One result row
 	//
@@ -28666,6 +29635,54 @@ func (r PostDocumentsIdRestoreResponse) ContentType() string {
 	return ""
 }
 
+type GetExportsArtifactsIdResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *interface{}
+	// YAML200 the response for an HTTP 200 `application/yaml` response
+	YAML200 *string
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetExportsArtifactsIdResponse) GetJSON200() *interface{} {
+	return r.JSON200
+}
+
+// GetYAML200 returns the response for an HTTP 200 `application/yaml` response
+func (r GetExportsArtifactsIdResponse) GetYAML200() *string {
+	return r.YAML200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetExportsArtifactsIdResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetExportsArtifactsIdResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetExportsArtifactsIdResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetExportsArtifactsIdResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetExportsCandidatesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -28739,6 +29756,69 @@ func (r PostExportsExportersConfirmResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostExportsExportersConfirmResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetExportsFormatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Artifacts *[]struct {
+			Category    *GetExportsFormats200JSONResponseBodyArtifactsCategory `json:"category,omitempty"`
+			Description *string                                                `json:"description,omitempty"`
+			Formats     *[]struct {
+				Id   *string `json:"id,omitempty"`
+				Name *string `json:"name,omitempty"`
+			} `json:"formats,omitempty"`
+			Id   *string `json:"id,omitempty"`
+			Name *string `json:"name,omitempty"`
+		} `json:"artifacts,omitempty"`
+	}
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetExportsFormatsResponse) GetJSON200() *struct {
+	Artifacts *[]struct {
+		Category    *GetExportsFormats200JSONResponseBodyArtifactsCategory `json:"category,omitempty"`
+		Description *string                                                `json:"description,omitempty"`
+		Formats     *[]struct {
+			Id   *string `json:"id,omitempty"`
+			Name *string `json:"name,omitempty"`
+		} `json:"formats,omitempty"`
+		Id   *string `json:"id,omitempty"`
+		Name *string `json:"name,omitempty"`
+	} `json:"artifacts,omitempty"`
+} {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetExportsFormatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetExportsFormatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetExportsFormatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetExportsFormatsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -34550,13 +35630,13 @@ func (c *ClientWithResponses) GetAuditLogsWithResponse(ctx context.Context, para
 	return ParseGetAuditLogsResponse(rsp)
 }
 
-// GetAuditLogsExportWithResponse CSV export
+// GetAuditLogsExportWithResponse CSV/JSON export (query mirrors the list endpoint)
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /audit-logs/export (the `GetAuditLogsExport` operationId).
-func (c *ClientWithResponses) GetAuditLogsExportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAuditLogsExportResponse, error) {
-	rsp, err := c.GetAuditLogsExport(ctx, reqEditors...)
+func (c *ClientWithResponses) GetAuditLogsExportWithResponse(ctx context.Context, params *GetAuditLogsExportParams, reqEditors ...RequestEditorFn) (*GetAuditLogsExportResponse, error) {
+	rsp, err := c.GetAuditLogsExport(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -35020,11 +36100,13 @@ func (c *ClientWithResponses) PostDevicesBatchUpdateStatusWithResponse(ctx conte
 
 // GetDevicesExportWithResponse CSV/JSON export (query mirrors the list endpoint)
 //
+// Streams every device matching the given filter — the same query surface as GET /devices, so a list page can export exactly what it is showing. Object-level network scope applies on top.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /devices/export (the `GetDevicesExport` operationId).
-func (c *ClientWithResponses) GetDevicesExportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDevicesExportResponse, error) {
-	rsp, err := c.GetDevicesExport(ctx, reqEditors...)
+func (c *ClientWithResponses) GetDevicesExportWithResponse(ctx context.Context, params *GetDevicesExportParams, reqEditors ...RequestEditorFn) (*GetDevicesExportResponse, error) {
+	rsp, err := c.GetDevicesExport(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -35816,6 +36898,21 @@ func (c *ClientWithResponses) PostDocumentsIdRestoreWithResponse(ctx context.Con
 	return ParsePostDocumentsIdRestoreResponse(rsp)
 }
 
+// GetExportsArtifactsIdWithResponse Render one export artifact (Prometheus SD, Ansible, NetBox, Snipe-IT, Zabbix, LibreNMS, GLPI, Checkmk, Nautobot, n8n/webhook JSON, Mermaid/draw.io topology, phpIPAM, TeemIP, Oxidized/RANCID, alerting rules, Uptime Kuma, Netdata, Consul/Eureka, …)
+//
+// Renders the requested artifact from the caller's (scoped, filtered) inventory snapshot. 404 on unknown ids, 400 on an unsupported format for that artifact. Requires dashboard:manage like the other exports.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /exports/artifacts/{id} (the `GetExportsArtifactsId` operationId).
+func (c *ClientWithResponses) GetExportsArtifactsIdWithResponse(ctx context.Context, id string, params *GetExportsArtifactsIdParams, reqEditors ...RequestEditorFn) (*GetExportsArtifactsIdResponse, error) {
+	rsp, err := c.GetExportsArtifactsId(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetExportsArtifactsIdResponse(rsp)
+}
+
 // GetExportsCandidatesWithResponse Scan-detected node_exporter endpoints not yet confirmed on a device
 //
 // Returns a wrapper object for the known response body format(s).
@@ -35857,6 +36954,21 @@ func (c *ClientWithResponses) PostExportsExportersConfirmWithResponse(ctx contex
 		return nil, err
 	}
 	return ParsePostExportsExportersConfirmResponse(rsp)
+}
+
+// GetExportsFormatsWithResponse Export artifact catalog (every ecosystem + format the export center can render)
+//
+// Metadata for the artifact registry: id / name / category / description plus the renderable formats of each artifact. Read-capable (dashboard:read); the downloads themselves are dashboard:manage.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /exports/formats (the `GetExportsFormats` operationId).
+func (c *ClientWithResponses) GetExportsFormatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetExportsFormatsResponse, error) {
+	rsp, err := c.GetExportsFormats(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetExportsFormatsResponse(rsp)
 }
 
 // GetExportsNetboxWithResponse NetBox IP-address bulk import (CSV for the UI importer / JSON for the API)
@@ -36914,13 +38026,13 @@ func (c *ClientWithResponses) GetScannerResultsWithResponse(ctx context.Context,
 	return ParseGetScannerResultsResponse(rsp)
 }
 
-// GetScannerResultsExportWithResponse CSV export of results
+// GetScannerResultsExportWithResponse CSV export of results (query mirrors the results list)
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /scanner/results/export (the `GetScannerResultsExport` operationId).
-func (c *ClientWithResponses) GetScannerResultsExportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetScannerResultsExportResponse, error) {
-	rsp, err := c.GetScannerResultsExport(ctx, reqEditors...)
+func (c *ClientWithResponses) GetScannerResultsExportWithResponse(ctx context.Context, params *GetScannerResultsExportParams, reqEditors ...RequestEditorFn) (*GetScannerResultsExportResponse, error) {
+	rsp, err := c.GetScannerResultsExport(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -40606,6 +41718,48 @@ func ParsePostDocumentsIdRestoreResponse(rsp *http.Response) (*PostDocumentsIdRe
 	return response, nil
 }
 
+// ParseGetExportsArtifactsIdResponse parses an HTTP response from a GetExportsArtifactsIdWithResponse call
+func ParseGetExportsArtifactsIdResponse(rsp *http.Response) (*GetExportsArtifactsIdResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetExportsArtifactsIdResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest interface{}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "yaml") && rsp.StatusCode == 200:
+		var dest string
+		if err := yaml.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.YAML200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 200:
+		// Content-type (text/plain) unsupported
+
+	}
+
+	return response, nil
+}
+
 // ParseGetExportsCandidatesResponse parses an HTTP response from a GetExportsCandidatesWithResponse call
 func ParseGetExportsCandidatesResponse(rsp *http.Response) (*GetExportsCandidatesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -40645,6 +41799,43 @@ func ParsePostExportsExportersConfirmResponse(rsp *http.Response) (*PostExportsE
 	response := &PostExportsExportersConfirmResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetExportsFormatsResponse parses an HTTP response from a GetExportsFormatsWithResponse call
+func ParseGetExportsFormatsResponse(rsp *http.Response) (*GetExportsFormatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetExportsFormatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Artifacts *[]struct {
+				Category    *GetExportsFormats200JSONResponseBodyArtifactsCategory `json:"category,omitempty"`
+				Description *string                                                `json:"description,omitempty"`
+				Formats     *[]struct {
+					Id   *string `json:"id,omitempty"`
+					Name *string `json:"name,omitempty"`
+				} `json:"formats,omitempty"`
+				Id   *string `json:"id,omitempty"`
+				Name *string `json:"name,omitempty"`
+			} `json:"artifacts,omitempty"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
