@@ -229,3 +229,11 @@ SELECT ip_address, open_ports, detected_services
 FROM devices
 WHERE network_id = ? AND identity_merged_into IS NULL
 ORDER BY ip_address;
+
+-- name: SetDeviceExporterURL :exec
+-- Export center: promote a scan-detected node_exporter endpoint to a
+-- confirmed one (writes the same column the scanner cascade and
+-- /sd?kind=node_exporter read).
+UPDATE devices
+SET node_exporter_url = ?, updated_at = CURRENT_TIMESTAMP
+WHERE id = ?;

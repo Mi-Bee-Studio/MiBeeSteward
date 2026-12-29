@@ -200,6 +200,7 @@ type routerWiring struct {
 	dashHandler              *handler.DashboardHandler
 	metricsSourceSvc         *service.MetricsSourceService
 	metricsSourceHandler     *handler.MetricsSourceHandler
+	exportCenterHandler      *handler.ExportCenterHandler
 	linkHandler              *handler.LinkHandler
 	notificationSvc          *service.NotificationService
 	notificationDispatcher   *notification.Dispatcher

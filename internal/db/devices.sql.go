@@ -975,6 +975,25 @@ func (q *Queries) ListTopologyDevices(ctx context.Context, arg ListTopologyDevic
 	return items, nil
 }
 
+const setDeviceExporterURL = `-- name: SetDeviceExporterURL :exec
+UPDATE devices
+SET node_exporter_url = ?, updated_at = CURRENT_TIMESTAMP
+WHERE id = ?
+`
+
+type SetDeviceExporterURLParams struct {
+	NodeExporterUrl string `json:"node_exporter_url"`
+	ID              int64  `json:"id"`
+}
+
+// Export center: promote a scan-detected node_exporter endpoint to a
+// confirmed one (writes the same column the scanner cascade and
+// /sd?kind=node_exporter read).
+func (q *Queries) SetDeviceExporterURL(ctx context.Context, arg SetDeviceExporterURLParams) error {
+	_, err := q.db.ExecContext(ctx, setDeviceExporterURL, arg.NodeExporterUrl, arg.ID)
+	return err
+}
+
 const updateDevice = `-- name: UpdateDevice :one
 UPDATE devices
 SET name = ?, type = ?, brand = ?, model = ?, location = ?, purpose = ?, description = ?,

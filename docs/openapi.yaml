@@ -2859,6 +2859,97 @@ paths:
                 properties:
                   test: {$ref: "#/components/schemas/MetricsSourceTestStatus"}
 
+  /exports/overview:
+    get:
+      tags: [Settings]
+      summary: Export-center overview (SD counts + inventory split by network)
+      responses:
+        "200":
+          description: SD endpoint path, confirmed/detected exporter counts, device totals and per-network device counts
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ExportCenterOverview"}
+  /exports/candidates:
+    get:
+      tags: [Settings]
+      summary: Scan-detected node_exporter endpoints not yet confirmed on a device
+      responses:
+        "200":
+          description: Latest scan result per IP with node_exporter_detected=1, annotated with the registered device (if any)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  candidates:
+                    type: array
+                    items: {$ref: "#/components/schemas/ExporterCandidate"}
+  /exports/exporters/confirm:
+    post:
+      tags: [Settings]
+      summary: Confirm a detected node_exporter (writes devices.node_exporter_url)
+      description: >-
+        Promotes a scan-detected exporter to a confirmed one so
+        /sd?kind=node_exporter starts emitting the target. Requires the device
+        to be registered (404 with a hint otherwise); url defaults to
+        http://{ip}:9100.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ConfirmExporterRequest"}
+      responses:
+        "200":
+          description: Updated device summary
+        "404":
+          description: No registered device on this IP
+  /exports/ssh-config:
+    get:
+      tags: [Settings]
+      summary: SSH config export (one Host block per device)
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [online, offline]}}
+        - {name: network_id, in: query, schema: {type: integer}}
+        - {name: ssh_only, in: query, schema: {type: string, enum: ["1"]}}
+        - {name: user, in: query, schema: {type: string}, description: Emits a default User line (Steward stores no credentials)}
+      responses:
+        "200":
+          description: text/plain ssh_config file
+          content:
+            text/plain:
+              schema: {type: string}
+  /exports/zabbix:
+    get:
+      tags: [Settings]
+      summary: Zabbix 6.x/7.x host import JSON (group per network, agent interface per host)
+      description: Hosts import DISABLED by default (no unavailable alerts until monitoring is enabled); pass monitored=1 to flip.
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [online, offline]}}
+        - {name: network_id, in: query, schema: {type: integer}}
+        - {name: monitored, in: query, schema: {type: string, enum: ["1"]}}
+      responses:
+        "200":
+          description: zabbix_export JSON attachment
+          content:
+            application/json:
+              schema: {type: object}
+  /exports/netbox:
+    get:
+      tags: [Settings]
+      summary: NetBox IP-address bulk import (CSV for the UI importer / JSON for the API)
+      parameters:
+        - {name: format, in: query, schema: {type: string, enum: [csv, json], default: csv}}
+        - {name: status, in: query, schema: {type: string, enum: [online, offline]}}
+        - {name: network_id, in: query, schema: {type: integer}}
+      responses:
+        "200":
+          description: CSV or JSON attachment; prefix length from the owning network CIDR (/32 when unassigned)
+          content:
+            text/csv:
+              schema: {type: string}
+            application/json:
+              schema: {type: array, items: {type: object}}
+
   /devices/{id}/metrics:
     get:
       tags: [Devices]
@@ -5025,6 +5116,46 @@ components:
             has_secret: {type: boolean}
             managed_by: {type: string, enum: [overlay, yaml, ""], description: Where the effective values came from}
         test: {$ref: "#/components/schemas/MetricsSourceTestStatus"}
+    ExportCenterOverview:
+      type: object
+      properties:
+        sd:
+          type: object
+          properties:
+            endpoint: {type: string, description: The node_exporter SD path (management view)}
+            confirmed_exporters: {type: integer, description: Devices with a registered exporter URL}
+            detected_candidates: {type: integer, description: Scan-detected exporters not confirmed yet}
+        devices:
+          type: object
+          properties:
+            total: {type: integer}
+            online: {type: integer}
+        networks:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: integer}
+              name: {type: string}
+              cidr: {type: string}
+              site: {type: string}
+              device_count: {type: integer}
+    ExporterCandidate:
+      type: object
+      properties:
+        ip: {type: string}
+        url: {type: string, description: Detected URL, or the :9100 default fallback}
+        detected_at: {type: string, format: date-time}
+        task_id: {type: integer}
+        device_id: {type: integer, description: Registered device on this IP (absent when unregistered)}
+        device_name: {type: string}
+        network_name: {type: string}
+    ConfirmExporterRequest:
+      type: object
+      required: [ip]
+      properties:
+        ip: {type: string}
+        url: {type: string, description: "Defaults to http://{ip}:9100"}
     MetricsSeries:
       type: object
       required: [name, points]

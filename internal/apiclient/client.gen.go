@@ -2355,6 +2355,108 @@ func (e GetDevicesIdMetricsParamsRange) Valid() bool {
 	}
 }
 
+// Defines values for GetExportsNetboxParamsFormat.
+const (
+	Csv  GetExportsNetboxParamsFormat = "csv"
+	Json GetExportsNetboxParamsFormat = "json"
+)
+
+// Valid indicates whether the value is a known member of the GetExportsNetboxParamsFormat enum.
+func (e GetExportsNetboxParamsFormat) Valid() bool {
+	switch e {
+	case Csv:
+		return true
+	case Json:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetExportsNetboxParamsStatus.
+const (
+	GetExportsNetboxParamsStatusOffline GetExportsNetboxParamsStatus = "offline"
+	GetExportsNetboxParamsStatusOnline  GetExportsNetboxParamsStatus = "online"
+)
+
+// Valid indicates whether the value is a known member of the GetExportsNetboxParamsStatus enum.
+func (e GetExportsNetboxParamsStatus) Valid() bool {
+	switch e {
+	case GetExportsNetboxParamsStatusOffline:
+		return true
+	case GetExportsNetboxParamsStatusOnline:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetExportsSshConfigParamsStatus.
+const (
+	GetExportsSshConfigParamsStatusOffline GetExportsSshConfigParamsStatus = "offline"
+	GetExportsSshConfigParamsStatusOnline  GetExportsSshConfigParamsStatus = "online"
+)
+
+// Valid indicates whether the value is a known member of the GetExportsSshConfigParamsStatus enum.
+func (e GetExportsSshConfigParamsStatus) Valid() bool {
+	switch e {
+	case GetExportsSshConfigParamsStatusOffline:
+		return true
+	case GetExportsSshConfigParamsStatusOnline:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetExportsSshConfigParamsSshOnly.
+const (
+	GetExportsSshConfigParamsSshOnlyN1 GetExportsSshConfigParamsSshOnly = "1"
+)
+
+// Valid indicates whether the value is a known member of the GetExportsSshConfigParamsSshOnly enum.
+func (e GetExportsSshConfigParamsSshOnly) Valid() bool {
+	switch e {
+	case GetExportsSshConfigParamsSshOnlyN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetExportsZabbixParamsStatus.
+const (
+	GetExportsZabbixParamsStatusOffline GetExportsZabbixParamsStatus = "offline"
+	GetExportsZabbixParamsStatusOnline  GetExportsZabbixParamsStatus = "online"
+)
+
+// Valid indicates whether the value is a known member of the GetExportsZabbixParamsStatus enum.
+func (e GetExportsZabbixParamsStatus) Valid() bool {
+	switch e {
+	case GetExportsZabbixParamsStatusOffline:
+		return true
+	case GetExportsZabbixParamsStatusOnline:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetExportsZabbixParamsMonitored.
+const (
+	GetExportsZabbixParamsMonitoredN1 GetExportsZabbixParamsMonitored = "1"
+)
+
+// Valid indicates whether the value is a known member of the GetExportsZabbixParamsMonitored enum.
+func (e GetExportsZabbixParamsMonitored) Valid() bool {
+	switch e {
+	case GetExportsZabbixParamsMonitoredN1:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetIdentityAliasesParamsStatus.
 const (
 	GetIdentityAliasesParamsStatusAll      GetIdentityAliasesParamsStatus = "all"
@@ -2765,6 +2867,14 @@ type ChangeLogEntry struct {
 
 // ChangeLogEntryChangeType defines model for ChangeLogEntry.ChangeType.
 type ChangeLogEntryChangeType string
+
+// ConfirmExporterRequest defines model for ConfirmExporterRequest.
+type ConfirmExporterRequest struct {
+	Ip string `json:"ip"`
+
+	// Url Defaults to http://{ip}:9100
+	Url *string `json:"url,omitempty"`
+}
 
 // CopilotDraftValidation Deterministic gate result for a generated fingerprint-rule draft
 type CopilotDraftValidation struct {
@@ -3397,6 +3507,46 @@ type ExplainDiagnosisRequest struct {
 
 // ExplainDiagnosisRequestLocale defines model for ExplainDiagnosisRequest.Locale.
 type ExplainDiagnosisRequestLocale string
+
+// ExportCenterOverview defines model for ExportCenterOverview.
+type ExportCenterOverview struct {
+	Devices *struct {
+		Online *int `json:"online,omitempty"`
+		Total  *int `json:"total,omitempty"`
+	} `json:"devices,omitempty"`
+	Networks *[]struct {
+		Cidr        *string `json:"cidr,omitempty"`
+		DeviceCount *int    `json:"device_count,omitempty"`
+		Id          *int    `json:"id,omitempty"`
+		Name        *string `json:"name,omitempty"`
+		Site        *string `json:"site,omitempty"`
+	} `json:"networks,omitempty"`
+	Sd *struct {
+		// ConfirmedExporters Devices with a registered exporter URL
+		ConfirmedExporters *int `json:"confirmed_exporters,omitempty"`
+
+		// DetectedCandidates Scan-detected exporters not confirmed yet
+		DetectedCandidates *int `json:"detected_candidates,omitempty"`
+
+		// Endpoint The node_exporter SD path (management view)
+		Endpoint *string `json:"endpoint,omitempty"`
+	} `json:"sd,omitempty"`
+}
+
+// ExporterCandidate defines model for ExporterCandidate.
+type ExporterCandidate struct {
+	DetectedAt *time.Time `json:"detected_at,omitempty"`
+
+	// DeviceId Registered device on this IP (absent when unregistered)
+	DeviceId    *int    `json:"device_id,omitempty"`
+	DeviceName  *string `json:"device_name,omitempty"`
+	Ip          *string `json:"ip,omitempty"`
+	NetworkName *string `json:"network_name,omitempty"`
+	TaskId      *int    `json:"task_id,omitempty"`
+
+	// Url Detected URL
+	Url *string `json:"url,omitempty"`
+}
 
 // HeartbeatConfig One heartbeat probe row. NOTE enabled is 0/1 on the wire (SQLite INTEGER column), not a JSON boolean.
 type HeartbeatConfig struct {
@@ -5481,6 +5631,48 @@ type GetDocumentsIdDownloadParams struct {
 	Inline *string `form:"inline,omitempty" json:"inline,omitempty"`
 }
 
+// GetExportsNetboxParams defines parameters for GetExportsNetbox.
+type GetExportsNetboxParams struct {
+	Format    *GetExportsNetboxParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+	Status    *GetExportsNetboxParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	NetworkId *int                          `form:"network_id,omitempty" json:"network_id,omitempty"`
+}
+
+// GetExportsNetboxParamsFormat defines parameters for GetExportsNetbox.
+type GetExportsNetboxParamsFormat string
+
+// GetExportsNetboxParamsStatus defines parameters for GetExportsNetbox.
+type GetExportsNetboxParamsStatus string
+
+// GetExportsSshConfigParams defines parameters for GetExportsSshConfig.
+type GetExportsSshConfigParams struct {
+	Status    *GetExportsSshConfigParamsStatus  `form:"status,omitempty" json:"status,omitempty"`
+	NetworkId *int                              `form:"network_id,omitempty" json:"network_id,omitempty"`
+	SshOnly   *GetExportsSshConfigParamsSshOnly `form:"ssh_only,omitempty" json:"ssh_only,omitempty"`
+
+	// User Emits a default User line (Steward stores no credentials)
+	User *string `form:"user,omitempty" json:"user,omitempty"`
+}
+
+// GetExportsSshConfigParamsStatus defines parameters for GetExportsSshConfig.
+type GetExportsSshConfigParamsStatus string
+
+// GetExportsSshConfigParamsSshOnly defines parameters for GetExportsSshConfig.
+type GetExportsSshConfigParamsSshOnly string
+
+// GetExportsZabbixParams defines parameters for GetExportsZabbix.
+type GetExportsZabbixParams struct {
+	Status    *GetExportsZabbixParamsStatus    `form:"status,omitempty" json:"status,omitempty"`
+	NetworkId *int                             `form:"network_id,omitempty" json:"network_id,omitempty"`
+	Monitored *GetExportsZabbixParamsMonitored `form:"monitored,omitempty" json:"monitored,omitempty"`
+}
+
+// GetExportsZabbixParamsStatus defines parameters for GetExportsZabbix.
+type GetExportsZabbixParamsStatus string
+
+// GetExportsZabbixParamsMonitored defines parameters for GetExportsZabbix.
+type GetExportsZabbixParamsMonitored string
+
 // PostFingerprintsMultipartBody defines parameters for PostFingerprints.
 type PostFingerprintsMultipartBody struct {
 	File *openapi_types.File `json:"file,omitempty"`
@@ -5811,6 +6003,9 @@ type PutDevicesIdWakeConfigJSONRequestBody = WakeConfigInput
 
 // PostDocumentsUploadMultipartRequestBody defines body for PostDocumentsUpload for multipart/form-data ContentType.
 type PostDocumentsUploadMultipartRequestBody PostDocumentsUploadMultipartBody
+
+// PostExportsExportersConfirmJSONRequestBody defines body for PostExportsExportersConfirm for application/json ContentType.
+type PostExportsExportersConfirmJSONRequestBody = ConfirmExporterRequest
 
 // PostFingerprintsMultipartRequestBody defines body for PostFingerprints for multipart/form-data ContentType.
 type PostFingerprintsMultipartRequestBody PostFingerprintsMultipartBody
@@ -7087,6 +7282,51 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /documents/{id}/restore (the `PostDocumentsIdRestore` operationId).
 	PostDocumentsIdRestore(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetExportsCandidates Scan-detected node_exporter endpoints not yet confirmed on a device
+	//
+	// Corresponds with GET /exports/candidates (the `GetExportsCandidates` operationId).
+	GetExportsCandidates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostExportsExportersConfirmWithBody Confirm a detected node_exporter (writes devices.node_exporter_url)
+	//
+	// Promotes a scan-detected exporter to a confirmed one so /sd?kind=node_exporter starts emitting the target. Requires the device to be registered (404 with a hint otherwise); url defaults to http://{ip}:9100.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /exports/exporters/confirm (the `PostExportsExportersConfirm` operationId).
+	PostExportsExportersConfirmWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostExportsExportersConfirm Confirm a detected node_exporter (writes devices.node_exporter_url)
+	//
+	// Promotes a scan-detected exporter to a confirmed one so /sd?kind=node_exporter starts emitting the target. Requires the device to be registered (404 with a hint otherwise); url defaults to http://{ip}:9100.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /exports/exporters/confirm (the `PostExportsExportersConfirm` operationId).
+	PostExportsExportersConfirm(ctx context.Context, body PostExportsExportersConfirmJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetExportsNetbox NetBox IP-address bulk import (CSV for the UI importer / JSON for the API)
+	//
+	// Corresponds with GET /exports/netbox (the `GetExportsNetbox` operationId).
+	GetExportsNetbox(ctx context.Context, params *GetExportsNetboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetExportsOverview Export-center overview (SD counts + inventory split by network)
+	//
+	// Corresponds with GET /exports/overview (the `GetExportsOverview` operationId).
+	GetExportsOverview(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetExportsSshConfig SSH config export (one Host block per device)
+	//
+	// Corresponds with GET /exports/ssh-config (the `GetExportsSshConfig` operationId).
+	GetExportsSshConfig(ctx context.Context, params *GetExportsSshConfigParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetExportsZabbix Zabbix 6.x/7.x host import JSON (group per network, agent interface per host)
+	//
+	// Hosts import DISABLED by default (no unavailable alerts until monitoring is enabled); pass monitored=1 to flip.
+	//
+	// Corresponds with GET /exports/zabbix (the `GetExportsZabbix` operationId).
+	GetExportsZabbix(ctx context.Context, params *GetExportsZabbixParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetFingerprints Fingerprint corpus status (source/rev/rule count/files/rollback availability)
 	//
@@ -9741,6 +9981,121 @@ func (c *Client) GetDocumentsIdDownload(ctx context.Context, id Id, params *GetD
 // Corresponds with POST /documents/{id}/restore (the `PostDocumentsIdRestore` operationId).
 func (c *Client) PostDocumentsIdRestore(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostDocumentsIdRestoreRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetExportsCandidates Scan-detected node_exporter endpoints not yet confirmed on a device
+//
+// Corresponds with GET /exports/candidates (the `GetExportsCandidates` operationId).
+func (c *Client) GetExportsCandidates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetExportsCandidatesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostExportsExportersConfirmWithBody Confirm a detected node_exporter (writes devices.node_exporter_url)
+//
+// Promotes a scan-detected exporter to a confirmed one so /sd?kind=node_exporter starts emitting the target. Requires the device to be registered (404 with a hint otherwise); url defaults to http://{ip}:9100.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /exports/exporters/confirm (the `PostExportsExportersConfirm` operationId).
+func (c *Client) PostExportsExportersConfirmWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostExportsExportersConfirmRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostExportsExportersConfirm Confirm a detected node_exporter (writes devices.node_exporter_url)
+//
+// Promotes a scan-detected exporter to a confirmed one so /sd?kind=node_exporter starts emitting the target. Requires the device to be registered (404 with a hint otherwise); url defaults to http://{ip}:9100.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /exports/exporters/confirm (the `PostExportsExportersConfirm` operationId).
+func (c *Client) PostExportsExportersConfirm(ctx context.Context, body PostExportsExportersConfirmJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostExportsExportersConfirmRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetExportsNetbox NetBox IP-address bulk import (CSV for the UI importer / JSON for the API)
+//
+// Corresponds with GET /exports/netbox (the `GetExportsNetbox` operationId).
+func (c *Client) GetExportsNetbox(ctx context.Context, params *GetExportsNetboxParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetExportsNetboxRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetExportsOverview Export-center overview (SD counts + inventory split by network)
+//
+// Corresponds with GET /exports/overview (the `GetExportsOverview` operationId).
+func (c *Client) GetExportsOverview(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetExportsOverviewRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetExportsSshConfig SSH config export (one Host block per device)
+//
+// Corresponds with GET /exports/ssh-config (the `GetExportsSshConfig` operationId).
+func (c *Client) GetExportsSshConfig(ctx context.Context, params *GetExportsSshConfigParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetExportsSshConfigRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetExportsZabbix Zabbix 6.x/7.x host import JSON (group per network, agent interface per host)
+//
+// Hosts import DISABLED by default (no unavailable alerts until monitoring is enabled); pass monitored=1 to flip.
+//
+// Corresponds with GET /exports/zabbix (the `GetExportsZabbix` operationId).
+func (c *Client) GetExportsZabbix(ctx context.Context, params *GetExportsZabbixParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetExportsZabbixRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -16438,6 +16793,346 @@ func NewPostDocumentsIdRestoreRequest(server string, id Id) (*http.Request, erro
 	return req, nil
 }
 
+// NewGetExportsCandidatesRequest constructs an http.Request for the GetExportsCandidates method
+func NewGetExportsCandidatesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/exports/candidates")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostExportsExportersConfirmRequest calls the generic PostExportsExportersConfirm builder with application/json body
+func NewPostExportsExportersConfirmRequest(server string, body PostExportsExportersConfirmJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostExportsExportersConfirmRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostExportsExportersConfirmRequestWithBody constructs an http.Request for the PostExportsExportersConfirm method, with any body, and a specified content type
+func NewPostExportsExportersConfirmRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/exports/exporters/confirm")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetExportsNetboxRequest constructs an http.Request for the GetExportsNetbox method
+func NewGetExportsNetboxRequest(server string, params *GetExportsNetboxParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/exports/netbox")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Format != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "format", *params.Format, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NetworkId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "network_id", *params.NetworkId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetExportsOverviewRequest constructs an http.Request for the GetExportsOverview method
+func NewGetExportsOverviewRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/exports/overview")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetExportsSshConfigRequest constructs an http.Request for the GetExportsSshConfig method
+func NewGetExportsSshConfigRequest(server string, params *GetExportsSshConfigParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/exports/ssh-config")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NetworkId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "network_id", *params.NetworkId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SshOnly != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ssh_only", *params.SshOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.User != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "user", *params.User, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetExportsZabbixRequest constructs an http.Request for the GetExportsZabbix method
+func NewGetExportsZabbixRequest(server string, params *GetExportsZabbixParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/exports/zabbix")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NetworkId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "network_id", *params.NetworkId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Monitored != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "monitored", *params.Monitored, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetFingerprintsRequest constructs an http.Request for the GetFingerprints method
 func NewGetFingerprintsRequest(server string) (*http.Request, error) {
 	var err error
@@ -22393,6 +23088,61 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /documents/{id}/restore (the `PostDocumentsIdRestore` operationId).
 	PostDocumentsIdRestoreWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*PostDocumentsIdRestoreResponse, error)
 
+	// GetExportsCandidatesWithResponse Scan-detected node_exporter endpoints not yet confirmed on a device
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /exports/candidates (the `GetExportsCandidates` operationId).
+	GetExportsCandidatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetExportsCandidatesResponse, error)
+
+	// PostExportsExportersConfirmWithBodyWithResponse Confirm a detected node_exporter (writes devices.node_exporter_url)
+	//
+	// Promotes a scan-detected exporter to a confirmed one so /sd?kind=node_exporter starts emitting the target. Requires the device to be registered (404 with a hint otherwise); url defaults to http://{ip}:9100.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /exports/exporters/confirm (the `PostExportsExportersConfirm` operationId).
+	PostExportsExportersConfirmWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostExportsExportersConfirmResponse, error)
+
+	// PostExportsExportersConfirmWithResponse Confirm a detected node_exporter (writes devices.node_exporter_url)
+	//
+	// Promotes a scan-detected exporter to a confirmed one so /sd?kind=node_exporter starts emitting the target. Requires the device to be registered (404 with a hint otherwise); url defaults to http://{ip}:9100.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /exports/exporters/confirm (the `PostExportsExportersConfirm` operationId).
+	PostExportsExportersConfirmWithResponse(ctx context.Context, body PostExportsExportersConfirmJSONRequestBody, reqEditors ...RequestEditorFn) (*PostExportsExportersConfirmResponse, error)
+
+	// GetExportsNetboxWithResponse NetBox IP-address bulk import (CSV for the UI importer / JSON for the API)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /exports/netbox (the `GetExportsNetbox` operationId).
+	GetExportsNetboxWithResponse(ctx context.Context, params *GetExportsNetboxParams, reqEditors ...RequestEditorFn) (*GetExportsNetboxResponse, error)
+
+	// GetExportsOverviewWithResponse Export-center overview (SD counts + inventory split by network)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /exports/overview (the `GetExportsOverview` operationId).
+	GetExportsOverviewWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetExportsOverviewResponse, error)
+
+	// GetExportsSshConfigWithResponse SSH config export (one Host block per device)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /exports/ssh-config (the `GetExportsSshConfig` operationId).
+	GetExportsSshConfigWithResponse(ctx context.Context, params *GetExportsSshConfigParams, reqEditors ...RequestEditorFn) (*GetExportsSshConfigResponse, error)
+
+	// GetExportsZabbixWithResponse Zabbix 6.x/7.x host import JSON (group per network, agent interface per host)
+	//
+	// Hosts import DISABLED by default (no unavailable alerts until monitoring is enabled); pass monitored=1 to flip.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /exports/zabbix (the `GetExportsZabbix` operationId).
+	GetExportsZabbixWithResponse(ctx context.Context, params *GetExportsZabbixParams, reqEditors ...RequestEditorFn) (*GetExportsZabbixResponse, error)
+
 	// GetFingerprintsWithResponse Fingerprint corpus status (source/rev/rule count/files/rollback availability)
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -27910,6 +28660,242 @@ func (r PostDocumentsIdRestoreResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostDocumentsIdRestoreResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetExportsCandidatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Candidates *[]ExporterCandidate `json:"candidates,omitempty"`
+	}
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetExportsCandidatesResponse) GetJSON200() *struct {
+	Candidates *[]ExporterCandidate `json:"candidates,omitempty"`
+} {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetExportsCandidatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetExportsCandidatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetExportsCandidatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetExportsCandidatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostExportsExportersConfirmResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r PostExportsExportersConfirmResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostExportsExportersConfirmResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostExportsExportersConfirmResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostExportsExportersConfirmResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetExportsNetboxResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]map[string]interface{}
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetExportsNetboxResponse) GetJSON200() *[]map[string]interface{} {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetExportsNetboxResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetExportsNetboxResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetExportsNetboxResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetExportsNetboxResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetExportsOverviewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExportCenterOverview
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetExportsOverviewResponse) GetJSON200() *ExportCenterOverview {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetExportsOverviewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetExportsOverviewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetExportsOverviewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetExportsOverviewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetExportsSshConfigResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r GetExportsSshConfigResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetExportsSshConfigResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetExportsSshConfigResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetExportsSshConfigResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetExportsZabbixResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *map[string]interface{}
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetExportsZabbixResponse) GetJSON200() *map[string]interface{} {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetExportsZabbixResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetExportsZabbixResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetExportsZabbixResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetExportsZabbixResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -34830,6 +35816,103 @@ func (c *ClientWithResponses) PostDocumentsIdRestoreWithResponse(ctx context.Con
 	return ParsePostDocumentsIdRestoreResponse(rsp)
 }
 
+// GetExportsCandidatesWithResponse Scan-detected node_exporter endpoints not yet confirmed on a device
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /exports/candidates (the `GetExportsCandidates` operationId).
+func (c *ClientWithResponses) GetExportsCandidatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetExportsCandidatesResponse, error) {
+	rsp, err := c.GetExportsCandidates(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetExportsCandidatesResponse(rsp)
+}
+
+// PostExportsExportersConfirmWithBodyWithResponse Confirm a detected node_exporter (writes devices.node_exporter_url)
+//
+// Promotes a scan-detected exporter to a confirmed one so /sd?kind=node_exporter starts emitting the target. Requires the device to be registered (404 with a hint otherwise); url defaults to http://{ip}:9100.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /exports/exporters/confirm (the `PostExportsExportersConfirm` operationId).
+func (c *ClientWithResponses) PostExportsExportersConfirmWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostExportsExportersConfirmResponse, error) {
+	rsp, err := c.PostExportsExportersConfirmWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostExportsExportersConfirmResponse(rsp)
+}
+
+// PostExportsExportersConfirmWithResponse Confirm a detected node_exporter (writes devices.node_exporter_url)
+//
+// Promotes a scan-detected exporter to a confirmed one so /sd?kind=node_exporter starts emitting the target. Requires the device to be registered (404 with a hint otherwise); url defaults to http://{ip}:9100.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /exports/exporters/confirm (the `PostExportsExportersConfirm` operationId).
+func (c *ClientWithResponses) PostExportsExportersConfirmWithResponse(ctx context.Context, body PostExportsExportersConfirmJSONRequestBody, reqEditors ...RequestEditorFn) (*PostExportsExportersConfirmResponse, error) {
+	rsp, err := c.PostExportsExportersConfirm(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostExportsExportersConfirmResponse(rsp)
+}
+
+// GetExportsNetboxWithResponse NetBox IP-address bulk import (CSV for the UI importer / JSON for the API)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /exports/netbox (the `GetExportsNetbox` operationId).
+func (c *ClientWithResponses) GetExportsNetboxWithResponse(ctx context.Context, params *GetExportsNetboxParams, reqEditors ...RequestEditorFn) (*GetExportsNetboxResponse, error) {
+	rsp, err := c.GetExportsNetbox(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetExportsNetboxResponse(rsp)
+}
+
+// GetExportsOverviewWithResponse Export-center overview (SD counts + inventory split by network)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /exports/overview (the `GetExportsOverview` operationId).
+func (c *ClientWithResponses) GetExportsOverviewWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetExportsOverviewResponse, error) {
+	rsp, err := c.GetExportsOverview(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetExportsOverviewResponse(rsp)
+}
+
+// GetExportsSshConfigWithResponse SSH config export (one Host block per device)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /exports/ssh-config (the `GetExportsSshConfig` operationId).
+func (c *ClientWithResponses) GetExportsSshConfigWithResponse(ctx context.Context, params *GetExportsSshConfigParams, reqEditors ...RequestEditorFn) (*GetExportsSshConfigResponse, error) {
+	rsp, err := c.GetExportsSshConfig(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetExportsSshConfigResponse(rsp)
+}
+
+// GetExportsZabbixWithResponse Zabbix 6.x/7.x host import JSON (group per network, agent interface per host)
+//
+// Hosts import DISABLED by default (no unavailable alerts until monitoring is enabled); pass monitored=1 to flip.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /exports/zabbix (the `GetExportsZabbix` operationId).
+func (c *ClientWithResponses) GetExportsZabbixWithResponse(ctx context.Context, params *GetExportsZabbixParams, reqEditors ...RequestEditorFn) (*GetExportsZabbixResponse, error) {
+	rsp, err := c.GetExportsZabbix(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetExportsZabbixResponse(rsp)
+}
+
 // GetFingerprintsWithResponse Fingerprint corpus status (source/rev/rule count/files/rollback availability)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -39513,6 +40596,147 @@ func ParsePostDocumentsIdRestoreResponse(rsp *http.Response) (*PostDocumentsIdRe
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest OK
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetExportsCandidatesResponse parses an HTTP response from a GetExportsCandidatesWithResponse call
+func ParseGetExportsCandidatesResponse(rsp *http.Response) (*GetExportsCandidatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetExportsCandidatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Candidates *[]ExporterCandidate `json:"candidates,omitempty"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostExportsExportersConfirmResponse parses an HTTP response from a PostExportsExportersConfirmWithResponse call
+func ParsePostExportsExportersConfirmResponse(rsp *http.Response) (*PostExportsExportersConfirmResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostExportsExportersConfirmResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetExportsNetboxResponse parses an HTTP response from a GetExportsNetboxWithResponse call
+func ParseGetExportsNetboxResponse(rsp *http.Response) (*GetExportsNetboxResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetExportsNetboxResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []map[string]interface{}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 200:
+		// Content-type (text/csv) unsupported
+
+	}
+
+	return response, nil
+}
+
+// ParseGetExportsOverviewResponse parses an HTTP response from a GetExportsOverviewWithResponse call
+func ParseGetExportsOverviewResponse(rsp *http.Response) (*GetExportsOverviewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetExportsOverviewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExportCenterOverview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetExportsSshConfigResponse parses an HTTP response from a GetExportsSshConfigWithResponse call
+func ParseGetExportsSshConfigResponse(rsp *http.Response) (*GetExportsSshConfigResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetExportsSshConfigResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetExportsZabbixResponse parses an HTTP response from a GetExportsZabbixWithResponse call
+func ParseGetExportsZabbixResponse(rsp *http.Response) (*GetExportsZabbixResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetExportsZabbixResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest map[string]interface{}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

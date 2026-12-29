@@ -8036,6 +8036,254 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exports/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export-center overview (SD counts + inventory split by network) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description SD endpoint path, confirmed/detected exporter counts, device totals and per-network device counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExportCenterOverview"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scan-detected node_exporter endpoints not yet confirmed on a device */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Latest scan result per IP with node_exporter_detected=1, annotated with the registered device (if any) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            candidates?: components["schemas"]["ExporterCandidate"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/exporters/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a detected node_exporter (writes devices.node_exporter_url)
+         * @description Promotes a scan-detected exporter to a confirmed one so /sd?kind=node_exporter starts emitting the target. Requires the device to be registered (404 with a hint otherwise); url defaults to http://{ip}:9100.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmExporterRequest"];
+                };
+            };
+            responses: {
+                /** @description Updated device summary */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No registered device on this IP */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/ssh-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SSH config export (one Host block per device) */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "online" | "offline";
+                    network_id?: number;
+                    ssh_only?: "1";
+                    /** @description Emits a default User line (Steward stores no credentials) */
+                    user?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description text/plain ssh_config file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/zabbix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zabbix 6.x/7.x host import JSON (group per network, agent interface per host)
+         * @description Hosts import DISABLED by default (no unavailable alerts until monitoring is enabled); pass monitored=1 to flip.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "online" | "offline";
+                    network_id?: number;
+                    monitored?: "1";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description zabbix_export JSON attachment */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/netbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** NetBox IP-address bulk import (CSV for the UI importer / JSON for the API) */
+        get: {
+            parameters: {
+                query?: {
+                    format?: "csv" | "json";
+                    status?: "online" | "offline";
+                    network_id?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description CSV or JSON attachment; prefix length from the owning network CIDR (/32 when unassigned) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                        "application/json": Record<string, never>[];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/{id}/metrics": {
         parameters: {
             query?: never;
@@ -10384,6 +10632,44 @@ export interface components {
                 managed_by: "overlay" | "yaml" | "";
             };
             test: components["schemas"]["MetricsSourceTestStatus"];
+        };
+        ExportCenterOverview: {
+            sd?: {
+                /** @description The node_exporter SD path (management view) */
+                endpoint?: string;
+                /** @description Devices with a registered exporter URL */
+                confirmed_exporters?: number;
+                /** @description Scan-detected exporters not confirmed yet */
+                detected_candidates?: number;
+            };
+            devices?: {
+                total?: number;
+                online?: number;
+            };
+            networks?: {
+                id?: number;
+                name?: string;
+                cidr?: string;
+                site?: string;
+                device_count?: number;
+            }[];
+        };
+        ExporterCandidate: {
+            ip?: string;
+            /** @description Detected URL */
+            url?: string;
+            /** Format: date-time */
+            detected_at?: string;
+            task_id?: number;
+            /** @description Registered device on this IP (absent when unregistered) */
+            device_id?: number;
+            device_name?: string;
+            network_name?: string;
+        };
+        ConfirmExporterRequest: {
+            ip: string;
+            /** @description Defaults to http://{ip}:9100 */
+            url?: string;
         };
         MetricsSeries: {
             /** @description Metric name (device/instance-qualified when several matched) */

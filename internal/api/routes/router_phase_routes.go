@@ -234,6 +234,13 @@ func (w *routerWiring) phasePublicAndStartup() {
 	registerMetricsSourceRoutes(w.r, w.metricsSourceHandler)
 	registerDeviceMetricsRoutes(w.r, w.scopeResolver, w.dbConn, w.metricsSourceHandler)
 
+	// Export & integration center: the management surface around the public
+	// /sd discovery endpoint (overview/candidates/confirm) plus one-shot
+	// config exports (SSH/Zabbix/NetBox). Capability-gated like the settings
+	// center; the public /sd route itself stays below (unauthenticated).
+	w.exportCenterHandler = handler.NewExportCenterHandler(w.dbConn, w.dbConn)
+	registerExportCenterRoutes(w.r, w.exportCenterHandler)
+
 	// Device-Document linking routes
 	w.linkHandler = handler.NewLinkHandler(w.dbConn, w.auditRepo)
 	registerDeviceDocumentRoutes(w.r, w.scopeResolver, w.dbConn, w.linkHandler)

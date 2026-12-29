@@ -97,6 +97,8 @@ Every channel has a **Test send** button in the UI (Settings → Notifications �
 
 Steward owns **discovery and identification**; your CMDB and monitoring systems own lifecycle management and alerting. The sync direction shown here is Steward → target: a small scheduled script pulls the asset list from Steward's REST API and upserts it into the target system. The reverse direction exists too — `POST /api/v1/devices` creates a manual device, `POST /api/v1/scanner/add-devices` imports scan results as assets.
 
+> **No-script path:** Settings → **Export & Integrations** generates the same artifacts from the UI — a Zabbix host-import JSON, NetBox IP-address CSV/JSON, and an SSH config — with live previews and status/network filters, plus managed Prometheus service discovery (target preview, copyable URL, and one-click confirmation of detected exporters). Use the scripted path below when you need scheduling, custom field mapping, or reverse sync.
+
 The Steward side is identical for every target system:
 
 1. `POST /api/v1/auth/login` with `{"username", "password"}` → `{"token"}` (JWT, sent as `Authorization: Bearer <token>`). Tokens expire after `auth.token_expiry` (default 24h, production commonly 1h), so **log in once per run** — the login endpoint is rate-limited to 10 requests/min and the whole API to 600 requests/min/IP, both far above what a pagination loop needs.
@@ -271,7 +273,7 @@ scrape_configs:
         refresh_interval: 1m
 ```
 
-Newly confirmed exporters appear on the next refresh — no config edits. See the [API reference](api.md#get-sdkindnode_exporter) for the full label set and the default mixed view.
+Newly confirmed exporters appear on the next refresh — no config edits. The Settings → **Export & Integrations** section shows this view live (with filters and a copyable URL) and is where detected-but-unconfirmed exporters get promoted. See the [API reference](api.md#get-sdkindnode_exporter) for the full label set and the default mixed view.
 
 ## Automation Examples
 
