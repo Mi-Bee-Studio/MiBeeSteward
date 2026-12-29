@@ -15,6 +15,12 @@ on:
     tags:
       - 'v*'
 
+# One release per tag: re-pushing a tag supersedes the stale run instead of
+# racing it (the v0.11.0 fnOS fix needed the failed run cancelled by hand).
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: true
+
 permissions:
   contents: write  # required by softprops/action-gh-release to create the release
   packages: write  # required to push the container image to GHCR
@@ -22,9 +28,10 @@ permissions:
 jobs:
   build-frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -41,6 +48,7 @@ jobs:
   release:
     needs: build-frontend
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       matrix:
         # Two variants per arch (#502): the default build stays unprivileged
@@ -84,7 +92,7 @@ jobs:
             tags: ""
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
@@ -154,16 +162,17 @@ jobs:
   # arm64 only: both field-verified routers (GL.iNet MT2500, FastRhino R68S)
   # and current OpenWrt target hardware are aarch64; 32-bit ARM users build
   # locally via `make build-linux-arm` (docs/{zh,en}/openwrt.md).
-  # Self-contained like the docker job (the Makefile builds the frontend).
+  # Self-contained (the Makefile builds the frontend itself).
   openwrt:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -192,6 +201,7 @@ jobs:
   # -version check is the stamp's verification.
   agent-rs:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       # Must match agent-rs/rust-toolchain.toml: rustup resolves the pinned
@@ -202,7 +212,7 @@ jobs:
         with:
           toolchain: "1.99.1"
           targets: x86_64-unknown-linux-musl,aarch64-unknown-linux-musl,armv7-unknown-linux-musleabihf
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -269,13 +279,14 @@ jobs:
   deb-rpm:
     needs: [release, agent-rs]
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -318,11 +329,12 @@ jobs:
             bin/*.rpm
             bin/SHA256SUMS.deb-rpm
 
-  # Multi-arch container image → GHCR. The Dockerfile rebuilds the frontend
-  # itself (Stage 1), so this job does NOT depend on build-frontend — it runs
-  # fully self-contained. Only the unprivileged variant is published
-  # (LLDP/CDP/eBPF stay as stubs); users who need those probes build locally
-  # with `make docker-build-priv` (see docs/zh/deployment.md).
+  # Multi-arch container image → GHCR. Each arch's runtime image is assembled
+  # from the native center binary built by the `release` matrix (BINARY_STAGE=
+  # prebuilt), so this job never compiles Vite/Go under QEMU. Only the
+  # unprivileged variant is published (LLDP/CDP/eBPF stay as stubs); users who
+  # need those probes build locally with `make docker-build-priv` (see
+  # docs/zh/deployment.md).
   docker:
     # Needs the native cross-built center binaries from the release matrix:
     # building the Dockerfile's Vite/Go stages under QEMU arm64 stalled for >1h
@@ -330,17 +342,18 @@ jobs:
     # binary (prebuilt stage) and merged into one multi-arch manifest.
     needs: release
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
       # GHCR image names must be lowercase; github.repository is "Owner/Repo"
       # (mixed case here) — compute a lowercase full image name once.
       - name: Resolve lowercase image name
         id: repo
         run: echo "image=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -370,7 +383,7 @@ jobs:
       # registries reject and that add noise to the manifest the skopeo
       # mirror-to-dockerhub job copies below — same choice as MiBeeNvr's release.
       - name: Build and push amd64 image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           target: runtime
@@ -384,7 +397,7 @@ jobs:
           provenance: false
           sbom: false
       - name: Build and push arm64 image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           target: runtime
@@ -414,8 +427,9 @@ jobs:
   scan-image:
     needs: docker
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -450,6 +464,7 @@ jobs:
     needs: scan-image
     if: vars.ENABLE_DOCKERHUB == 'true' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       # Tags are derived from GITHUB_REF_NAME directly, one per line — do NOT
       # splice docker/metadata-action's multi-line `outputs.tags` into a `for`
@@ -505,17 +520,18 @@ jobs:
   # fully self-contained (builds the SPA itself like the deb/rpm job).
   fnos-fpk:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         arch: [arm64, amd64]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -582,6 +598,7 @@ jobs:
     # Release is only created when every artifact has succeeded.
     needs: [release, agent-rs, docker, scan-image, openwrt, deb-rpm, fnos-fpk]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - name: Download all binaries
@@ -621,7 +638,7 @@ jobs:
         run: |
           sha256sum mibee-steward_*_aarch64.fpk mibee-steward_*_x86.fpk > SHA256SUMS.fnos
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
@@ -680,6 +697,7 @@ jobs:
     # until that lands.
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Check the package exists in winget-pkgs
         id: pkg
