@@ -91,7 +91,10 @@
 			yAxis: percent
 				? { type: 'value', min: 0, max: 100, axisLabel: { formatter: '{value}%' } }
 				: { type: 'value', axisLabel: { formatter: (v: number) => unitFmt('bytes_per_second', v) } },
-			series
+			dataZoom: [{ type: 'inside' }, { type: 'slider', height: 14, bottom: 22 }],
+			series: percent && series.length
+				? [{ ...series[0], markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', color: 'var(--color-warning)' }, label: { formatter: '95%' }, data: [{ yAxis: 95 }] } }, ...series.slice(1)]
+				: series
 		};
 	}
 

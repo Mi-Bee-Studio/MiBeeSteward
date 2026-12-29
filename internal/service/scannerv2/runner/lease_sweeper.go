@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"mibee-steward/internal/service/scannerv2"
+	"mibee-steward/internal/service/workerutil"
 )
 
 // staleAgentSnapshot is one row from either the stale- or recoverable-snapshot
@@ -203,16 +204,14 @@ func (s *LeaseSweeper) Start(ctx context.Context) {
 	go func() {
 		defer s.wg.Done()
 		s.sweepOnce(ctx)
-		t := time.NewTicker(s.interval)
-		defer t.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-				s.sweepOnce(ctx)
-			}
+		timeout := s.interval
+		if timeout > 30*time.Second {
+			timeout = 30 * time.Second
 		}
+		workerutil.Periodic(ctx, s.interval, timeout, "lease-sweeper", func(cycle context.Context) error {
+			s.sweepOnce(cycle)
+			return nil
+		})
 	}()
 }
 

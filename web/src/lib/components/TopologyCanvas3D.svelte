@@ -37,6 +37,7 @@
 -->
 
 <script lang="ts">
+	import { createPolling } from '#lib/utils/polling.ts';
 	import { onMount } from 'svelte';
 	import { m } from '#lib/i18n-paraglide.ts';
 	import { resolveToken } from '#lib/utils/cssVar.ts';
@@ -363,7 +364,8 @@
 		themeObs = new MutationObserver(() => (themeVersion += 1));
 		themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
-		const t = setInterval(() => (freshnessTick += 1), 30_000);
+		const tickPoll = createPolling(() => { freshnessTick += 1; }, { intervalMs: 30_000 });
+		tickPoll.start();
 
 		let downX = 0;
 		let downY = 0;
@@ -501,7 +503,7 @@
 
 		return () => {
 			stopLoop();
-			clearInterval(t);
+			tickPoll.stop();
 			resizeObs?.disconnect();
 			themeObs?.disconnect();
 			renderer.domElement.removeEventListener('pointerdown', onDown);

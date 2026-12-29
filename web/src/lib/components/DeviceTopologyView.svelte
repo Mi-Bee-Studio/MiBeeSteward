@@ -34,6 +34,7 @@
 -->
 
 <script lang="ts">
+	import { createPolling } from '#lib/utils/polling.ts';
 	import { api } from '#lib/api/client.ts';
 	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount, onDestroy } from 'svelte';
@@ -157,8 +158,8 @@
 		access: true,
 		edge: true
 	});
-	let pollTimer: ReturnType<typeof setInterval> | null = null;
-	let panelTickTimer: ReturnType<typeof setInterval> | null = null;
+	const topologyPoll = createPolling(() => fetchTopology(true), { intervalMs: 60_000 });
+	const panelTickPoll = createPolling(() => { panelTick += 1; }, { intervalMs: 30_000 });
 	let themeObs: MutationObserver | null = null;
 	// Bumped by the data-theme observer so toolbar token colors re-resolve (#639).
 	let themeTick = $state(0);
@@ -169,8 +170,8 @@
 		// The first fetch belongs to the networkId $effect below (it tracks the
 		// prop and fires on mount) — fetching here too doubled the request and
 		// the first response was discarded by fetchSeq (#638).
-		pollTimer = setInterval(() => fetchTopology(true), 60000);
-		panelTickTimer = setInterval(() => (panelTick += 1), 30_000);
+		topologyPoll.start();
+		panelTickPoll.start();
 		// Theme flips must re-resolve the toolbar's token colors (#639): the
 		// pills/legend read CSS variables at render time and a data-theme
 		// change alone re-renders nothing.
@@ -180,8 +181,8 @@
 		if (new URLSearchParams(window.location.search).get('dim') === '3d') void setDim('3d');
 	});
 	onDestroy(() => {
-		if (pollTimer) clearInterval(pollTimer);
-		if (panelTickTimer) clearInterval(panelTickTimer);
+		topologyPoll.stop();
+		panelTickPoll.stop();
 		themeObs?.disconnect();
 	});
 

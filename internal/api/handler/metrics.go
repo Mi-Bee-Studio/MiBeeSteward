@@ -18,6 +18,7 @@ import (
 
 	"mibee-steward/internal/db"
 	"mibee-steward/internal/metrics"
+	"mibee-steward/internal/service/workerutil"
 )
 
 // The Prometheus collectors themselves live in internal/metrics (neutral
@@ -38,16 +39,14 @@ func MetricsHandler() http.Handler {
 // were never counted) until restart. Two aggregate COUNTs per tick; cheap.
 func StartDeviceMetricsRefresher(ctx context.Context, dbtx db.DBTX, interval time.Duration) {
 	UpdateDeviceMetrics(ctx, dbtx)
-	t := time.NewTicker(interval)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			UpdateDeviceMetrics(ctx, dbtx)
-		}
+	timeout := interval
+	if timeout > 30*time.Second {
+		timeout = 30 * time.Second
 	}
+	workerutil.Periodic(ctx, interval, timeout, "device-metrics", func(cycle context.Context) error {
+		UpdateDeviceMetrics(cycle, dbtx)
+		return nil
+	})
 }
 
 // UpdateDeviceMetrics queries the database and updates the MibeeDevicesTotal gauge.

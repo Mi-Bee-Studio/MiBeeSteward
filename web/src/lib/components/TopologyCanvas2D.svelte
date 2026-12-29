@@ -35,6 +35,7 @@
 -->
 
 <script lang="ts">
+	import { createPolling } from '#lib/utils/polling.ts';
 	import { onMount } from 'svelte';
 	import { m } from '#lib/i18n-paraglide.ts';
 	import Chart from '#lib/components/Chart.svelte';
@@ -112,11 +113,12 @@
 	// alone re-serves the same stale option — the option itself must rebuild.
 	let themeVersion = $state(0);
 	onMount(() => {
-		const t = setInterval(() => (freshnessTick += 1), 30_000);
+		const tickPoll = createPolling(() => { freshnessTick += 1; }, { intervalMs: 30_000 });
+		tickPoll.start();
 		const obs = new MutationObserver(() => (themeVersion += 1));
 		obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 		return () => {
-			clearInterval(t);
+			tickPoll.stop();
 			obs.disconnect();
 		};
 	});

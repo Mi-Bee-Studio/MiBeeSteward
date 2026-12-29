@@ -183,7 +183,7 @@
 	});
 
 	const displayRows = $derived(sortedRows());
-	const win = $derived(virtualize && displayRows.length > 200
+	const win = $derived(virtualize && displayRows.length > 300
 		? virtualWindow(displayRows.length, scrollTop, viewportHeight, rowHeight)
 		: { start: 0, end: Math.min(displayRows.length, visibleLimit), padTop: 0, padBottom: Math.max(0, displayRows.length - visibleLimit) * rowHeight });
 	const renderedRows = $derived(displayRows.slice(win.start, win.end));

@@ -11,6 +11,7 @@
 -->
 
 <script lang="ts">
+	import { createPolling } from '#lib/utils/polling.ts';
 	import { api } from '#lib/api/client.ts';
 	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount } from 'svelte';
@@ -98,10 +99,11 @@
 	// known data instead of flashing the error banner.
 	$effect(() => {
 		if (!visible) return;
-		const id = setInterval(() => {
-			if (!busy && !loading) void load({ silent: true });
-		}, 15000);
-		return () => clearInterval(id);
+		const poll = createPolling(() => {
+			if (!busy && !loading) return load({ silent: true });
+		}, { intervalMs: 15_000 });
+		poll.start();
+		return () => poll.stop();
 	});
 
 	async function load(opts?: { silent?: boolean }) {

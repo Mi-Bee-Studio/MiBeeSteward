@@ -9,6 +9,7 @@
 -->
 
 <script lang="ts">
+	import { createPolling } from '#lib/utils/polling.ts';
 	import { api } from '#lib/api/client.ts';
 	import { m } from '#lib/i18n-paraglide.ts';
 	import { onMount, onDestroy } from 'svelte';
@@ -174,7 +175,7 @@
 	let wakeMacOverride = $state('');
 	let wakeBroadcastOverride = $state('');
 	let wakePort = $state(9);
-	let wakePollTimer: ReturnType<typeof setInterval> | null = null;
+	let wakePoll = createPolling(async () => {}, { intervalMs: 3_000 });
 	let canWakeRole = $derived($auth.user?.role === 'admin' || $auth.user?.role === 'operator');
 	let wakeCandidate = $derived(!!wake?.enabled && !!wake?.config?.enabled && device?.status !== 'online');
 	let systems = $state<System[]>([]);
@@ -813,21 +814,19 @@
 	function startWakePolling() {
 		stopWakePolling();
 		let ticks = 0;
-		wakePollTimer = setInterval(async () => {
+		wakePoll = createPolling(async () => {
 			ticks++;
 			await Promise.all([fetchWake(), fetchWakeAttempts()]);
 			const latest = wake?.latest_attempt;
 			if (!latest || ['online', 'timeout', 'failed', 'expired'].includes(latest.status) || ticks > 60) {
 				stopWakePolling();
 			}
-		}, 3000);
+		}, { intervalMs: 3_000 });
+		wakePoll.start();
 	}
 
 	function stopWakePolling() {
-		if (wakePollTimer) {
-			clearInterval(wakePollTimer);
-			wakePollTimer = null;
-		}
+		wakePoll.stop();
 	}
 
 	async function saveWakeSettings() {
