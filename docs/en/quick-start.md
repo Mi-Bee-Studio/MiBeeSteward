@@ -13,7 +13,7 @@ This guide shows how to get MiBee Steward running in minutes and complete your f
 
 ### Option 1: GitHub Releases
 
-Download the binary for your architecture from the [MiBee Steward v0.10.0 release](https://github.com/Mi-Bee-Studio/MiBeeSteward/releases/tag/v0.10.0):
+Download the binary for your architecture from the [MiBee Steward v0.11.0 release](https://github.com/Mi-Bee-Studio/MiBeeSteward/releases/tag/v0.11.0):
 
 ```bash
 # amd64; the arm64 asset is mibee-steward-linux-arm64
@@ -28,11 +28,11 @@ Checksums are in `SHA256SUMS.center`; variants with optional LLDP/CDP and ARP su
 ### Option 2: Docker
 
 ```bash
-docker pull ghcr.io/mi-bee-studio/mibeesteward:0.10.0
+docker pull ghcr.io/mi-bee-studio/mibeesteward:0.11.0
 
 # Docker Hub mirror of the same image (anonymous pull, often faster):
-docker pull mibeestudio/mibee-steward:0.10.0
-docker pull mibeestudio/mibeesteward:0.10.0
+docker pull mibeestudio/mibee-steward:0.11.0
+docker pull mibeestudio/mibeesteward:0.11.0
 ```
 
 Scanning operates at the network-namespace level, so run the container with host networking and declare `NET_RAW` / `NET_ADMIN`:
@@ -42,7 +42,7 @@ docker run -d --name mibee \
   --network host \
   --cap-add NET_RAW --cap-add NET_ADMIN \
   -v "$PWD/configs:/app/configs:ro" \
-  ghcr.io/mi-bee-studio/mibeesteward:0.10.0
+  ghcr.io/mi-bee-studio/mibeesteward:0.11.0
 ```
 
 > Docker's default bridge mode sits behind NAT, which breaks ICMP, ARP/MAC, and multicast probing, it cannot be used for real asset inventory. See [Deployment](deployment.md).

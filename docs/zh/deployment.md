@@ -41,7 +41,7 @@ flowchart TD
 
 ### 下载
 
-从 [v0.10.0 Release](https://github.com/Mi-Bee-Studio/MiBeeSteward/releases/tag/v0.10.0) 下载对应平台的预编译 binary（amd64/arm64），或从源码构建。单机部署使用**中心**二进制（源码入口 `cmd/server`，约 24MB，内嵌 SvelteKit Web 界面）；纯采集器（Rust `agent-rs/` workspace，约 4.8MB，无内嵌界面）用于 [OpenWrt](openwrt.md) 与 [分布式](distributed.md) 场景。每个版本另附每架构一个 **`-full` 变体**，编入可选的 LLDP/CDP 监听与 ARP 扫描（需 `CAP_NET_RAW`；见[构建变体矩阵](build-variants.md)）；全部 center 二进制的校验和在 `SHA256SUMS.center`：
+从 [v0.11.0 Release](https://github.com/Mi-Bee-Studio/MiBeeSteward/releases/tag/v0.11.0) 下载对应平台的预编译 binary（amd64/arm64），或从源码构建。单机部署使用**中心**二进制（源码入口 `cmd/server`，约 24MB，内嵌 SvelteKit Web 界面）；纯采集器（Rust `agent-rs/` workspace，约 4.8MB，无内嵌界面）用于 [OpenWrt](openwrt.md) 与 [分布式](distributed.md) 场景。每个版本另附每架构一个 **`-full` 变体**，编入可选的 LLDP/CDP 监听与 ARP 扫描（需 `CAP_NET_RAW`；见[构建变体矩阵](build-variants.md)）；全部 center 二进制的校验和在 `SHA256SUMS.center`：
 
 ```bash
 git clone https://github.com/Mi-Bee-Studio/MiBeeSteward.git
@@ -58,9 +58,9 @@ Debian / RHEL 系主机可以跳过下面的手工步骤：每个版本附带原
 
 ```bash
 # Debian / Ubuntu / Armbian（apt 可直接装本地文件；arm64 / armhf 同理）
-sudo apt install ./mibee-steward_0.10.0_amd64.deb
+sudo apt install ./mibee-steward_0.11.0_amd64.deb
 # Fedora / RHEL / openSUSE
-sudo dnf install ./mibee-steward-0.10.0-1.x86_64.rpm
+sudo dnf install ./mibee-steward-0.11.0-1.x86_64.rpm
 ```
 
 首次安装会自动完成下面二进制部署的全部手工步骤：铺出完全相同的目录布局（`/opt/mibee-steward` 下的二进制 + configs、`/usr/lib/systemd/system/` 下的 systemd unit、logrotate、`backup.sh`），**生成 `/opt/mibee-steward/configs/config.yaml`**（随机 `jwt_secret`；admin 密码留空——Web 界面首启时在浏览器里创建；`cookie_secure: false` 局域网明文 HTTP 默认——上 nginx+TLS 后改回 `true`），打开并持久化 `net.ipv4.ping_group_range`（非特权 ICMP），随后启用并启动服务。Web 界面在 `http://<host>:8080`。
@@ -134,8 +134,8 @@ docker pull mibeestudio/mibee-steward:latest
 docker pull mibeestudio/mibeesteward:latest
 
 # 或锁定具体版本（任一仓库源）
-docker pull ghcr.io/mi-bee-studio/mibeesteward:0.10.0
-docker pull mibeestudio/mibee-steward:0.10.0
+docker pull ghcr.io/mi-bee-studio/mibeesteward:0.11.0
+docker pull mibeestudio/mibee-steward:0.11.0
 ```
 
 预构建镜像是**非特权变体**（LLDP/eBPF 编译为 stub）。如需被动探测能力，用源码 + `make docker-build-priv` 自行构建。
@@ -414,7 +414,7 @@ docker compose pull  # 拉取新镜像
 docker compose up -d
 ```
 
-数据兼容性：自 v0.7 起 schema 只在首次启动时全新创建，不做原地升级。记录为旧版本号的数据库会在启动时被拒绝并给出指引；**v0.9 → v0.10 的跨界数据库必须重建，v0.10 → v0.11 同样如此，不能仅替换二进制或安装新包**。schema 版本兼容时，替换二进制即完成升级。ARMv7 设备无 release 预编译产物，需本地 `make build-linux-arm` 交叉编译。
+数据兼容性：自 v0.7 起 schema 只在首次启动时全新创建，不做原地升级。记录为旧版本号的数据库会在启动时被拒绝并给出指引；**schema v9 → v10 的跨界数据库必须重建，schema v10 → v11 同样如此，不能仅替换二进制或安装新包**。schema 版本兼容时（v0.10.x → v0.11.0 同为 SchemaVersion 13），替换二进制或安装包即完成升级。ARMv7 设备无 release 预编译产物，需本地 `make build-linux-arm` 交叉编译。
 
 > **跨 schema 8 → 9（资产档案库组合，#662–#669）**——新建库后有两点需要预期：
 >
