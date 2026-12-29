@@ -51,7 +51,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99.1"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -100,7 +100,7 @@ jobs:
         with:
           toolchain: "1.99.1"
           components: llvm-tools-preview
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -108,8 +108,18 @@ jobs:
             agent-rs/target
           key: agent-rs-cov-${{ runner.os }}-cargo-${{ hashFiles('agent-rs/Cargo.lock') }}
           restore-keys: agent-rs-${{ runner.os }}-cargo-
+      # Unpinned `cargo install` compiled cargo-llvm-cov from scratch (~43s)
+      # on every run and let a new release change measured coverage without
+      # a code change. Pin it (matches the rustc pin above) and cache the binary.
+      - name: Cache cargo-llvm-cov
+        id: llvm-cov-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/cargo-llvm-cov
+          key: cargo-llvm-cov-${{ runner.os }}-0.9.4
       - name: Install cargo-llvm-cov
-        run: cargo install cargo-llvm-cov --locked
+        if: steps.llvm-cov-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-llvm-cov --locked --version 0.9.4
       - name: Sync embedded assets (test fixtures read configs/)
         run: make sync-agent-rs-assets
       - name: Coverage gate
@@ -198,7 +208,7 @@ jobs:
           cache: true
       # setup-go caches the module cache; an explicit GOCACHE cache avoids
       # recompiling the -race standard library + dependencies on every run.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/go-build
           key: go-build-${{ runner.os }}-race-${{ hashFiles('go.sum', '**/*.go') }}
