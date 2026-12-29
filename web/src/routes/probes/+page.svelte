@@ -30,6 +30,10 @@
 	import EpisodeDetail from '#lib/components/EpisodeDetail.svelte';
 	import ProbeHealthSummary from '#lib/components/ProbeHealthSummary.svelte';
 	import ProbeEpisodeBanner from '#lib/components/ProbeEpisodeBanner.svelte';
+	import ProbeMatrixPanel from '#lib/components/ProbeMatrixPanel.svelte';
+	import ProbeCertTimeline from '#lib/components/ProbeCertTimeline.svelte';
+	import ProbeQualityPanel from '#lib/components/ProbeQualityPanel.svelte';
+	import ProbeEgressPanel from '#lib/components/ProbeEgressPanel.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -68,6 +72,7 @@
 	import { certDayDelta } from '#lib/utils/certs.ts';
 	import { createPolling } from '#lib/utils/polling.ts';
 	import { probeCategory, PROBE_CATEGORIES } from '#lib/utils/probes.ts';
+	import { QUALITY_WINDOWS } from '#lib/utils/probeOverview.ts';
 	import type { ProbeCategory } from '#lib/utils/probes.ts';
 	import {
 		PHASE_STAGES,
@@ -636,12 +641,6 @@
 	// that lookback to at most 24h (the API clamps 5..1440 minutes). Longer
 	// horizons are the TREND below: /probe-quality/history buckets the same
 	// verdict chain per hour (7d) or day (30d) SQL-side, so months stay cheap.
-	const QUALITY_WINDOWS = [
-		{ label: '15m', minutes: 15 },
-		{ label: '1h', minutes: 60 },
-		{ label: '6h', minutes: 360 },
-		{ label: '24h', minutes: 1440 }
-	] as const;
 	let qualityWindow = $state(15);
 
 	// Trend state: one cached report per range; switching chips re-fetches
@@ -2151,595 +2150,42 @@
 			/>
 		{/if}
 
-		<!-- Site-to-site matrix (#748): the N×N grid over the mesh-* autogen
-		     legs (#747). Collapsed by default and fetched lazily: it is a
-		     fleet-level drill-down, and a single-agent install has no
-		     agent→agent legs at all. Rows = source, columns = destination;
-		     a missing pair renders as an em dash, an unreported one as an
-		     ellipsis, so "no leg" never reads as "0 ms". -->
-		<div class="bg-surface border border-border rounded-lg p-4 mb-6" data-matrix-panel>
-			<div class="flex items-center justify-between gap-4">
-				<div class="min-w-0">
-					<div class="flex items-center gap-1.5">
-						<button
-							type="button"
-							onclick={toggleMatrixOpen}
-							aria-expanded={matrixOpen}
-							aria-label={m['probes.Matrix Aria']()}
-							class="flex h-6 w-6 items-center justify-center rounded hover:bg-surface-2"
-						>
-							<ChevronDown class="h-4 w-4 shrink-0 text-text-muted transition-transform {matrixOpen ? '' : '-rotate-90'}" />
-						</button>
-						<h3 class="text-sm font-semibold text-text">{m['probes.Matrix Title']()}</h3>
-						{#if matrix && matrix.cells.length > 0}
-							<span class="badge">{matrix.cells.length}</span>
-						{/if}
-					</div>
-					<p class="text-xs text-muted">{m['probes.Matrix Desc']({ window: matrix?.window_minutes ?? qualityWindow })}</p>
-				</div>
-				{#if matrixOpen}
-					<div class="flex items-center gap-2 shrink-0">
-						<div class="flex items-center rounded-full border border-border overflow-hidden" role="group" aria-label={m['probes.Matrix Window']()} data-matrix-window>
-							{#each QUALITY_WINDOWS as w (w.label)}
-								<button
-									type="button"
-									onclick={() => {
-										if (qualityWindow === w.minutes) return;
-										qualityWindow = w.minutes;
-										fetchQuality();
-										if (matrix) fetchMatrix();
-									}}
-									aria-pressed={qualityWindow === w.minutes}
-									class="px-2.5 py-1 text-xs transition-colors {qualityWindow === w.minutes ? 'bg-primary/10 text-primary font-medium' : 'text-text-muted hover:text-text'}"
-								>{w.label}</button>
-							{/each}
-						</div>
-						<button onclick={fetchMatrix} disabled={matrixLoading} class="btn btn-secondary !py-1 !px-3 text-xs shrink-0">
-							{matrixLoading ? '…' : m['probes.Refresh']()}
-						</button>
-					</div>
-				{/if}
-			</div>
-			{#if matrixError}
-				<p class="mt-2 text-xs text-error">{m['probes.Matrix Error']()}: {matrixError}</p>
-			{/if}
-			{#if matrixOpen}
-				{#if matrixLoading && matrix === null}
-					<p class="mt-3 text-xs text-muted py-2">…</p>
-				{:else if matrix && matrix.sources.length <= 1 && matrix.destinations.length <= 1}
-					<div class="mt-3 rounded-md border border-dashed border-border px-3 py-4 text-center">
-						<p class="text-xs text-text-muted">{m['probes.Matrix Empty']()}</p>
-						<p class="mt-1 text-xs text-text-muted">{m['probes.Matrix Empty Hint']()}</p>
-					</div>
-				{:else if matrix}
-					<div class="mt-3 overflow-x-auto">
-						<table class="w-full border-collapse text-xs" data-matrix-grid>
-							<thead>
-								<tr>
-									<th class="sticky left-0 z-10 bg-surface px-2 py-1.5 text-left font-medium text-text-muted">
-										{m['probes.Matrix Source Header']()}
-									</th>
-									{#each matrix.destinations as d (d.id)}
-										<th class="px-2 py-1.5 text-center font-medium text-text-muted" title={d.network_name ?? d.id}>
-											{d.label}
-										</th>
-									{/each}
-								</tr>
-							</thead>
-							<tbody>
-								{#each matrix.sources as s (s.id)}
-									<tr>
-										<th class="sticky left-0 z-10 bg-surface px-2 py-1.5 text-left font-medium text-text" title={s.network_name ?? s.id}>
-											{s.label}
-										</th>
-										{#each matrix.destinations as d (d.id)}
-											{const cell = $derived(s.id === d.id ? undefined : matrixCellIndex.get(`${s.id}|${d.id}`))}
-											<td class="p-0.5">
-												{#if s.id === d.id}
-													<div class="rounded bg-surface-2/30 px-2 py-1.5 text-center text-text-muted">·</div>
-												{:else}
-													<button
-														type="button"
-														class="w-full rounded px-2 py-1.5 text-center font-mono tabular-nums transition-colors hover:ring-1 hover:ring-primary/40 {matrixCellClass(cell)}"
-														disabled={!cell || cell.samples === 0}
-														title={cell
-															? `${matrixNodeLabel(cell.source)} → ${matrixNodeLabel(cell.destination)} · ${cell.target}\n${m['probes.Matrix Cell Tooltip']({ samples: cell.samples, ok: Math.round(cell.ok_rate * 100), p50: Math.round(cell.p50_ms), loss: cell.loss_pct.toFixed(1), jitter: cell.jitter_ms.toFixed(1) })}`
-															: m['probes.Matrix No Leg']()}
-														onclick={() => {
-															if (!cell) return;
-															const t = targetById.get(cell.target_id);
-															if (t) openResults(t);
-														}}
-													>
-														{matrixCellText(cell)}
-													</button>
-												{/if}
-											</td>
-										{/each}
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
-					<p class="mt-2 text-xs text-text-muted">{m['probes.Matrix Legend']()}</p>
-				{/if}
-			{/if}
-		</div>
+		<ProbeMatrixPanel
+			{matrix} {matrixLoading} {matrixError} bind:matrixOpen {qualityWindow}
+			{matrixCellIndex} {targetById}
+			{fetchQuality} {fetchMatrix} {toggleMatrixOpen}
+			{matrixCellClass} {matrixCellText} {matrixNodeLabel} {openResults}
+		/>
 
-			<!-- Egress quality (#608/#613): per-category vantage × target
-			     matrices with verdicts — quality first (verdict-chain config
-			     groups; primary group leads, reference groups render visually
-			     secondary), then external as one compact matrix (window health
-			     only). #615: the lan category does NOT render here; its
-			     per-vantage health is the strip inside the lan list section
-			     above. Moved below the list (health-first redesign): the
-			     health bar's verdict chips carry the summary, these matrices
-			     are the drill-down — collapsed when healthy, open on any
-			     alert (manual toggles remembered per browser). -->
-			<div class="bg-surface border border-border rounded-lg p-4 mb-6" data-quality-panel>
-				<div class="flex items-center justify-between gap-4">
-					<div class="min-w-0">
-						<div class="flex items-center gap-1.5">
-							<button
-								type="button"
-								onclick={toggleQualityOpen}
-								aria-expanded={qualityOpen}
-								aria-label={m['probes.Overview Egress Aria']()}
-								class="flex h-6 w-6 items-center justify-center rounded hover:bg-surface-2"
-							>
-								<ChevronDown class="h-4 w-4 shrink-0 text-text-muted transition-transform {qualityOpen ? '' : '-rotate-90'}" />
-							</button>
-							<h3 class="text-sm font-semibold text-text">{m['probes.Quality Title']()}</h3>
-							<!-- Help (#613): hover (or keyboard focus) reveals the verdict
-							     formulas. Pure CSS reveal — the content always stays in the
-							     DOM, so screen readers (and tests) see it either way. -->
-							<div class="relative inline-flex group">
-								<button
-									type="button"
-									class="inline-flex h-5 w-5 items-center justify-center rounded-full border border-border text-text-muted transition-colors hover:border-text-muted hover:text-text"
-									aria-label={m['probes.Quality Help Title']()}
-									aria-describedby="probes-quality-help"
-								>
-									<Info class="h-3.5 w-3.5" />
-								</button>
-								<div
-									id="probes-quality-help"
-									role="tooltip"
-									data-quality-help
-									class="invisible pointer-events-none absolute left-0 top-full z-40 mt-2 w-[26rem] max-w-[80vw] rounded-lg border border-border bg-surface p-3 shadow-lg transition-opacity opacity-0
-										group-hover:visible group-hover:opacity-100 group-hover:pointer-events-auto
-										group-focus-within:visible group-focus-within:opacity-100 group-focus-within:pointer-events-auto"
-								>
-									<p class="mb-2 text-xs font-semibold text-text">{m['probes.Quality Help Title']()}</p>
-									<dl class="space-y-1.5">
-										<div class="flex gap-2">
-											<dt class="w-28 shrink-0 text-xs font-medium text-text">{m['probes.Quality Help Window Label']()}</dt>
-											<dd class="min-w-0 flex-1 text-xs text-text-muted">{m['probes.Quality Help Window']({ window: quality?.window_minutes ?? 15 })}</dd>
-										</div>
-										<div class="flex gap-2">
-											<dt class="w-28 shrink-0 text-xs font-medium text-text">{m['probes.Quality Help Cell Label']()}</dt>
-											<dd class="min-w-0 flex-1 text-xs text-text-muted">{m['probes.Quality Help Cell']()}</dd>
-										</div>
-										<div class="flex gap-2">
-											<dt class="w-28 shrink-0 text-xs font-medium text-text">{m['probes.Quality Help Simple Label']()}</dt>
-											<dd class="min-w-0 flex-1 text-xs text-text-muted">{m['probes.Quality Help Simple']()}</dd>
-										</div>
-										<div class="flex gap-2">
-											<dt class="w-28 shrink-0 text-xs font-medium text-text">{m['probes.Quality Help Chain Label']()}</dt>
-											<dd class="min-w-0 flex-1 text-xs text-text-muted">{m['probes.Quality Help Chain']()}</dd>
-										</div>
-										<div class="flex gap-2">
-											<dt class="w-28 shrink-0 text-xs font-medium text-text">{m['probes.Quality Help Thresholds Label']()}</dt>
-											<dd class="min-w-0 flex-1 text-xs text-text-muted">{m['probes.Quality Help Thresholds']()}</dd>
-										</div>
-									</dl>
-								</div>
-							</div>
-						</div>
-						<p class="text-xs text-muted">{m['probes.Quality Desc']({ window: quality?.window_minutes ?? 15 })}</p>
-					</div>
-					<div class="flex items-center gap-2 shrink-0">
-						<!-- Window chips (#608 follow-up): widen the matrices' lookback
-						     (API clamps 5..1440 min). Longer horizons = the trend below. -->
-						<div class="flex items-center rounded-full border border-border overflow-hidden" role="group" aria-label={m['probes.Quality Window']()} data-quality-window>
-							{#each QUALITY_WINDOWS as w (w.label)}
-								<button
-									type="button"
-									onclick={() => setQualityWindow(w.minutes)}
-									aria-pressed={qualityWindow === w.minutes}
-									class="px-2.5 py-1 text-xs transition-colors {qualityWindow === w.minutes ? 'bg-primary/10 text-primary font-medium' : 'text-text-muted hover:text-text'}"
-								>{w.label}</button>
-							{/each}
-						</div>
-						<button onclick={fetchQuality} disabled={qualityLoading} class="btn btn-secondary !py-1 !px-3 text-xs shrink-0">
-							{qualityLoading ? '…' : m['probes.Refresh']()}
-						</button>
-					</div>
-				</div>
-				{#if qualityError}
-					<p class="mt-2 text-xs text-error">{m['probes.Quality Error']()}: {qualityError}</p>
-				{/if}
-				{#if qualityOpen}
-					{#if quality === null && !qualityError}
-						<p class="mt-3 text-xs text-muted py-2">…</p>
-					{:else}
-						<!-- quality: the egress verdict-chain groups, as before (#608);
-						     they lead the panel (#615). -->
-						<div class="mt-3 mb-3 last:mb-0">
-							<div class="flex items-center gap-2 mb-1.5">
-								<h4 class="text-xs font-semibold text-text">{categoryLabel('quality')}</h4>
-							</div>
-							{#if qualityEmpty}
-								<div class="flex flex-wrap items-center gap-3">
-									<p class="text-xs text-muted italic">{m['probes.Quality Empty']()}</p>
-									{#if isAdmin}
-										<button
-											type="button"
-											onclick={enableQualityMatrix}
-											disabled={qualityEnabling}
-											class="btn btn-secondary !py-1 !px-3 text-xs"
-											data-quality-empty-enable
-										>
-											{m['probes.Quality Enable Now']()}
-										</button>
-									{/if}
-								</div>
-							{:else}
-								{#each qualityGroups as g (g.name)}
-									<div class="mb-3 last:mb-0 {g.role === 'reference' ? 'opacity-80' : ''}">
-										<div class="flex items-center gap-2 mb-1.5">
-											<h5 class="text-xs font-semibold {g.role === 'reference' ? 'text-text-muted' : 'text-text'}">{g.name}</h5>
-											{#if g.role === 'reference'}
-												<span class="badge badge-info !text-[0.625rem] !px-1.5">{m['probes.Quality Reference']()}</span>
-											{/if}
-										</div>
-										{@render qualityMatrix(g.vantages ?? [], g.targets ?? [], 0)}
-									</div>
-								{/each}
-							{/if}
-						</div>
-						<!-- external: its compact window-health matrix with verdict
-						     badges + reason chips (#615: the lan matrix left the panel —
-						     LAN health renders as the strip in the lan list section). -->
-						<div class="mb-3 last:mb-0">
-							<div class="flex items-center gap-2 mb-1.5">
-								<h4 class="text-xs font-semibold text-text">{categoryLabel('external')}</h4>
-							</div>
-							{#if simpleCatEmpty(externalCat)}
-								<p class="text-xs text-muted italic">{m['probes.Quality Cat Empty']()}</p>
-							{:else}
-								{@render qualityMatrix(
-									externalCat.vantages ?? [],
-									(externalCat.targets ?? []).slice(0, MATRIX_MAX_TARGETS),
-									Math.max(0, (externalCat.targets ?? []).length - MATRIX_MAX_TARGETS)
-								)}
-							{/if}
-						</div>
-						<!-- Trend (#608 follow-up): the same verdict chain replayed per
-						     hour (7d) / day (30d) bucket — the week/month answer. A
-						     sub-drill-down inside the panel: collapsed until asked,
-						     fetched lazily on first open. One ok-rate line chart per
-						     config group (reference dashed), the primary group also
-						     gets a per-vantage verdict strip in the same grammar as
-						     the history modal's status timeline. -->
-						<div class="mt-4 border-t border-border pt-3" data-quality-trend>
-							<div class="flex flex-wrap items-center justify-between gap-2">
-								<button
-									type="button"
-									onclick={toggleTrendOpen}
-									aria-expanded={trendOpen}
-									aria-label={m['probes.Trend Toggle']()}
-									class="flex h-6 w-6 items-center justify-center rounded hover:bg-surface-2 shrink-0"
-								>
-									<ChevronDown class="h-4 w-4 shrink-0 text-text-muted transition-transform {trendOpen ? '' : '-rotate-90'}" />
-								</button>
-								<h4 class="whitespace-nowrap text-xs font-semibold text-text">{m['probes.Quality Trend']()}</h4>
-								<span class="min-w-0 flex-1 truncate text-xs text-text-muted">
-									{trendOpen && historyReport ? m['probes.Quality Trend Desc']({ bucket: historyReport.bucket }) : ''}
-								</span>
-								{#if trendOpen}
-									<div class="flex items-center rounded-full border border-border overflow-hidden shrink-0" role="group" aria-label={m['probes.Quality Trend']()} data-trend-range>
-										<button
-											type="button"
-											onclick={() => switchHistoryDays(7)}
-											aria-pressed={historyDays === 7}
-											class="px-2.5 py-1 text-xs transition-colors {historyDays === 7 ? 'bg-primary/10 text-primary font-medium' : 'text-text-muted hover:text-text'}"
-										>{m['probes.Trend Days 7']()}</button>
-										<button
-											type="button"
-											onclick={() => switchHistoryDays(30)}
-											aria-pressed={historyDays === 30}
-											class="px-2.5 py-1 text-xs transition-colors {historyDays === 30 ? 'bg-primary/10 text-primary font-medium' : 'text-text-muted hover:text-text'}"
-										>{m['probes.Trend Days 30']()}</button>
-									</div>
-								{/if}
-							</div>
-							{#if trendOpen}
-								{#if historyError}
-									<p class="mt-2 text-xs text-error">{m['probes.Quality Error']()}: {historyError}</p>
-								{:else if historyLoading && !historyReport}
-									<p class="py-4 text-center text-xs text-muted">…</p>
-								{:else if historyEmpty}
-									<p class="py-4 text-center text-xs text-muted italic">{m['probes.Quality Trend Empty']()}</p>
-								{:else if historyReport}
-									{#each historyReport.groups ?? [] as g (g.name)}
-										<div class="mb-3 last:mb-0 {g.role === 'reference' ? 'opacity-80' : ''}" data-trend-group={g.name}>
-											<div class="flex items-center gap-2 mb-1.5">
-												<h5 class="text-xs font-semibold {g.role === 'reference' ? 'text-text-muted' : 'text-text'}">{g.name}</h5>
-												{#if g.role === 'reference'}
-													<span class="badge badge-info !text-[0.625rem] !px-1.5">{m['probes.Quality Reference']()}</span>
-												{/if}
-											</div>
-											<Chart option={trendChartOption(g)} height="200px" />
-											{#if g.role === 'primary'}
-												<!-- Verdict strip per vantage: one cell per bucket,
-												     colored by the replayed verdict; gaps stay gaps. -->
-												<div class="mt-2 space-y-1">
-													{#each g.series ?? [] as s (s.vantage)}
-														<div class="flex items-center gap-2">
-															<span class="w-36 shrink-0 truncate font-mono text-xs text-text-muted" title={s.vantage}>
-																{s.network_name || s.vantage}
-															</span>
-															<div class="flex flex-1 gap-[2px] overflow-hidden" role="img"
-																aria-label="{s.network_name || s.vantage}: {s.points?.length ?? 0} buckets"
-															>
-																{#each s.points ?? [] as p (p.t)}
-																	<span
-																		class="h-3.5 min-w-[3px] flex-1 rounded-sm {trendStripCls(p.verdict)}"
-																		title="{p.t} · {p.verdict} · {Math.round(p.ok_rate * 100)}%"
-																	></span>
-																{/each}
-															</div>
-														</div>
-													{/each}
-												</div>
-											{/if}
-										</div>
-									{/each}
-								{/if}
-							{/if}
-						</div>
-					{/if}
-				{/if}
-			</div>
 
-			<!-- Egress & paths (#716/#718/#719): the current egress identity
-			     (latest public-IP echo round + ASN + local gateway) and the
-			     latest traced path per external target. Recording only —
-			     changes never notify. The summary in the collapsed header keeps
-			     the current public IP visible without expanding. -->
-			<div class="bg-surface border border-border rounded-lg p-4 mb-6" data-egress-panel>
-				<button
-					type="button"
-					onclick={toggleEgressOpen}
-					aria-expanded={egressOpen}
-					aria-label={m['probes.Egress Panel Aria']()}
-					class="flex w-full items-start justify-between gap-4 text-left"
-				>
-					<span class="flex min-w-0 flex-1 flex-col gap-0.5">
-						<span class="flex items-center gap-2 text-sm font-semibold">
-							<ChevronDown class="h-4 w-4 transition-transform {egressOpen ? '' : '-rotate-90'}" />
-							{m['probes.Egress Panel Title']()}
-						</span>
-						<span class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted" data-egress-summary>
-							{#if egressError}
-								<span class="font-semibold text-error">{m['probes.Egress Fetch Failed']()}</span>
-							{:else if egress === null}
-								<span>…</span>
-							{:else if centerEgress === null}
-								<span>{m['probes.Egress No Data']()}</span>
-							{:else}
-								<span class="font-mono" data-egress-first-ip>{centerEgress.ips[0]?.ip ?? m['probes.Egress No Ip']()}</span>
-								{#if centerEgress.ips.length > 1}
-									<span>{m['probes.Egress Ip Count']({ count: centerEgress.ips.length })}</span>
-									<span class="hidden md:inline" title={m['probes.Egress Pool Note']()}>{m['probes.Egress Pool Badge']()}</span>
-								{/if}
-								{#if centerEgress.ips[0]?.asn}
-									<span>AS{centerEgress.ips[0].asn}</span>
-								{/if}
-								{#if paths !== null && paths.length > 0}
-									<span>{m['probes.Paths Count']({ count: paths.length })}</span>
-								{/if}
-							{/if}
-						</span>
-					</span>
-				</button>
-				{#if egressOpen}
-					<div class="mt-4 space-y-4">
-						{#if egressError}
-							<p class="text-sm text-error">{egressError}</p>
-						{:else if egress === null}
-							<p class="text-sm text-text-muted">…</p>
-						{:else}
-							<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-								{#each egress as v (v.vantage)}
-									<div class="rounded-lg border border-border p-3" data-egress-card>
-										<div class="mb-2 flex items-center justify-between gap-2">
-											<span class="text-sm font-semibold">{vantageLabel(v)}</span>
-											<span class="text-xs text-text-muted">{v.round_at ? formatTime(v.round_at) : ''}</span>
-										</div>
-										{#if v.ips.length === 0}
-											<p class="text-xs text-text-muted">{m['probes.Egress No Ip']()}</p>
-										{:else}
-											<ul class="space-y-1.5">
-												{#each v.ips as ip (ip.ip)}
-													<li class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-														<span class="font-mono">{ip.ip}</span>
-														{#if ip.asn}
-															<span class="badge badge-info !text-[0.625rem]" title={ip.as_name}>AS{ip.asn}</span>
-														{/if}
-														<span class="text-xs text-text-muted">{ip.sources?.join(' · ')}</span>
-													</li>
-												{/each}
-											</ul>
-											{#if v.ips.length > 1}
-												<p class="mt-1.5 text-xs text-text-muted" title={m['probes.Egress Pool Note']()}>{m['probes.Egress Pool Badge']()}</p>
-											{/if}
-										{/if}
-										{#if v.local_gateway}
-											<p class="mt-2 text-xs text-text-muted">
-												{m['probes.Egress Local']()}:
-												<span class="font-mono">{v.local_iface} → {v.local_gateway}</span>
-											</p>
-										{/if}
-										{#if v.sources.length > 0}
-											<button
-												type="button"
-												class="mt-2 text-xs text-text-muted hover:text-text"
-												onclick={() => (egressSourcesOpen = !egressSourcesOpen)}
-												aria-expanded={egressSourcesOpen}
-											>
-												{m['probes.Egress Sources Ok']({ ok: v.sources.filter((s) => s.ok).length, total: v.sources.length })}
-												<ChevronDown class="inline h-3 w-3 transition-transform {egressSourcesOpen ? '' : '-rotate-90'}" />
-											</button>
-											{#if egressSourcesOpen}
-												<table class="mt-1.5 w-full text-xs" data-egress-sources><tbody>
-													{#each v.sources as s (s.source)}
-														<tr class="{s.ok ? '' : 'opacity-60'}">
-															<td class="py-0.5 pr-2">{s.source}</td>
-															<td class="py-0.5 pr-2 font-mono">{s.ok ? s.ip : ''}</td>
-															<td class="py-0.5 pr-2 text-text-muted">{s.ok ? Math.round(s.ms) + 'ms' : (s.err || '').slice(0, 40)}</td>
-														</tr>
-													{/each}
-												</tbody></table>
-											{/if}
-										{/if}
-									</div>
-								{/each}
-							</div>
-							{#if hasAgentTargets && !egress.some((v) => v.vantage !== 'center')}
-								<p class="text-xs text-text-muted">{m['probes.Egress Agent Pending']()}</p>
-							{/if}
-						{/if}
+		<ProbeQualityPanel
+			{targets} {error} {qualityEnabling} {quality} {qualityLoading} {qualityError}
+			{matrix} bind:qualityOpen {qualityWindow}
+			{historyDays} {historyLoading} {historyError} bind:trendOpen {egress}
+			{externalCat} {qualityGroups} {qualityEmpty} {historyReport} {historyEmpty}
+			{categoryLabel} {enableQualityMatrix} {fetchQuality} {setQualityWindow}
+			{simpleCatEmpty} {toggleQualityOpen} {toggleTrendOpen} {switchHistoryDays} {trendChartOption}
+			{qualityMatrix} {isAdmin}
+		/>
 
-						<div>
-							<h4 class="mb-2 text-sm font-semibold">{m['probes.Paths Title']()}</h4>
-							{#if pathsError}
-								<p class="text-sm text-error">{pathsError}</p>
-							{:else if paths === null}
-								<p class="text-sm text-text-muted">…</p>
-							{:else if paths.length === 0}
-								<p class="text-sm text-text-muted">{m['probes.Paths None Yet']()}</p>
-							{:else}
-								<!-- One row per target (#UI-declutter): the per-vantage
-									     table (rows = target × vantage, 13 targets × 3 vantages
-									     = 39 mostly-green rows) collapsed into a state matrix —
-									     one chip per vantage colored by path state, problem rows
-									     float to the top. Click a chip for the hop-by-hop modal;
-									     full detail lives one click away, healthy rows read at a
-									     glance as a green strip. -->
-								<div class="space-y-1.5" data-paths-matrix>
-									<div class="flex items-center gap-2 text-xs text-text-muted">
-										<span>{m['probes.Paths Matrix Hint']()}</span>
-									</div>
-									{#each pathGroups as g (g.targetId)}
-										<div
-											class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border bg-surface px-2.5 py-1.5 {g.worst === 'error' ? 'border-error/40' : g.worst === 'max_ttl' ? 'border-warning/40' : 'border-border/60'}"
-											data-path-row
-										>
-											<span class="w-44 shrink-0 truncate text-sm font-medium {g.worst === 'error' ? 'text-error' : ''}" title={g.targetName}>{g.targetName}</span>
-											{#each g.cells as c (c.sample.vantage)}
-												<button
-													type="button"
-													class="inline-flex max-w-[13rem] items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-xs transition-colors {c.state === 'reached'
-														? 'border-success/30 bg-success/5 text-success hover:bg-success/10'
-														: c.state === 'error'
-															? 'border-error/40 bg-error/10 text-error hover:bg-error/15'
-															: 'border-warning/40 bg-warning/10 text-warning hover:bg-warning/15'}"
-													title="{vantageLabel(c.sample)}: {pathStatusBadge(c.sample).label} · {m['probes.Paths Reached']()} {c.sample.reached_ttl || '—'} / {m['probes.Paths Reply Ttl']()} {c.sample.reply_ttl || '—'} · {m['probes.Paths Visible']()} {c.sample.visible_hops}\n{c.sample.resolved_ip} · {formatTime(c.sample.traced_at)}"
-													onclick={() => openPathModal(c.sample)}
-												>
-													<span class="truncate">{vantageShortLabel(c.sample)}</span>
-													{#if c.state === 'reached'}
-														<span>{c.sample.reached_ttl || '—'}→{c.sample.reply_ttl || '—'}</span>
-													{:else}
-														<span>{c.state === 'error' ? '✕' : 'TTL'}</span>
-													{/if}
-												</button>
-											{/each}
-											<span class="ml-auto shrink-0 text-xs text-text-muted">{formatTime(g.tracedAt)}</span>
-											<button
-												type="button"
-												class="btn btn-ghost btn-xs shrink-0"
-												disabled={traceBusyId === g.targetId}
-												onclick={() => traceNow(g.targetId)}
-											>
-												{traceBusyId === g.targetId ? m['probes.Paths Tracing']() : m['probes.Paths Trace Now']()}
-											</button>
-										</div>
-									{/each}
-								</div>
-								<p class="mt-1.5 text-xs text-text-muted">{m['probes.Paths Silent Note']()}</p>
-							{/if}
-						</div>
-					</div>
-				{/if}
-			</div>
 
-			<!-- Cert expiry timeline (#276): TLS/http targets sorted by
-			     days-left. Collapsed unless something expires inside the
-			     warning window (first visit follows the data; manual toggles
-			     remembered per browser). -->
-			{#if certTimeline.length > 0}
-				<div class="bg-surface border border-border rounded-lg p-4 mb-6" data-cert-panel>
-					<div class="flex items-center justify-between gap-4 mb-3">
-						<div class="flex items-center gap-1.5 min-w-0">
-							<button
-								type="button"
-								onclick={toggleCertOpen}
-								aria-expanded={certOpen}
-								aria-label={m['probes.Overview Certs Aria']()}
-								class="flex h-6 w-6 items-center justify-center rounded hover:bg-surface-2"
-							>
-								<ChevronDown class="h-4 w-4 shrink-0 text-text-muted transition-transform {certOpen ? '' : '-rotate-90'}" />
-							</button>
-							<h3 class="text-sm font-semibold text-text whitespace-nowrap">{m['probes.Cert Timeline']()}</h3>
-							{#if certAlert}
-								<span class="badge {certExpiredCount > 0 ? 'badge-error' : 'badge-warning'}">{certExpiringIds.size}</span>
-							{/if}
-							<p class="truncate text-xs text-muted">{m['probes.Cert Timeline Desc']()}</p>
-						</div>
-						<select
-							value={expiryWarnDays}
-							onchange={(e) => setExpiryWarn(Number((e.target as HTMLSelectElement).value))}
-							class="input !w-auto text-xs shrink-0"
-							aria-label={m['probes.Expiry Threshold']()}
-						>
-							{#each [15, 30, 60, 90] as d (d)}
-								<option value={d}>{m['probes.Expiry Threshold Option']({ days: d })}</option>
-							{/each}
-						</select>
-					</div>
-					{#if certOpen}
-						<div class="space-y-1.5">
-							{#each certTimeline as e (e.t.id)}
-								{const pct = $derived(Math.max(2, Math.min(100, (e.days / 90) * 100)))}
-								{const cls = $derived(e.days < 0 ? 'bg-error' : e.days < expiryWarnDays ? 'bg-warning' : 'bg-success')}
-								<button
-									type="button"
-									onclick={() => openCerts(e.t)}
-									class="w-full flex items-center gap-3 group text-left"
-									title={e.notAfter}
-								>
-									<span class="w-40 shrink-0 truncate text-xs font-medium group-hover:text-primary">{e.t.name}</span>
-									<span class="flex-1 h-3 rounded-full bg-border/50 overflow-hidden">
-										<span class="block h-full {cls} rounded-full transition-all" style="width: {pct}%"></span>
-									</span>
-									<span class="w-20 shrink-0 text-right text-xs font-mono {e.days < expiryWarnDays ? 'text-warning' : 'text-muted'}">
-										{e.days < 0 ? m['probes.Cert Expired']() : m['probes.Cert Days']({ days: e.days })}
-									</span>
-								</button>
-							{/each}
-						</div>
-						{#if certTimeline.some((e) => e.days >= 0 && e.days < expiryWarnDays)}
-							<p class="mt-3 text-xs text-warning">
-								{m['probes.Cert Expiring Hint']()}
-								<a href="/settings/notifications" class="text-primary hover:underline">{m['probes.Cert Configure Rule']()}</a>
-							</p>
-						{/if}
-					{/if}
-				</div>
-			{/if}
+		<ProbeEgressPanel
+			{error} bind:egressOpen {egress} {egressError} {pathsError}
+			bind:egressSourcesOpen {centerEgress} {hasAgentTargets}
+			{paths} {pathGroups} {traceBusyId} {vantageLabel} {vantageShortLabel} {toggleEgressOpen}
+			{traceNow} {pathStatusBadge} {openPathModal}
+		/>
+
+
+		{#if certTimeline.length > 0}
+			<ProbeCertTimeline
+				{error} bind:expiryWarnDays bind:certOpen
+				{certTimeline} {certExpiringIds} {certExpiredCount} {certAlert}
+				{setExpiryWarn} {toggleCertOpen} {openCerts}
+			/>
+		{/if}
+
+
 		<!-- Batch toolbar (#276) -->
 		{#if selectedIds.size > 0}
 			<div class="mb-4 flex flex-wrap items-center gap-2 px-4 py-2.5 bg-primary/5 border border-primary/20 rounded-lg">

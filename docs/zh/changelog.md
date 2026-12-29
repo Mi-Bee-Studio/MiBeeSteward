@@ -9,6 +9,8 @@
 
 ### Added
 
+- - **C1 巨型页面与 A1 路由装配彻底拆分**：从 `web/src/routes/probes/+page.svelte` 抽出 `ProbeMatrixPanel.svelte`、`ProbeQualityPanel.svelte`、`ProbeEgressPanel.svelte`、`ProbeCertTimeline.svelte`（并将 `QUALITY_WINDOWS` 归入 `lib/utils/probeOverview.ts`），从设备详情页抽出 `DeviceNetworkPanel.svelte`、`DeviceHeartbeatPanel.svelte`、`lib/types/diagnosis.ts`；拨测页 151KB → 123KB，设备详情 151KB → 116KB。将 1316 行的 `NewRouter` 拆为带类型的 `routerWiring` 结构体 + 7 个按原顺序执行的阶段方法与独立停机闭包（`routes.go` 44 行，阶段落在 `router_phase_*.go` / `router_cleanup.go`）。
+
 - **结构项收尾（A1/A3/B2/C2/C4/C5）**：将 `internal/api/routes/routes.go` 的启动自愈、中间件链、限流器与 demo 路由拆至 `startup_hygiene.go` / `core_wiring.go`；将 `internal/config/config.go` 拆为 `types.go` / `normalize.go`，`agent_report.go` 拆为 4 个职责文件，`scannerv2/store/identity.go` 拆为 `identity_resolve.go` / `identity_apply.go`；最后一批 `setInterval` 轮询迁至 `createPolling`；拨测主表启用 `DataTable virtualize`（300 行阈值），设备指标与拨测历史图接入 ECharts `dataZoom`/`markLine`；变更/文档/审计/设备的 URL 同步迁至 `urlState.ts`；设备指标、租约清扫与 host_services 回填循环迁至有界 `workerutil.Periodic`。
 
 - **深度拆单元、虚拟滚动与类型收紧**：将 `internal/service/scannerv2/store/sqlite.go`（98KB）按职责拆分为 `sqlite.go` / `identity.go` / `attributes.go` / `presence.go`；从设备详情/拨测巨型页面拆出 `DeviceSystemsPanel.svelte` 与 `ProbeEpisodeBanner.svelte`；新增可选固定行高表格虚拟滚动（`lib/utils/virtualWindow.ts` + `DataTable virtualize` 与占位行），保留 500 行增量窗口；清除应用代码中全部 `any` 类型注解（类型化 `PromMatrixResponse`、`Chart3DRenderApi`、tooltip 参数）；补充 handler/store 测试，Go 语句覆盖率升至 85.3%（高于 85.2% 底线）。

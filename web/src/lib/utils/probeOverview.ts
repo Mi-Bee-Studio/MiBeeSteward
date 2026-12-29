@@ -192,3 +192,10 @@ export function healthSegments(counts: Record<HealthKey, number>): HealthSeg[] {
 	const order: HealthKey[] = ['ok', 'fail', 'timeout', 'nodata', 'paused'];
 	return order.filter((k) => counts[k] > 0).map((k) => ({ key: k, count: counts[k], pct: (counts[k] / total) * 100 }));
 }
+
+export const QUALITY_WINDOWS = [
+	{ label: '15m', minutes: 15 },
+	{ label: '1h', minutes: 60 },
+	{ label: '6h', minutes: 360 },
+	{ label: '24h', minutes: 1440 }
+] as const;
