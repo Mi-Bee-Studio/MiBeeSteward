@@ -176,26 +176,26 @@
 
 			<!-- Verdict row -->
 			<div class="flex flex-wrap items-center gap-2 mb-2">
-				{#if diagnosis.status === 'anomaly'}
+				{#if diagnosis?.status === 'anomaly'}
 					<span class="px-2 py-0.5 rounded text-xs font-medium bg-red-500/10 text-red-500">{m['topology.Diagnosis Verdict Anomaly']()}</span>
-				{:else if diagnosis.status === 'watch'}
+				{:else if diagnosis?.status === 'watch'}
 					<span class="px-2 py-0.5 rounded text-xs font-medium bg-amber-500/10 text-amber-600">{m['topology.Diagnosis Verdict Watch']()}</span>
 				{:else}
 					<span class="px-2 py-0.5 rounded text-xs font-medium bg-green-500/10 text-green-600">{m['topology.Diagnosis Verdict Healthy']()}</span>
 				{/if}
-				{#if diagnosis.classification}
-					<span class="px-1.5 py-0.5 rounded bg-bg-hover text-text-muted font-mono text-xs">{diagnosis.classification ? diagnosisCodeLabel(diagnosis.classification) : ''}</span>
+				{#if diagnosis?.classification}
+					<span class="px-1.5 py-0.5 rounded bg-bg-hover text-text-muted font-mono text-xs">{diagnosis?.classification ? diagnosisCodeLabel(diagnosis.classification) : ''}</span>
 				{/if}
-				{#if diagnosis.confidence}
-					<span class="px-1.5 py-0.5 rounded bg-primary/10 text-primary text-xs">{diagnosis.confidence === 'high' ? m['topology.Diagnosis Confidence High']() : m['topology.Diagnosis Confidence Medium']()}</span>
+				{#if diagnosis?.confidence}
+					<span class="px-1.5 py-0.5 rounded bg-primary/10 text-primary text-xs">{diagnosis?.confidence === 'high' ? m['topology.Diagnosis Confidence High']() : m['topology.Diagnosis Confidence Medium']()}</span>
 				{/if}
 			</div>
-			<p class="text-sm mb-3">{diagnosisSummaryLabel(diagnosis.status === 'healthy' ? '' : diagnosis.classification)}</p>
+			<p class="text-sm mb-3">{diagnosisSummaryLabel(diagnosis?.status === 'healthy' ? '' : diagnosis?.classification ?? '')}</p>
 
 			<!-- Findings + evidence chain -->
-			{#if diagnosis.findings.length > 0}
+			{#if diagnosis?.findings?.length > 0}
 				<div class="space-y-2 mb-3">
-					{#each diagnosis.findings as f}
+					{#each diagnosis?.findings ?? [] as f}
 						<div class="border border-border/60 rounded-lg p-2">
 							<div class="flex items-center gap-2">
 								<span class="w-1.5 h-1.5 rounded-full {f.severity === 'critical' ? 'bg-red-500' : f.severity === 'warning' ? 'bg-amber-500' : 'bg-blue-400'}"></span>
@@ -221,7 +221,7 @@
 			{/if}
 
 			<!-- Address timeline with liveness facts -->
-			{#if diagnosis.addresses.length > 0}
+			{#if diagnosis?.addresses?.length > 0}
 				<div class="overflow-x-auto mb-2">
 					<table class="w-full text-left border border-border rounded-lg overflow-hidden">
 						<thead class="bg-bg/50 border-b border-border">
@@ -234,7 +234,7 @@
 							</tr>
 						</thead>
 						<tbody>
-							{#each diagnosis.addresses as a}
+							{#each diagnosis?.addresses ?? [] as a}
 								<tr class="border-b border-border/50 last:border-b-0">
 									<td class="px-3 py-2 font-mono text-xs">
 										{a.ip_address}
