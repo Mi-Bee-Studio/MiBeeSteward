@@ -383,6 +383,23 @@ paths:
     get:
       tags: [Devices]
       summary: CSV/JSON export (query mirrors the list endpoint)
+      description: >-
+        Streams every device matching the given filter — the same query surface
+        as GET /devices, so a list page can export exactly what it is showing.
+        Object-level network scope applies on top.
+      parameters:
+        - {name: format, in: query, schema: {type: string, enum: [csv, json], default: csv}}
+        - {name: status, in: query, schema: {type: string, enum: [online, offline, unknown]}}
+        - {name: type, in: query, schema: {type: string}}
+        - {name: search, in: query, schema: {type: string}}
+        - {name: created_from, in: query, schema: {type: string}, description: "Date or RFC3339 timestamp (inclusive)"}
+        - {name: created_to, in: query, schema: {type: string}, description: "Date or RFC3339 timestamp (inclusive)"}
+        - {name: network_id, in: query, schema: {type: integer}}
+        - {name: tag_id, in: query, schema: {type: integer}}
+        - {name: lifecycle_state, in: query, schema: {type: string, enum: [in_use, spare, repair, lent, retired]}}
+        - {name: archived, in: query, schema: {type: string, enum: ["", all, only], default: all}, description: "all = whole inventory (default); '' = active library; only = archive"}
+        - {name: sort, in: query, schema: {type: string}}
+        - {name: order, in: query, schema: {type: string, enum: [asc, desc]}}
       responses:
         "200": {description: File download}
 
@@ -1559,7 +1576,13 @@ paths:
   /scanner/results/export:
     get:
       tags: [Scanner]
-      summary: CSV export of results
+      summary: CSV export of results (query mirrors the results list)
+      parameters:
+        - {name: task_id, in: query, required: true, schema: {type: integer}}
+        - {name: ip, in: query, schema: {type: string}, description: Substring filter over the result IP}
+        - {name: alive, in: query, schema: {type: string, enum: ["1", "0"]}}
+        - {name: sort, in: query, schema: {type: string, enum: [ip, status, ports]}}
+        - {name: order, in: query, schema: {type: string, enum: [asc, desc]}}
       responses:
         "200": {description: File download}
 
@@ -2328,7 +2351,15 @@ paths:
   /audit-logs/export:
     get:
       tags: [Audit]
-      summary: CSV export
+      summary: CSV/JSON export (query mirrors the list endpoint)
+      parameters:
+        - {name: format, in: query, schema: {type: string, enum: [csv, json], default: csv}}
+        - {name: user_id, in: query, schema: {type: integer}}
+        - {name: action, in: query, schema: {type: string}}
+        - {name: resource_type, in: query, schema: {type: string}}
+        - {name: date_from, in: query, schema: {type: string}, description: "RFC3339 or YYYY-MM-DD (start of day)"}
+        - {name: date_to, in: query, schema: {type: string}, description: "RFC3339 or YYYY-MM-DD (end of day)"}
+        - {name: search, in: query, schema: {type: string}, description: Substring match over action/resource_type/ip_address}
       responses:
         "200": {description: File download}
 
@@ -2949,6 +2980,73 @@ paths:
               schema: {type: string}
             application/json:
               schema: {type: array, items: {type: object}}
+
+  /exports/formats:
+    get:
+      tags: [Settings]
+      summary: Export artifact catalog (every ecosystem + format the export center can render)
+      description: >-
+        Metadata for the artifact registry: id / name / category / description
+        plus the renderable formats of each artifact. Read-capable
+        (dashboard:read); the downloads themselves are dashboard:manage.
+      responses:
+        "200":
+          description: Artifact catalog (grouped by category in UI display order)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  artifacts:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                        category: {type: string, enum: [ci, monitoring, ipam, itam, config-backup, topology, automation]}
+                        description: {type: string}
+                        formats:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id: {type: string}
+                              name: {type: string}
+  /exports/artifacts/{id}:
+    get:
+      tags: [Settings]
+      summary: Render one export artifact (Prometheus SD, Ansible, NetBox, Snipe-IT, Zabbix, LibreNMS, GLPI, Checkmk, Nautobot, n8n/webhook JSON, Mermaid/draw.io topology, phpIPAM, TeemIP, Oxidized/RANCID, alerting rules, Uptime Kuma, Netdata, Consul/Eureka, …)
+      description: >-
+        Renders the requested artifact from the caller's (scoped, filtered)
+        inventory snapshot. 404 on unknown ids, 400 on an unsupported format
+        for that artifact. Requires dashboard:manage like the other exports.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}, description: "Artifact id, see GET /exports/formats"}
+        - {name: format, in: query, schema: {type: string}, description: "Output format (defaults to the artifact's first format)"}
+        - {name: status, in: query, schema: {type: string, enum: [online, offline]}}
+        - {name: network_id, in: query, schema: {type: integer}}
+        - {name: search, in: query, schema: {type: string}, description: Substring match over name/ip}
+        - {name: version, in: query, schema: {type: string, enum: ["6.0", "7.0"], default: "6.0"}, description: "Zabbix artifact only: export schema version"}
+        - {name: monitored, in: query, schema: {type: string, enum: ["1"]}, description: "Zabbix artifact only: import hosts ENABLED"}
+        - {name: ssh_only, in: query, schema: {type: string, enum: ["1"]}, description: "ssh-config artifact only: SSH-detected devices only"}
+        - {name: user, in: query, schema: {type: string}, description: "ssh-config artifact only: default User line (no credentials stored)"}
+      responses:
+        "200":
+          description: The rendered artifact (CSV/JSON/YAML/plain text per format)
+          content:
+            text/csv:
+              schema: {type: string}
+            application/json:
+              schema: {}
+            application/yaml:
+              schema: {type: string}
+            text/plain:
+              schema: {type: string}
+        "404":
+          description: Unknown artifact id
+        "400":
+          description: Unsupported format for the artifact
 
   /devices/{id}/metrics:
     get:

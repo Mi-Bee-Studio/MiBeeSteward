@@ -232,7 +232,18 @@
 			// sent only `credentials: 'include'`: no CSRF header, no auth
 			// fallback: which would break under CSRF enforcement and bypass
 			// the unified auth path.
-			const blob = await api.download(`/scanner/results/export?task_id=${taskIdFilter}`);
+			// The export mirrors the current filters (ip/alive/sort), exactly
+			// like the results table query — task_id alone used to ignore them.
+			const params = new URLSearchParams();
+			params.set('task_id', String(taskIdFilter));
+			if (debouncedIp) params.set('ip', `%${debouncedIp}%`);
+			if (aliveFilter === 'alive') params.set('alive', '1');
+			else if (aliveFilter === 'dead') params.set('alive', '0');
+			if (sortColumn) {
+				params.set('sort', sortColumn);
+				params.set('order', sortDirection);
+			}
+			const blob = await api.download(`/scanner/results/export?${params}`);
 			const url = URL.createObjectURL(blob);
 			const a = document.createElement('a');
 			a.href = url;

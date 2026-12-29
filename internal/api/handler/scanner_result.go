@@ -514,10 +514,15 @@ func (h *ScannerResultHandler) BulkDeleteResults(w http.ResponseWriter, r *http.
 	})
 }
 
-// ExportScanResults handles GET /api/v1/scanner/results/export?task_id=X
-// Returns CSV with columns: IP, Alive, RTT_ms, SNMP_Name, SNMP_Descr, Brand, Type, Location, Ports, Services
+// ExportScanResults handles GET /api/v1/scanner/results/export?task_id=X —
+// CSV with columns: IP, Alive, RTT_ms, SNMP_Name, SNMP_Descr, Brand, Type,
+// Location, Ports, Services. The query mirrors the results LIST endpoint:
+// task_id is required (the page exports one task's results), and the current
+// ip/alive filters plus column sort are honored so the export contains exactly
+// what the page shows. Object-level scope (#138 2c) hides out-of-scope tasks.
 func (h *ScannerResultHandler) ExportScanResults(w http.ResponseWriter, r *http.Request) {
-	taskIDStr := r.URL.Query().Get("task_id")
+	q := r.URL.Query()
+	taskIDStr := q.Get("task_id")
 	if taskIDStr == "" {
 		Error(w, http.StatusBadRequest, "task_id query parameter is required")
 		return
@@ -528,22 +533,47 @@ func (h *ScannerResultHandler) ExportScanResults(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// Same filter parsing as ListResults.
+	ipFilter := q.Get("ip")
+	aliveSentinel := int64(-1)
+	aliveVal := int64(0)
+	switch q.Get("alive") {
+	case "1", "true":
+		aliveSentinel = 1
+		aliveVal = 1
+	case "0", "false":
+		aliveSentinel = 1
+		aliveVal = 0
+	}
+	sortBy := q.Get("sort")
+	order := q.Get("order")
+
 	// Out-of-scope exports are indistinguishable from absent tasks (#138 2c).
-	if !h.taskInScope(r.Context(), taskID, domain.ScopeFromContext(r.Context())) {
+	scope := domain.ScopeFromContext(r.Context())
+	if !h.taskInScope(r.Context(), taskID, scope) {
 		Error(w, http.StatusNotFound, "scan task not found")
 		return
 	}
 
-	results, err := h.queries.ListScanResults(r.Context(), db.ListScanResultsParams{
-		Column1: taskID,
-		TaskID:  taskID,
-		Column3: "",
-		Ip:      "",
-		Column5: -1, // no alive filter on full export
-		Alive:   0,
-		Limit:   100000,
-		Offset:  0,
-	})
+	const exportLimit = 100000
+	var results []db.ScanResult
+	if !scope.IsGlobal() {
+		results, _, err = h.listResultsScoped(r.Context(), scope, taskID, ipFilter,
+			aliveSentinel, aliveVal, sortBy, order, exportLimit, 0)
+	} else if sortBy != "" {
+		results, err = h.listResultsSorted(r.Context(), taskID, ipFilter, aliveSentinel, aliveVal, sortBy, order, exportLimit, 0)
+	} else {
+		results, err = h.queries.ListScanResults(r.Context(), db.ListScanResultsParams{
+			Column1: taskID,
+			TaskID:  taskID,
+			Column3: ipFilter,
+			Ip:      ipFilter,
+			Column5: aliveSentinel,
+			Alive:   aliveVal,
+			Limit:   exportLimit,
+			Offset:  0,
+		})
+	}
 	if err != nil {
 		Error(w, http.StatusInternalServerError, "failed to fetch scan results")
 		return
@@ -552,7 +582,7 @@ func (h *ScannerResultHandler) ExportScanResults(w http.ResponseWriter, r *http.
 	// Set response headers
 	dateStr := time.Now().Format("2006-01-02")
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="scan-results-%d-%s.csv"`, taskID, dateStr))
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"scan-results-%d-%s.csv\"", taskID, dateStr))
 
 	if f, ok := w.(http.Flusher); ok {
 		f.Flush()

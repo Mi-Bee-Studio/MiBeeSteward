@@ -93,11 +93,57 @@ Grafana → Dashboards → Import → 粘贴 JSON 文件内容 → 选择 Promet
 
 每个渠道在 UI（设置 → 通知 → 渠道行）都有**测试发送**按钮，绑定规则前先用它验证连通性。
 
+## 导出中心：一键文件导出（全生态）
+
+资产 → **导出与集成** 把整份资产清单（按共享筛选：状态 / 网段 / 搜索）渲染为各生态可直接导入的文件。所有产物由同一个**网络隔离**的快照实时生成：封闭模式下受限用户只能导出自己被授权网段的数据；下载与确认需要 `dashboard:manage`（管理员角色）。每张卡片都有预览，"复制全文"输出的永远是完整文件（预览仅截断显示）。
+
+API 形态（同样可供脚本调用，见下方 n8n 示例）：
+
+- `GET /api/v1/exports/formats` — 产物目录（id / 名称 / 分类 / 格式元数据）。
+- `GET /api/v1/exports/artifacts/{id}?format=…&status=&network_id=&search=…` — 渲染一个产物。
+- 兼容路由保留：`/exports/ssh-config`、`/exports/zabbix`（`?version=6.0|7.0&monitored=1`）、`/exports/netbox`（`?format=csv|json`）。
+
+| 分类 | 产物 (id) | 格式 | 导入位置 / 用法 |
+|---|---|---|---|
+| 持续集成源 | `prometheus-http-sd` | http_sd JSON | `http_sd_configs` 指向本端点或公共 `/sd`；目标自带 `__scheme__`/`__metrics_path__`，无需 relabel |
+| | `prometheus-file-sd` | file_sd YAML | 离线场景放进 `file_sd_configs.files` 轮询的文件 |
+| | `netdata-targets` | YAML / txt | Netdata 内置 Prometheus 端点（`:19999/metrics`）的抓取目标 |
+| | `alerting-rules` | rules YAML | Prometheus `rule_files`；告警经 Alertmanager 路由（Steward 只生成文件，不运行告警栈） |
+| 监控 | `zabbix` | zabbix_export JSON | 数据采集 → 主机 → 导入；`version=6.0`（默认，数值字符串枚举、根键 `groups`）或 `7.0`（命名枚举、根键 `host_groups`、`monitored_by`）；默认 DISABLED 导入，`monitored=1` 反转 |
+| | `librenms` | CSV / add_device JSON | JSON 数组逐个 `POST /api/v0/devices`（LibreNMS API token） |
+| | `checkmk` | CSV | Setup → Hosts → Import（交互式映射列；hostname + ipaddress 是关键列） |
+| | `uptime-kuma` | backup JSON | Settings → Backup 导入（每设备一个 ping 监控 + 每个已确认 exporter 一个 http 监控；请对照你的 Kuma 版本导出格式核对键名） |
+| IPAM | `netbox` | CSV / JSON | Data → IP Addresses → Import；JSON 可直接 POST `/api/ipam/ip-addresses/`（前缀取所属网段 CIDR，IPv4 /32、IPv6 /128 兜底） |
+| | `nautobot` | CSV / JSON | `/api/ipam/ip-addresses/`（同 NetBox 惯例） |
+| | `phpipam` | CSV | Administration → Import → IP addresses（`section`/`ip_addr`/`hostname`…） |
+| | `teemip` | CSV | iTop / TeemIP CSV 导入（交互式映射列） |
+| 资产管理 | `snipe-it` | CSV | Snipe-IT 导入器（交互式映射列；`asset_tag` 缺省为 `STEW-<id>`） |
+| | `glpi` | CSV / JSON | 资产 → 计算机 → 从文件导入 |
+| | `inventory` | CSV / JSON | 通用清单（含网段名 / CIDR / site / 生命周期 / 负责人） |
+| 配置备份 | `ssh-config` | ssh_config | 每设备一个 Host 块（端口来自探测；User 取自关联 SSH 凭据的**用户名**——密钥永不出库） |
+| | `oxidized` | router.db | Oxidized csv source（`hostname:ip:…:group`；凭据列留空，input/model 在 Oxidized 侧配置） |
+| | `rancid` | router.db | RANCID `hostname;type;status;state` |
+| 拓扑 | `mermaid-topology` | Mermaid | 粘贴进任何 Mermaid 渲染器；网段子图 + 已发现的链路边 |
+| | `drawio-topology` | draw.io XML | diagrams.net 直接打开；每网段一列，链路为正交边 |
+| 自动化 | `generic-json` | JSON / NDJSON | n8n / webhook / 任意脚本的通用喂料（见下） |
+| | `ansible-inventory` | YAML / INI | `ansible -i inventory.yml all -m ping`；按网段分组，别名稳定 |
+| | `consul` | 服务定义 JSON | `{"service": …}` 数组，注册进 Consul catalog |
+| | `eureka` | NDJSON | 每行一个 Eureka 注册文档（`POST /eureka/apps/{app}` 的 body） |
+
+**n8n / webhook 通用喂料**：n8n 的 HTTP Request 节点直接 GET 本 API（Header `Authorization: Bearer <token>`，每次运行先登录，见下一节的登录细节）；`format=ndjson` 返回每行一个设备对象，适合流式消费：
+
+```
+GET {STEWARD}/api/v1/exports/artifacts/generic-json?format=json
+Authorization: Bearer <token>
+```
+
+> **边界**：以上全部是**导出物**——Steward 不内建告警、看板、状态页或注册中心，只产出可导入的文件/载荷；运行侧永远属于目标系统。
+
 ## 资产同步：NetBox、Zabbix、GLPI
 
 Steward 负责**发现与识别**；CMDB 与监控系统负责生命周期管理和告警。本节演示的同步方向是 Steward → 目标系统：一个小型定时脚本从 Steward REST API 拉取资产清单，upsert 进目标系统。反方向同样可行——`POST /api/v1/devices` 手工建资产，`POST /api/v1/scanner/add-devices` 把扫描结果导入为资产。
 
-> **无脚本路径**：资产 → **导出与集成** 可在 UI 上直接生成同样的产物——Zabbix 主机导入 JSON、NetBox IP 地址 CSV/JSON、SSH 配置——带实时预览与状态/网段过滤，并提供 Prometheus 服务发现的托管（目标预览、可复制 URL、检出 exporter 一键确认）。需要定时调度、自定义字段映射或反向同步时，再用下面的脚本路径。
+> **无脚本路径**：资产 → **导出与集成** 可以在 UI 上直接生成面向全部生态的导入文件（Zabbix / NetBox / GLPI / Checkmk / LibreNMS / Snipe-IT / Ansible / phpIPAM…，完整目录见下一节"导出中心"），带实时预览与状态/网段/搜索过滤，并提供 Prometheus 服务发现托管（目标预览、可复制 URL、检出 exporter 一键确认）。需要定时调度、自定义字段映射或反向同步时，再用下面的脚本路径。
 
 无论目标是哪个系统，Steward 侧的做法都一样：
 

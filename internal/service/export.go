@@ -62,16 +62,55 @@ type exportDevice struct {
 	UpdatedAt   time.Time
 }
 
-// fetchDevices returns one export batch (ordered by id, paged by offset). A
-// global scope uses the sqlc ListDevices query (unchanged path); a restricted
-// scope filters to its granted networks via scopeql (#138 Phase 2b).
-func (s *ExportService) fetchDevices(ctx context.Context, offset int64, scope domain.Scope) ([]exportDevice, error) {
-	if scope.IsGlobal() {
+// fetchDevices returns one export batch (ordered by the filter's sort, paged
+// by offset). The device page's filtered-list query powers the whole path so
+// exports honor every list filter (status/type/search/lifecycle/network/tag/
+// created-range) AND the caller's object-level network scope (#138 Phase 2b).
+// When no raw connection is wired (legacy embedding), the global sqlc list /
+// scopeql raw SQL fallback keeps the historical behavior.
+func (s *ExportService) fetchDevices(ctx context.Context, offset int64, filter domain.DeviceFilter) ([]exportDevice, error) {
+	if s.dbConn == nil {
+		return s.fetchDevicesLegacy(ctx, offset, filter)
+	}
+	f := filter
+	if f.Limit <= 0 {
+		f.Limit = exportChunkSize
+	}
+	if f.Archived == "" {
+		f.Archived = "all" // the export covers the whole inventory unless narrowed
+	}
+	if f.SortBy == "" {
+		f.SortBy = "id" // stable paging order
+	}
+	f.Offset = offset
+	rows, err := NewDeviceRepository(s.dbConn).ListFiltered(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]exportDevice, 0, len(rows))
+	for _, r := range rows {
+		d := r.Device
+		out = append(out, exportDevice{
+			ID: d.ID, Name: d.Name, Type: d.Type, Status: d.Status,
+			IPAddress: d.IpAddress, MACAddress: d.MacAddress, Brand: d.Brand,
+			Model: d.Model, Location: d.Location, Purpose: d.Purpose,
+			Description: d.Description, Tags: d.Tags,
+			CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		})
+	}
+	return out, nil
+}
+
+// fetchDevicesLegacy is the pre-filter path kept for embedders without a raw
+// *sql.DB: a global scope reads the sqlc list, a restricted scope the
+// scopeql raw SQL (both unordered → paged by id for a stable stream).
+func (s *ExportService) fetchDevicesLegacy(ctx context.Context, offset int64, filter domain.DeviceFilter) ([]exportDevice, error) {
+	if !filter.ScopeRestricted {
 		rows, err := s.db.ListDevices(ctx, db.ListDevicesParams{
-			Column1: "",
-			Status:  "",
-			Column3: "",
-			Type:    "",
+			Column1: filter.Status,
+			Status:  filter.Status,
+			Column3: filter.Type,
+			Type:    filter.Type,
 			Limit:   exportChunkSize,
 			Offset:  offset,
 		})
@@ -91,7 +130,7 @@ func (s *ExportService) fetchDevices(ctx context.Context, offset int64, scope do
 		return out, nil
 	}
 
-	pred, args := scopeql.NetworkPredicate(scope, "")
+	pred, args := scopeql.NetworkPredicate(domain.Scope{NetworkIDs: filter.ScopeNetworkIDs}, "")
 	args = append(args, exportChunkSize, offset)
 	rows, err := s.dbConn.QueryContext(ctx,
 		`SELECT id, name, type, status, ip_address, mac_address, brand, model, location, purpose, description, tags, created_at, updated_at `+
@@ -113,14 +152,15 @@ func (s *ExportService) fetchDevices(ctx context.Context, offset int64, scope do
 	return out, rows.Err()
 }
 
-// Devices streams all device data in the specified format (csv or json). scope
-// (#138 Phase 2b) restricts a closed-mode caller to their granted networks.
-func (s *ExportService) Devices(ctx context.Context, format string, w io.Writer, scope domain.Scope) error {
+// Devices streams all device data matching the filter in the specified format
+// (csv or json). The filter carries the caller's scope (#138 Phase 2b), so a
+// closed-mode caller exports only their granted networks.
+func (s *ExportService) Devices(ctx context.Context, format string, w io.Writer, filter domain.DeviceFilter) error {
 	headers := []string{"id", "name", "type", "status", "ip_address", "mac_address", "brand", "model", "location", "purpose", "description", "tags", "created_at", "updated_at"}
 
 	if format == "json" {
 		return s.streamJSON(ctx, w, func(offset int64) ([]map[string]interface{}, error) {
-			rows, err := s.fetchDevices(ctx, offset, scope)
+			rows, err := s.fetchDevices(ctx, offset, filter)
 			if err != nil {
 				return nil, err
 			}
@@ -149,7 +189,7 @@ func (s *ExportService) Devices(ctx context.Context, format string, w io.Writer,
 
 	// Default: CSV
 	return s.streamCSV(ctx, w, headers, func(offset int64) ([][]string, error) {
-		rows, err := s.fetchDevices(ctx, offset, scope)
+		rows, err := s.fetchDevices(ctx, offset, filter)
 		if err != nil {
 			return nil, err
 		}
@@ -248,32 +288,23 @@ func (s *ExportService) HeartbeatResults(ctx context.Context, deviceID int64, fo
 	})
 }
 
-// AuditLogs streams audit logs in the specified format.
-func (s *ExportService) AuditLogs(ctx context.Context, format string, w io.Writer) error {
-	headers := []string{"id", "user_id", "username", "action", "resource_type", "resource_id", "ip_address", "user_agent", "details", "created_at"}
+// AuditLogs streams audit logs matching the filter in the specified format
+// (the filter mirrors the audit list endpoint: user_id/action/resource_type/
+// date range/search).
+func (s *ExportService) AuditLogs(ctx context.Context, format string, w io.Writer, filter domain.AuditLogFilter) error {
+	fetch := func(offset int64) ([]db.ListAuditLogsRow, error) {
+		return s.db.ListAuditLogs(ctx, auditQueryParams(filter, exportChunkSize, offset))
+	}
 
 	if format == "json" {
 		return s.streamJSON(ctx, w, func(offset int64) ([]map[string]interface{}, error) {
-			rows, err := s.db.ListAuditLogs(ctx, db.ListAuditLogsParams{
-				Column1:      0,
-				UserID:       nil,
-				Column3:      "",
-				Action:       "",
-				Column5:      "",
-				ResourceType: "",
-				Column7:      "",
-				CreatedAt:    nil,
-				Column9:      "",
-				CreatedAt_2:  nil,
-				Limit:        exportChunkSize,
-				Offset:       offset,
-			})
+			rows, err := fetch(offset)
 			if err != nil {
 				return nil, err
 			}
 			result := make([]map[string]interface{}, len(rows))
 			for i, a := range rows {
-				m := map[string]interface{}{
+				result[i] = map[string]interface{}{
 					"id":            a.ID,
 					"user_id":       nilIfNil(a.UserID),
 					"username":      nilIfNil(a.Username),
@@ -285,27 +316,14 @@ func (s *ExportService) AuditLogs(ctx context.Context, format string, w io.Write
 					"details":       nilIfNil(a.Details),
 					"created_at":    nilIfTimeNil(a.CreatedAt),
 				}
-				result[i] = m
 			}
 			return result, nil
 		})
 	}
 
+	headers := []string{"id", "user_id", "username", "action", "resource_type", "resource_id", "ip_address", "user_agent", "details", "created_at"}
 	return s.streamCSV(ctx, w, headers, func(offset int64) ([][]string, error) {
-		rows, err := s.db.ListAuditLogs(ctx, db.ListAuditLogsParams{
-			Column1:      0,
-			UserID:       nil,
-			Column3:      "",
-			Action:       "",
-			Column5:      "",
-			ResourceType: "",
-			Column7:      "",
-			CreatedAt:    nil,
-			Column9:      "",
-			CreatedAt_2:  nil,
-			Limit:        exportChunkSize,
-			Offset:       offset,
-		})
+		rows, err := fetch(offset)
 		if err != nil {
 			return nil, err
 		}

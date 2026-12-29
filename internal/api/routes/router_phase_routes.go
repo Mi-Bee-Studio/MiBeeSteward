@@ -239,7 +239,7 @@ func (w *routerWiring) phasePublicAndStartup() {
 	// config exports (SSH/Zabbix/NetBox). Capability-gated like the settings
 	// center; the public /sd route itself stays below (unauthenticated).
 	w.exportCenterHandler = handler.NewExportCenterHandler(w.dbConn, w.dbConn)
-	registerExportCenterRoutes(w.r, w.exportCenterHandler)
+	registerExportCenterRoutes(w.r, w.exportCenterHandler, w.scopeResolver)
 
 	// Device-Document linking routes
 	w.linkHandler = handler.NewLinkHandler(w.dbConn, w.auditRepo)

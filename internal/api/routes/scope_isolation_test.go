@@ -451,3 +451,90 @@ func TestScope_ClosedMode_ScannerSurfacesScoped(t *testing.T) {
 	require.Equal(t, int64(1), ov.Scanning.TasksTotal, "scoped dashboard scanning: 1 task")
 	require.Equal(t, int64(1), ov.Scanning.RunsTotal, "scoped dashboard scanning: 1 run")
 }
+
+// TestScope_ClosedMode_ExportCenterScoped pins the export-center read surface
+// (#138 Phase 2b): a closed-mode viewer granted network 1 sees only net-1 data
+// in /exports/overview and /exports/candidates (scan results scope through
+// scan_tasks.network_id), while admin is unrestricted. The artifact downloads
+// are dashboard:manage (admin-only) — a viewer is 403 before any scoping.
+func TestScope_ClosedMode_ExportCenterScoped(t *testing.T) {
+	cfg := closedTestConfig()
+	db := scopeTestDB(t, true) // viewer1 → network 1
+	// Scan tasks + exporter detections on both networks (candidates scope
+	// through scan_tasks.network_id).
+	_, err := db.Exec(`
+		INSERT INTO scan_tasks (id, name, targets, network_id) VALUES
+			(101, 'task-net1', '10.0.1.0/24', 1),
+			(202, 'task-net2', '10.0.2.0/24', 2);
+		INSERT INTO scan_results (id, task_id, ip, alive, node_exporter_detected) VALUES
+			(1001, 101, '10.0.1.5', 1, 1),
+			(2002, 202, '10.0.2.5', 1, 1);
+	`)
+	require.NoError(t, err)
+	handler, heartbeatSvc, shutdown := NewRouter(db, cfg)
+	require.NotNil(t, handler)
+	t.Cleanup(func() { heartbeatSvc.Stop(); shutdown() })
+
+	viewer := tokenForRole(t, cfg.Auth.JWTSecret, "viewer") // user_id=1, granted net1
+	admin := tokenForUser(t, cfg.Auth.JWTSecret, 2, "admin")
+
+	// --- overview: scoped totals + networks ---
+	overviewFor := func(tok string) (total int64, netNames []string, candidates int64) {
+		rec := authedGet(t, handler, tok, "/api/v1/exports/overview")
+		require.Equalf(t, http.StatusOK, rec.Code, "overview body=%s", rec.Body.String())
+		var body struct {
+			SD struct {
+				DetectedCandidates int64 `json:"detected_candidates"`
+			} `json:"sd"`
+			Devices struct {
+				Total int64 `json:"total"`
+			} `json:"devices"`
+			Networks []struct {
+				Name string `json:"name"`
+			} `json:"networks"`
+		}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+		for _, n := range body.Networks {
+			netNames = append(netNames, n.Name)
+		}
+		return body.Devices.Total, netNames, body.SD.DetectedCandidates
+	}
+	vTotal, vNets, vCands := overviewFor(viewer)
+	require.EqualValues(t, 1, vTotal, "scoped overview counts only net-1 devices")
+	require.Equal(t, []string{"lan-1"}, vNets, "scoped overview lists only the granted network")
+	require.EqualValues(t, 1, vCands, "out-of-scope scan detections are hidden")
+	aTotal, aNets, _ := overviewFor(admin)
+	require.EqualValues(t, 2, aTotal)
+	require.Contains(t, aNets, "lan-1")
+	require.Contains(t, aNets, "lan-2", "admin sees every network (the seed's default row included)")
+
+	// --- candidates: scoped list ---
+	candsFor := func(tok string) []string {
+		rec := authedGet(t, handler, tok, "/api/v1/exports/candidates")
+		require.Equalf(t, http.StatusOK, rec.Code, "candidates body=%s", rec.Body.String())
+		var body struct {
+			Candidates []struct {
+				IP string `json:"ip"`
+			} `json:"candidates"`
+		}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+		ips := []string{}
+		for _, c := range body.Candidates {
+			ips = append(ips, c.IP)
+		}
+		return ips
+	}
+	require.Equal(t, []string{"10.0.1.5"}, candsFor(viewer), "scoped viewer sees only the net-1 detection")
+	require.Len(t, candsFor(admin), 2)
+
+	// --- formats: readable by viewer (metadata only) ---
+	require.Equal(t, http.StatusOK, authedGet(t, handler, viewer, "/api/v1/exports/formats").Code)
+
+	// --- artifact + legacy downloads: dashboard:manage (admin-only) ---
+	require.Equal(t, http.StatusForbidden, authedGet(t, handler, viewer, "/api/v1/exports/artifacts/netbox").Code)
+	require.Equal(t, http.StatusForbidden, authedGet(t, handler, viewer, "/api/v1/exports/ssh-config").Code)
+	rec := authedGet(t, handler, admin, "/api/v1/exports/ssh-config")
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), "10.0.1.5")
+	require.Contains(t, rec.Body.String(), "10.0.2.5")
+}

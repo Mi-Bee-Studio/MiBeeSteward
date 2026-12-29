@@ -983,10 +983,29 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** CSV/JSON export (query mirrors the list endpoint) */
+        /**
+         * CSV/JSON export (query mirrors the list endpoint)
+         * @description Streams every device matching the given filter — the same query surface as GET /devices, so a list page can export exactly what it is showing. Object-level network scope applies on top.
+         */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    format?: "csv" | "json";
+                    status?: "online" | "offline" | "unknown";
+                    type?: string;
+                    search?: string;
+                    /** @description Date or RFC3339 timestamp (inclusive) */
+                    created_from?: string;
+                    /** @description Date or RFC3339 timestamp (inclusive) */
+                    created_to?: string;
+                    network_id?: number;
+                    tag_id?: number;
+                    lifecycle_state?: "in_use" | "spare" | "repair" | "lent" | "retired";
+                    /** @description all = whole inventory (default); '' = active library; only = archive */
+                    archived?: "" | "all" | "only";
+                    sort?: string;
+                    order?: "asc" | "desc";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -4118,10 +4137,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** CSV export of results */
+        /** CSV export of results (query mirrors the results list) */
         get: {
             parameters: {
-                query?: never;
+                query: {
+                    task_id: number;
+                    /** @description Substring filter over the result IP */
+                    ip?: string;
+                    alive?: "1" | "0";
+                    sort?: "ip" | "status" | "ports";
+                    order?: "asc" | "desc";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -6430,10 +6456,21 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** CSV export */
+        /** CSV/JSON export (query mirrors the list endpoint) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    format?: "csv" | "json";
+                    user_id?: number;
+                    action?: string;
+                    resource_type?: string;
+                    /** @description RFC3339 or YYYY-MM-DD (start of day) */
+                    date_from?: string;
+                    /** @description RFC3339 or YYYY-MM-DD (end of day) */
+                    date_to?: string;
+                    /** @description Substring match over action/resource_type/ip_address */
+                    search?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -8273,6 +8310,131 @@ export interface paths {
                         "text/csv": string;
                         "application/json": Record<string, never>[];
                     };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/formats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export artifact catalog (every ecosystem + format the export center can render)
+         * @description Metadata for the artifact registry: id / name / category / description plus the renderable formats of each artifact. Read-capable (dashboard:read); the downloads themselves are dashboard:manage.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Artifact catalog (grouped by category in UI display order) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            artifacts?: {
+                                id?: string;
+                                name?: string;
+                                /** @enum {string} */
+                                category?: "ci" | "monitoring" | "ipam" | "itam" | "config-backup" | "topology" | "automation";
+                                description?: string;
+                                formats?: {
+                                    id?: string;
+                                    name?: string;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/artifacts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Render one export artifact (Prometheus SD, Ansible, NetBox, Snipe-IT, Zabbix, LibreNMS, GLPI, Checkmk, Nautobot, n8n/webhook JSON, Mermaid/draw.io topology, phpIPAM, TeemIP, Oxidized/RANCID, alerting rules, Uptime Kuma, Netdata, Consul/Eureka, …)
+         * @description Renders the requested artifact from the caller's (scoped, filtered) inventory snapshot. 404 on unknown ids, 400 on an unsupported format for that artifact. Requires dashboard:manage like the other exports.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Output format (defaults to the artifact's first format) */
+                    format?: string;
+                    status?: "online" | "offline";
+                    network_id?: number;
+                    /** @description Substring match over name/ip */
+                    search?: string;
+                    /** @description Zabbix artifact only: export schema version */
+                    version?: "6.0" | "7.0";
+                    /** @description Zabbix artifact only: import hosts ENABLED */
+                    monitored?: "1";
+                    /** @description ssh-config artifact only: SSH-detected devices only */
+                    ssh_only?: "1";
+                    /** @description ssh-config artifact only: default User line (no credentials stored) */
+                    user?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Artifact id, see GET /exports/formats */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rendered artifact (CSV/JSON/YAML/plain text per format) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                        "application/json": unknown;
+                        "application/yaml": string;
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unsupported format for the artifact */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown artifact id */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
