@@ -119,7 +119,6 @@ const SECTION_IDS = [
 	'fingerprints',
 	'security',
 	'ai-privacy',
-	'exports',
 	'language'
 ] as const;
 

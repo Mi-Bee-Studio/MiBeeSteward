@@ -176,6 +176,7 @@
 		"Export CSV": "Export CSV",
 		"Export JSON": "Export JSON",
 		"Export": "Export",
+		"Export Center": "Export & Integrations",
 		"Import CSV": "Import CSV",
 		"Import Devices": "Import Devices",
 		"Import Preview": "Import Preview",
@@ -2458,6 +2459,7 @@
 		"Place Tab Archive": "Archive",
 		"Place Tab Fingerprints": "Fingerprint Coverage",
 		"Place Tab Documents": "Documents",
+		"Place Tab Exports": "Export",
 		"Place Tab Scan": "Scan"
 	},
 	"network": {

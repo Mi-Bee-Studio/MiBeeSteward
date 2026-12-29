@@ -29,7 +29,6 @@
 	import AIPrivacySettings from '#lib/components/settings/AIPrivacySettings.svelte';
 	import ProbeSettings from '#lib/components/settings/ProbeSettings.svelte';
 	import MetricsSourceSettings from '#lib/components/settings/MetricsSourceSettings.svelte';
-	import ExportCenterSettings from '#lib/components/settings/ExportCenterSettings.svelte';
 
 	// Accordion: one section open at a time — opening a section collapses the
 	// others; content renders in place (no navigation to sub-pages). Section
@@ -48,7 +47,6 @@
 		| 'ai-privacy'
 		| 'probes'
 		| 'metrics-source'
-		| 'exports'
 		| 'language';
 	const SECTION_IDS: SectionId[] = [
 		'profile',
@@ -63,7 +61,6 @@
 		'ai-privacy',
 		'probes',
 		'metrics-source',
-		'exports',
 		'language'
 	];
 	let openSection = $state<SectionId | null>('profile');
@@ -550,12 +547,6 @@ function handleCancel2FASetup() {
 		<AccordionSection id="metrics-source" title={m["metricsSource.Title"]()}
 			open={openSection === 'metrics-source'} onToggle={() => toggleSection('metrics-source')}>
 			<MetricsSourceSettings />
-		</AccordionSection>
-
-		<!-- Export & integration center: Prometheus SD management + SSH/Zabbix/NetBox config exports -->
-		<AccordionSection id="exports" title={m["exportCenter.Title"]()}
-			open={openSection === 'exports'} onToggle={() => toggleSection('exports')}>
-			<ExportCenterSettings />
 		</AccordionSection>
 		<!-- Language section -->
 		<AccordionSection id="language" title={m["settings.Language"]()}

@@ -176,6 +176,7 @@
 		"Export CSV": "导出 CSV",
 		"Export JSON": "导出 JSON",
 		"Export": "导出",
+		"Export Center": "导出与集成",
 		"Import CSV": "导入 CSV",
 		"Import Devices": "导入设备",
 		"Import Preview": "导入预览",
@@ -2458,6 +2459,7 @@
 		"Place Tab Archive": "档案库",
 		"Place Tab Fingerprints": "识别覆盖",
 		"Place Tab Documents": "文档",
+		"Place Tab Exports": "导出",
 		"Place Tab Scan": "扫描"
 	},
 	"network": {
