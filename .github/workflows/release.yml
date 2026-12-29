@@ -324,6 +324,11 @@ jobs:
   # (LLDP/CDP/eBPF stay as stubs); users who need those probes build locally
   # with `make docker-build-priv` (see docs/zh/deployment.md).
   docker:
+    # Needs the native cross-built center binaries from the release matrix:
+    # building the Dockerfile's Vite/Go stages under QEMU arm64 stalled for >1h
+    # with Vite 8, so each arch's runtime image is assembled from its native
+    # binary (prebuilt stage) and merged into one multi-arch manifest.
+    needs: release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -354,23 +359,53 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}},enable=${{ !contains(github.ref_name, '-') }}
             type=sha,prefix=sha-,format=short
-      - name: Build and push image
+      - name: Download native cross-built center binaries
+        uses: actions/download-artifact@v8
+        with:
+          pattern: binary-linux-*-default
+          path: artifacts
+          merge-multiple: true
+      # No provenance/SBOM attestations: buildx attaches them as extra
+      # manifest-list entries (application/vnd.oci.empty.v1+json) that stricter
+      # registries reject and that add noise to the manifest the skopeo
+      # mirror-to-dockerhub job copies below — same choice as MiBeeNvr's release.
+      - name: Build and push amd64 image
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
+          target: runtime
+          platforms: linux/amd64
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          tags: ${{ steps.repo.outputs.image }}:${{ github.sha }}-amd64
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            BUILD_TAGS=
-          # No provenance/SBOM attestations: buildx attaches them as extra
-          # manifest-list entries (application/vnd.oci.empty.v1+json) that
-          # stricter registries reject and that add noise to the manifest the
-          # skopeo mirror-to-dockerhub job copies below — same choice as
-          # MiBeeNvr's release workflow.
+            BINARY_STAGE=prebuilt
+            BINARY=artifacts/mibee-steward-linux-amd64
           provenance: false
           sbom: false
+      - name: Build and push arm64 image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: runtime
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.repo.outputs.image }}:${{ github.sha }}-arm64
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            BINARY_STAGE=prebuilt
+            BINARY=artifacts/mibee-steward-linux-arm64
+          provenance: false
+          sbom: false
+      - name: Assemble multi-arch manifest
+        run: |
+          set -euo pipefail
+          IMAGE="${{ steps.repo.outputs.image }}"
+          while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+            docker buildx imagetools create --tag "$tag" \
+              "${IMAGE}:${GITHUB_SHA}-amd64" "${IMAGE}:${GITHUB_SHA}-arm64"
+          done <<< "${{ steps.meta.outputs.tags }}"
 
   # Security gate on the published image: fixable CRITICAL/HIGH CVEs block
   # the GitHub Release (the final job needs this one). The image is already
