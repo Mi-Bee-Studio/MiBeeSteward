@@ -9,6 +9,8 @@
 
 ### Added
 
+- **导出与集成中心**：新设置中心分区把既有的 Prometheus SD 能力做成可看/可配置/可管理——http_sd 目标实时预览（视图/状态过滤）、可复制 SD URL + `prometheus.yml` 片段、JSON 下载，以及对「扫描已检出但未确认」node_exporter 端点的一键确认（`GET /api/v1/exports/overview`、`GET /api/v1/exports/candidates`、`POST /api/v1/exports/exporters/confirm` + 新增 `SetDeviceExporterURL` sqlc 查询）。新增三个按当前过滤条件即时生成的一次性配置导出：SSH 配置（`/api/v1/exports/ssh-config`，每设备一个 Host 块含检出 SSH 端口，不含凭据）、Zabbix 6.x/7.x 主机导入 JSON（`/api/v1/exports/zabbix`，每网段一个主机组、每主机一个 agent 接口，默认停用态导入避免不可达告警）、NetBox IP 地址批量导入（`/api/v1/exports/netbox`，CSV 走界面导入或 pynetbox 就绪 JSON，掩码取自所属网段 CIDR）。
+
 - - **C1 巨型页面与 A1 路由装配彻底拆分**：从 `web/src/routes/probes/+page.svelte` 抽出 `ProbeMatrixPanel.svelte`、`ProbeQualityPanel.svelte`、`ProbeEgressPanel.svelte`、`ProbeCertTimeline.svelte`（并将 `QUALITY_WINDOWS` 归入 `lib/utils/probeOverview.ts`），从设备详情页抽出 `DeviceNetworkPanel.svelte`、`DeviceHeartbeatPanel.svelte`、`lib/types/diagnosis.ts`；拨测页 151KB → 123KB，设备详情 151KB → 116KB。将 1316 行的 `NewRouter` 拆为带类型的 `routerWiring` 结构体 + 7 个按原顺序执行的阶段方法与独立停机闭包（`routes.go` 44 行，阶段落在 `router_phase_*.go` / `router_cleanup.go`）。
 
 - **结构项收尾（A1/A3/B2/C2/C4/C5）**：将 `internal/api/routes/routes.go` 的启动自愈、中间件链、限流器与 demo 路由拆至 `startup_hygiene.go` / `core_wiring.go`；将 `internal/config/config.go` 拆为 `types.go` / `normalize.go`，`agent_report.go` 拆为 4 个职责文件，`scannerv2/store/identity.go` 拆为 `identity_resolve.go` / `identity_apply.go`；最后一批 `setInterval` 轮询迁至 `createPolling`；拨测主表启用 `DataTable virtualize`（300 行阈值），设备指标与拨测历史图接入 ECharts `dataZoom`/`markLine`；变更/文档/审计/设备的 URL 同步迁至 `urlState.ts`；设备指标、租约清扫与 host_services 回填循环迁至有界 `workerutil.Periodic`。
