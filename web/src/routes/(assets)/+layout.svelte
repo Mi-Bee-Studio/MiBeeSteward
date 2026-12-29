@@ -39,6 +39,7 @@
 		{ path: '/archive', label: m['assets.Place Tab Archive']() },
 		{ path: '/fingerprints', label: m['assets.Place Tab Fingerprints']() },
 		{ path: '/documents', label: m['assets.Place Tab Documents']() },
+		{ path: '/exports', label: m['assets.Place Tab Exports']() },
 		...(isAdmin
 			? [
 				{

@@ -151,7 +151,7 @@
 					path: '/devices',
 					label: m['navigation.Place Assets'](),
 					icon: Server,
-					also: ['/changes', '/archive', '/fingerprints', '/documents']
+					also: ['/changes', '/archive', '/fingerprints', '/documents', '/exports']
 				},
 				// One entry covers network-center + networks + agents.
 				{

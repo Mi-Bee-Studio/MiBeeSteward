@@ -97,7 +97,7 @@ Grafana → Dashboards → Import → 粘贴 JSON 文件内容 → 选择 Promet
 
 Steward 负责**发现与识别**；CMDB 与监控系统负责生命周期管理和告警。本节演示的同步方向是 Steward → 目标系统：一个小型定时脚本从 Steward REST API 拉取资产清单，upsert 进目标系统。反方向同样可行——`POST /api/v1/devices` 手工建资产，`POST /api/v1/scanner/add-devices` 把扫描结果导入为资产。
 
-> **无脚本路径**：设置 → **导出与集成** 可在 UI 上直接生成同样的产物——Zabbix 主机导入 JSON、NetBox IP 地址 CSV/JSON、SSH 配置——带实时预览与状态/网段过滤，并提供 Prometheus 服务发现的托管（目标预览、可复制 URL、检出 exporter 一键确认）。需要定时调度、自定义字段映射或反向同步时，再用下面的脚本路径。
+> **无脚本路径**：资产 → **导出与集成** 可在 UI 上直接生成同样的产物——Zabbix 主机导入 JSON、NetBox IP 地址 CSV/JSON、SSH 配置——带实时预览与状态/网段过滤，并提供 Prometheus 服务发现的托管（目标预览、可复制 URL、检出 exporter 一键确认）。需要定时调度、自定义字段映射或反向同步时，再用下面的脚本路径。
 
 无论目标是哪个系统，Steward 侧的做法都一样：
 
@@ -273,7 +273,7 @@ scrape_configs:
         refresh_interval: 1m
 ```
 
-扫描新确认的 exporter 会在下次刷新时自动出现——无需改配置。设置 → **导出与集成** 分区可实时预览该视图（带过滤器与可复制 URL），也是把「已检出未确认」的 exporter 提升为已确认的入口。完整标签集与默认混合视图见 [API 参考](api.md#get-sdkindnode_exporter)。
+扫描新确认的 exporter 会在下次刷新时自动出现——无需改配置。资产 → **导出与集成** 页签可实时预览该视图（带过滤器与可复制 URL），也是把「已检出未确认」的 exporter 提升为已确认的入口。完整标签集与默认混合视图见 [API 参考](api.md#get-sdkindnode_exporter)。
 
 ## 自动化示例
 
