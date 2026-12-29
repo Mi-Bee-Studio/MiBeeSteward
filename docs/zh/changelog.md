@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-29
+
 ### Added
 
 - **导出与集成中心**：新设置中心分区把既有的 Prometheus SD 能力做成可看/可配置/可管理——http_sd 目标实时预览（视图/状态过滤）、可复制 SD URL + `prometheus.yml` 片段、JSON 下载，以及对「扫描已检出但未确认」node_exporter 端点的一键确认（`GET /api/v1/exports/overview`、`GET /api/v1/exports/candidates`、`POST /api/v1/exports/exporters/confirm` + 新增 `SetDeviceExporterURL` sqlc 查询）。新增三个按当前过滤条件即时生成的一次性配置导出：SSH 配置（`/api/v1/exports/ssh-config`，每设备一个 Host 块含检出 SSH 端口，不含凭据）、Zabbix 6.x/7.x 主机导入 JSON（`/api/v1/exports/zabbix`，每网段一个主机组、每主机一个 agent 接口，默认停用态导入避免不可达告警）、NetBox IP 地址批量导入（`/api/v1/exports/netbox`，CSV 走界面导入或 pynetbox 就绪 JSON，掩码取自所属网段 CIDR）。
@@ -30,6 +32,13 @@
 - **Web 管理的远程 TSDB + 按设备 node_exporter 指标图表**：设置中心新增覆盖层条目（`metrics.source`，默认关）承载远程 Prometheus / VictoriaMetrics 数据源——启用开关、类型、URL、可选 basic/bearer 认证（密钥在 `security.master_key` 下 AES-GCM 落盘加密，未配 master key 时明确标注；API 只返回 `has_secret`），以及连接测试（`GET/PUT /api/v1/metrics-source`、`POST /api/v1/metrics-source/test`；测试失败是 HTTP 200 + `ok:false` 的 RESULT，不是传输错误）。解析优先级为覆盖层 > YAML `dashboard.prometheus_url`（遗留回退；有覆盖层行则完全由其治理，`enabled: false` 即显式关闭）。设备详情页新增 **Metrics** 区块，含 CPU / 内存 / 磁盘 / 网络 ECharts 面板与 1h/6h/24h/7d 时间范围切换，由 `GET /api/v1/devices/{id}/metrics` 支撑——只读转发 range 查询（本地零存储），实例匹配器对 MetricsQL 安全，空态结构化（`source_disabled` / `no_exporter`）。RBAC 复用 `CapDashboardRead` / `CapDashboardManage`（设置）与 `CapDeviceRead` + 设备网段范围（图表）；OpenAPI、双端生成客户端、en/zh 文档与双语 UI 文案同步。
 - **AI 指纹规则草拟（#788 Copilot 第二能力）**：指纹覆盖页的未识别设备在机械规则草稿旁新增 **AI 草拟** 动作。设备已采集的探测证据先投影为类型化白名单（IP/MAC/时间戳不出进程），并附机械草稿作格式基准；模型的 YAML 草稿必须连过三道确定性门——schema/取材校验（每个 `match.value` 逐字出现在设备证据中）、真实指纹规则加载器编译、以及要求草稿在本设备证据上实际命中身份的点火验证。响应携带验证结果（编译标记、规则数、命中身份、逐条错误）与显式 `ai_generated` 标记；草稿绝不自动应用——语料提交仍是人工 PR 通道。预算台账、并发/超时上限与审计与诊断解释同源；受同一默认关闭的 Copilot 开关（设置 → AI 与隐私）门控。`POST /api/v1/devices/{uuid}/fingerprint-drafts/ai`，OpenAPI + 双端客户端再生，en/zh 文档同步。
 - **出口身份记录器 Web 开关（#804）**：出口记录器是唯一没有设置中心开关的拨测子系统——质量矩阵与自动拨测都能在「设置 → 拨测」实时启停，唯独 egress 要改配置加重启。调度器现在每 tick 合并 `probe.egress` 覆盖层（ADR-035 用时合并模式）：开关在下一个 30s tick 生效、无需重启，损坏的覆盖行回退到启动配置（fail-closed）。默认值不变（裸配置=关）。`GET/PUT /api/v1/settings/probes` 新增 `egress` + `egress_source`；OpenAPI + 客户端、en/zh 文档与 UI 同步。
+
+- **fnOS 网关 SSO**：NAS 用户经 fnOS 网关登录——fnOS 管理员映射到 bootstrap admin，其余 NAS 用户映射到同名非管理员 Steward 账号；SSO code 以查询参数传递（iframe 跳转丢 fragment），尊重显式 `server.public_url`，fnOS 包对齐统一网关 socket、frame ancestors 与 LF 生命周期钩子（#817）。
+- **Windows 与 macOS center 构建 + winget 自动提交**：release 工作流交叉构建 Windows/Darwin center 二进制并内联提交 winget manifest，Windows 用户经包管理器直接拿到更新，无需手工打包（#819）。
+- **Docker Hub 双仓镜像**：release 镜像同时推送两个 Hub 仓库，并为历史 tag 提供手工回填工作流，旧版本在两仓均可拉取（#802）。
+- **容器安全重建**：镜像重建到受支持的 Alpine 基座，release 增加 Trivy CVE 扫描门禁——扫描不过则发布被拦（#807）。
+- **工具链升级**：Go/Rust/web 依赖全面升级（Go 1.27.5；CI 迁至 Node 24 以支持 Vite 8 / SvelteKit 3 工具链），生成的 API 客户端同步再生成（`e6b2d7a9`、`f0ac17a0`、`f27237b7`）。
+- **现场加固批次（0.10.16–0.10.36）**：扫描运行时护栏、代理/共享 MAC 身份识别、网关画像保留、心跳与启动卫生、代理服务徽标——在 62.1/63.60 现场 center 以四任务审计零漂移验证通过（`192be313`）。
 
 ## [0.10.1] - 2026-12-12
 

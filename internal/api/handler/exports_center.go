@@ -15,6 +15,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"regexp"
 	"sort"
@@ -439,7 +440,7 @@ func (h *ExportCenterHandler) ExportNetBox(w http.ResponseWriter, r *http.Reques
 	for _, d := range devices {
 		rows = append(rows, nbRow{
 			Address:     netboxAddress(d.IpAddress, netCidrFor(d.NetworkID, netCidr)),
-			DNSName:     displayName(d),
+			DNSName:     netboxDNSName(displayName(d)),
 			Status:      "active",
 			Description: truncate(netboxDescribe(d, netName), 200),
 			Tags:        []string{"steward"},
@@ -688,6 +689,16 @@ func netboxAddress(ip, cidr string) string {
 		return ip + cidr[i:]
 	}
 	return ip + "/32"
+}
+
+// netboxDNSName maps the display name into NetBox's dns_name only when it is
+// actually name-shaped: a bare IP is not a DNS name, so unnamed devices
+// (whose display name falls back to the address) get an empty field instead.
+func netboxDNSName(name string) string {
+	if net.ParseIP(name) != nil {
+		return ""
+	}
+	return name
 }
 
 func netboxDescribe(d db.Device, netName map[int64]string) string {
