@@ -13,7 +13,7 @@
 
 ### 方式一：GitHub Releases
 
-从 [MiBee Steward v0.10.0 Release](https://github.com/Mi-Bee-Studio/MiBeeSteward/releases/tag/v0.10.0) 下载对应架构的二进制：
+从 [MiBee Steward v0.11.0 Release](https://github.com/Mi-Bee-Studio/MiBeeSteward/releases/tag/v0.11.0) 下载对应架构的二进制：
 
 ```bash
 # amd64；arm64 资产名为 mibee-steward-linux-arm64
@@ -28,11 +28,11 @@ chmod +x mibee-steward-linux-amd64
 ### 方式二：Docker
 
 ```bash
-docker pull ghcr.io/mi-bee-studio/mibeesteward:0.10.0
+docker pull ghcr.io/mi-bee-studio/mibeesteward:0.11.0
 
 # 同一镜像的 Docker Hub 同步源（匿名拉取，通常更快）：
-docker pull mibeestudio/mibee-steward:0.10.0
-docker pull mibeestudio/mibeesteward:0.10.0
+docker pull mibeestudio/mibee-steward:0.11.0
+docker pull mibeestudio/mibeesteward:0.11.0
 ```
 
 扫描依赖网络命名空间能力，容器建议使用 host 网络模式并声明 `NET_RAW` / `NET_ADMIN`：
@@ -42,7 +42,7 @@ docker run -d --name mibee \
   --network host \
   --cap-add NET_RAW --cap-add NET_ADMIN \
   -v "$PWD/configs:/app/configs:ro" \
-  ghcr.io/mi-bee-studio/mibeesteward:0.10.0
+  ghcr.io/mi-bee-studio/mibeesteward:0.11.0
 ```
 
 > Docker 默认 bridge 模式位于 NAT 之后，ICMP、ARP/MAC 与多播探测会失效，不能用于真实资产盘点。详见[部署](deployment.md)。

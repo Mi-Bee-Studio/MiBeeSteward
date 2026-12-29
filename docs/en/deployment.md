@@ -41,7 +41,7 @@ Explicit non-goals: **snap** (a scanner needs raw sockets for ICMP/ARP; confinem
 
 ### Download
 
-Grab the prebuilt binary for your platform (amd64/arm64) from the [v0.10.0 release](https://github.com/Mi-Bee-Studio/MiBeeSteward/releases/tag/v0.10.0), or build from source. Standalone deployments use the **center** binary (source entry `cmd/server`, ~24MB, embeds the SvelteKit web UI); the agent (the Rust `agent-rs/` workspace, ~4.8MB, no embedded UI) is for the [OpenWrt](openwrt.md) and [Distributed](distributed.md) scenarios. Each release also ships a **`-full` variant** per arch with the optional LLDP/CDP listeners and ARP sweep compiled in (needs `CAP_NET_RAW`; see the [build variants matrix](build-variants.md)); checksums for all center binaries are in `SHA256SUMS.center`:
+Grab the prebuilt binary for your platform (amd64/arm64) from the [v0.11.0 release](https://github.com/Mi-Bee-Studio/MiBeeSteward/releases/tag/v0.11.0), or build from source. Standalone deployments use the **center** binary (source entry `cmd/server`, ~24MB, embeds the SvelteKit web UI); the agent (the Rust `agent-rs/` workspace, ~4.8MB, no embedded UI) is for the [OpenWrt](openwrt.md) and [Distributed](distributed.md) scenarios. Each release also ships a **`-full` variant** per arch with the optional LLDP/CDP listeners and ARP sweep compiled in (needs `CAP_NET_RAW`; see the [build variants matrix](build-variants.md)); checksums for all center binaries are in `SHA256SUMS.center`:
 
 ```bash
 git clone https://github.com/Mi-Bee-Studio/MiBeeSteward.git
@@ -58,9 +58,9 @@ Debian/RHEL-family hosts can skip the manual steps below entirely: every release
 
 ```bash
 # Debian / Ubuntu / Armbian (apt resolves a local file; arm64 / armhf likewise)
-sudo apt install ./mibee-steward_0.10.0_amd64.deb
+sudo apt install ./mibee-steward_0.11.0_amd64.deb
 # Fedora / RHEL / openSUSE
-sudo dnf install ./mibee-steward-0.10.0-1.x86_64.rpm
+sudo dnf install ./mibee-steward-0.11.0-1.x86_64.rpm
 ```
 
 First install does everything the binary deployment below does by hand: it lays down the exact same layout (binary + configs under `/opt/mibee-steward`, the systemd unit in `/usr/lib/systemd/system/`, logrotate, `backup.sh`), **generates `/opt/mibee-steward/configs/config.yaml`** (random `jwt_secret`; empty admin password - the web UI's first-run screen asks you to create it; `cookie_secure: false` as the plain-HTTP LAN default - flip to `true` behind nginx+TLS), opens + persists `net.ipv4.ping_group_range` for unprivileged ICMP, then enables and starts the service. The web UI is at `http://<host>:8080`.
@@ -134,8 +134,8 @@ docker pull mibeestudio/mibee-steward:latest
 docker pull mibeestudio/mibeesteward:latest
 
 # Or pin a specific version (either registry)
-docker pull ghcr.io/mi-bee-studio/mibeesteward:0.10.0
-docker pull mibeestudio/mibee-steward:0.10.0
+docker pull ghcr.io/mi-bee-studio/mibeesteward:0.11.0
+docker pull mibeestudio/mibee-steward:0.11.0
 ```
 
 The prebuilt image is the **unprivileged variant** (LLDP/eBPF compiled as stubs). For passive probes, build from source with `make docker-build-priv`.
@@ -428,7 +428,7 @@ docker compose pull  # pull new image
 docker compose up -d
 ```
 
-Data compatibility: since v0.7 the schema is created fresh on first start and is not upgraded in place. A database stamped with an older schema version is rejected at startup with instructions; **a v0.9 → v0.10 boundary database must be rebuilt, and so must a v0.10 → v0.11 one — a binary swap or package install alone is not enough**. Within a compatible schema version, replacing the binary is all an upgrade needs. ARMv7 devices have no prebuilt release artifact, cross-compile locally with `make build-linux-arm`.
+Data compatibility: since v0.7 the schema is created fresh on first start and is not upgraded in place. A database stamped with an older schema version is rejected at startup with instructions; **a schema v9 → v10 boundary database must be rebuilt, and so must a schema v10 → v11 one — a binary swap or package install alone is not enough**. Within a compatible schema version (v0.10.x → v0.11.0 stays on SchemaVersion 13), replacing the binary or package is all an upgrade needs. ARMv7 devices have no prebuilt release artifact, cross-compile locally with `make build-linux-arm`.
 
 > **Crossing schema 8 → 9 (the asset-archive portfolio, #662–#669)** — two things to expect after the fresh database:
 >

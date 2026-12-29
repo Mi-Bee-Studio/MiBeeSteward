@@ -1,6 +1,6 @@
 # MiBee Steward Feature Overview
 
-This page is the complete capability inventory of MiBee Steward on the current `main` — the v0.10.0 capability set plus every change merged since (Identity v1 governance, AI Copilot, trusted asset review, verified backup bundles, Wake-on-LAN, and more). MiBee Steward is a **device/network-layer asset discovery, identification, and registry** tool, it answers three questions: *What devices are on the network? What are they? Are they still alive?* Every feature serves those questions; work outside the deliberate [product scope](product-scope.md) is left to mature tools.
+This page is the complete capability inventory of MiBee Steward on the current `main` — the v0.11.0 capability set plus every change merged since (Identity v1 governance, AI Copilot, trusted asset review, verified backup bundles, Wake-on-LAN, and more). MiBee Steward is a **device/network-layer asset discovery, identification, and registry** tool, it answers three questions: *What devices are on the network? What are they? Are they still alive?* Every feature serves those questions; work outside the deliberate [product scope](product-scope.md) is left to mature tools.
 
 ![Dashboard](images/dashboard.webp)
 
