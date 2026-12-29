@@ -132,7 +132,7 @@ API 形态（同样可供脚本调用，见下方 n8n 示例）：
 
 **n8n / webhook 通用喂料**：n8n 的 HTTP Request 节点直接 GET 本 API（Header `Authorization: Bearer <token>`，每次运行先登录，见下一节的登录细节）；`format=ndjson` 返回每行一个设备对象，适合流式消费：
 
-```
+```http
 GET {STEWARD}/api/v1/exports/artifacts/generic-json?format=json
 Authorization: Bearer <token>
 ```

@@ -132,7 +132,7 @@ API shape (also usable from scripts — see the n8n example below):
 
 **n8n / webhook feed**: an n8n HTTP Request node GETs this API directly (Header `Authorization: Bearer <token>`; log in once per run, see the login details in the next section); `format=ndjson` returns one device object per line for streaming consumers:
 
-```
+```http
 GET {STEWARD}/api/v1/exports/artifacts/generic-json?format=json
 Authorization: Bearer <token>
 ```
