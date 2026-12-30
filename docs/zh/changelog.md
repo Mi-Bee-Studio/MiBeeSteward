@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **采集器版本管理与在线自升级**：agent 现在上报归一化后的版本/构建/安装元数据（`os`、`arch`、`install_mode`、`update_capable`、`update_reason`），center 可将其收敛到目标发布版本。中心通过内嵌发布基线和/或配置的上游 `agent_fleet.update.manifest_url` 提供 Ed25519 签名发布清单与压缩 agent 制品（校验签名、本地缓存，刷新失败保留当前清单），并通过 `GET /api/v1/agents/update/artifacts/{os}/{arch}` 向已认证 agent 分发。v1 仅升级可写二进制安装，包管理器管理的 agent 会被拒绝并提示使用包管理器。Rust agent 校验 sha256/大小、解压 gzip、`--version` 冒烟测试、原子替换二进制并保留上一版二进制 + SQLite 备份，重启后未确认健康会自动恢复；回滚仅恢复该本地备份。新增 `agent_fleet.min_agent_version` 最低版本门禁（低于最低版本的 agent 仍可上报与升级/回滚，但工作命令被拒绝）、运行时目标版本/批大小/自动收敛策略（`GET/PUT /api/v1/agents/update/policy`）、带审计日志的手动 `POST /api/v1/agents/{agentId}/update` / `rollback`，以及 Agents 页策略面板、版本状态徽标与升级/回滚操作。同步更新 OpenAPI、Go/TS 生成客户端、en/zh 文档、配置示例与 i18n。
+
 ## [0.11.0] - 2026-12-29
 
 ### Added
