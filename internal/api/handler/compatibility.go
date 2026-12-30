@@ -141,11 +141,8 @@ func (h *CompatibilityHandler) Compatibility(w http.ResponseWriter, r *http.Requ
 		age := now.Sub(lastReport)
 		a.StaleSeconds = int64(age.Seconds())
 		a.Reasons = []string{}
-		a.MinVersionOK = true
-		if minVersion == "" || version.AtLeast(a.Version, minVersion) {
-			// ok
-		} else {
-			a.MinVersionOK = false
+		a.MinVersionOK = minVersion == "" || version.AtLeast(a.Version, minVersion)
+		if !a.MinVersionOK {
 			a.Reasons = append(a.Reasons, "below_min_version")
 		}
 		if desiredVersion != "" && version.Compare(a.Version, desiredVersion) < 0 {

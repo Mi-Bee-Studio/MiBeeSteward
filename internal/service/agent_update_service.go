@@ -126,7 +126,7 @@ func NewAgentUpdateService(
 	manager *agentupdate.Manager,
 	cfg *config.Config,
 	settings *SettingsService,
-	logger *slog.Logger,
+	_ *slog.Logger,
 ) *AgentUpdateService {
 	base := config.AgentFleetPolicyFromConfig(cfg)
 	offlineMin := 10

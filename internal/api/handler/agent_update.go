@@ -65,8 +65,7 @@ func (h *AgentUpdateHandler) Artifact(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rc.Close()
 	contentType := "application/octet-stream"
-	switch strings.ToLower(artifact.Compression) {
-	case "gzip":
+	if strings.EqualFold(artifact.Compression, "gzip") {
 		contentType = "application/gzip"
 	}
 	w.Header().Set("Content-Type", contentType)
@@ -82,7 +81,7 @@ func (h *AgentUpdateHandler) Artifact(w http.ResponseWriter, r *http.Request) {
 
 // GetPolicy handles GET /api/v1/agents/update/policy: effective policy,
 // manifest availability and reconciler state.
-func (h *AgentUpdateHandler) GetPolicy(w http.ResponseWriter, r *http.Request) {
+func (h *AgentUpdateHandler) GetPolicy(w http.ResponseWriter, _ *http.Request) {
 	if h.svc == nil {
 		Error(w, http.StatusServiceUnavailable, "agent update service unavailable")
 		return

@@ -338,7 +338,7 @@ func TestAgentUpdateHandler_CommandEndpointGuards(t *testing.T) {
 	require.Contains(t, body["error"], "below the configured minimum")
 
 	// Update lane remains allowed for the below-minimum agent.
-	resp, body = postCmd("agent-old", "wake") // wake is also gated
+	resp, _ = postCmd("agent-old", "wake") // wake is also gated
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
 	resp, _ = http.Post(env.srv.URL+"/api/v1/agents/agent-old/update", "application/json", nil)
 	require.Equal(t, http.StatusCreated, resp.StatusCode)

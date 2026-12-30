@@ -96,17 +96,17 @@ func Compare(a, b string) int {
 
 // AtLeast reports whether raw version v satisfies min. An empty or dev/unknown
 // minimum imposes no restriction; a dev/unknown v never satisfies a real min.
-func AtLeast(v, min string) bool {
-	if strings.TrimSpace(min) == "" || IsDev(min) {
+func AtLeast(v, minVer string) bool {
+	if strings.TrimSpace(minVer) == "" || IsDev(minVer) {
 		return true
 	}
-	if !Valid(min) {
+	if !Valid(minVer) {
 		return true
 	}
 	if IsDev(v) || !Valid(v) {
 		return false
 	}
-	return Compare(v, min) >= 0
+	return Compare(v, minVer) >= 0
 }
 
 // Equal reports whether two version strings normalize to the same release,

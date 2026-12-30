@@ -178,7 +178,7 @@ func TestManagerRefreshErrors(t *testing.T) {
 	_, priv, pubB64 := testKey(t, 35)
 	art := artifactFor(t, "linux", "amd64", "a", []byte("x"), "none")
 	raw := signedEnvelope(t, priv, "v0.12.0", art)
-	srv2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Write(raw)
 	}))
 	defer srv2.Close()

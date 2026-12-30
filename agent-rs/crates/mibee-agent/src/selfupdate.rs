@@ -1011,4 +1011,323 @@ echo 'mibee-agent v0.3.0'
         let err = rt.block_on(apply_update(&client, db.to_str().unwrap(), &bad, "v0.2.0")).unwrap_err();
         assert!(err.contains("does not match"), "{err}");
     }
+
+    #[test]
+    fn canonical_version_prefix_only_becomes_empty() {
+        assert_eq!(canonical_version("mibee-agent-rs/"), "");
+        assert_eq!(canonical_version("   "), "");
+    }
+
+    #[test]
+    fn dir_writable_false_when_parent_is_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("not-a-dir");
+        fs::write(&file, b"x").unwrap();
+        assert!(!dir_writable(&file.join("child")));
+        assert!(dir_writable(dir.path()));
+    }
+
+    #[test]
+    fn validate_payload_rejects_empty_version_dot_filename_and_backslash_path() {
+        let mut p = AgentUpdatePayload {
+            version: "  ".into(),
+            os: os_name(),
+            arch: arch_name(),
+            filename: "a".into(),
+            sha256: "a".repeat(64),
+            size: 1,
+            compression: "gzip".into(),
+            download_path: "/api/v1/agents/update/artifacts/linux/amd64".into(),
+        };
+        assert!(validate_payload(&p).unwrap_err().contains("missing version"));
+        p.version = "v0.3.0".into();
+        p.filename = ".".into();
+        assert!(validate_payload(&p).is_err());
+        p.filename = "a".into();
+        p.download_path = "/api/v1/agents/update/artifacts/linux/amd64\\evil".into();
+        assert!(validate_payload(&p).is_err());
+    }
+
+    #[test]
+    fn verify_and_decompress_rejects_empty_and_corrupt_gzip() {
+        let gz_empty = gzip(b"");
+        let mut payload = AgentUpdatePayload {
+            version: "v0.3.0".into(),
+            os: os_name(),
+            arch: arch_name(),
+            filename: "a.gz".into(),
+            sha256: sha256_hex(&gz_empty),
+            size: gz_empty.len() as u64,
+            compression: "gzip".into(),
+            download_path: "/api/v1/agents/update/artifacts/linux/amd64".into(),
+        };
+        assert!(verify_and_decompress(&gz_empty, &payload)
+            .unwrap_err()
+            .contains("empty"));
+
+        // Corrupt the trailing CRC32 so the gzip stream fails its checksum.
+        let mut broken = gzip(b"hello world").to_vec();
+        let n = broken.len();
+        broken[n - 4] ^= 0xff;
+        payload.sha256 = sha256_hex(&broken);
+        payload.size = broken.len() as u64;
+        assert!(verify_and_decompress(&broken, &payload)
+            .unwrap_err()
+            .contains("decompress"));
+    }
+
+    #[test]
+    fn write_file_atomic_errors_when_rename_target_is_a_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("targetdir");
+        fs::create_dir(&target).unwrap();
+        let err = write_file_atomic(&target, b"x", false).unwrap_err();
+        assert!(err.contains("rename"), "{err}");
+    }
+
+    #[test]
+    fn read_state_corrupt_json_falls_back_to_default() {
+        let dir = tempfile::tempdir().unwrap();
+        let sdir = dir.path().join("agent-updates");
+        fs::create_dir_all(&sdir).unwrap();
+        fs::write(sdir.join("state.json"), b"{not json").unwrap();
+        assert_eq!(read_state(&sdir), UpdateState::default());
+    }
+
+    #[test]
+    fn backup_and_restore_carry_sqlite_side_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("mibee-agent");
+        let db = dir.path().join("agent.db");
+        fs::write(&exe, "old").unwrap();
+        set_executable(&exe).unwrap();
+        fs::write(&db, b"main-db").unwrap();
+        let db_s = db.to_str().unwrap();
+        fs::write(format!("{db_s}-wal"), b"wal").unwrap();
+        fs::write(format!("{db_s}-shm"), b"shm").unwrap();
+        install_swap(&exe, db_s, b"#!/bin/sh\necho 'mibee-agent v0.3.0'\n", "v0.2.0", "v0.3.0").unwrap();
+        // Simulate the new binary writing a fresh DB + side files.
+        fs::write(&db, b"new-db").unwrap();
+        fs::write(format!("{db_s}-wal"), b"new-wal").unwrap();
+        let restored = restore_previous_with_exe(&exe, db_s).unwrap();
+        assert_eq!(restored, "v0.2.0");
+        assert_eq!(fs::read(&db).unwrap(), b"main-db");
+        assert_eq!(fs::read(format!("{db_s}-wal")).unwrap(), b"wal");
+        assert_eq!(fs::read(format!("{db_s}-shm")).unwrap(), b"shm");
+    }
+
+    #[test]
+    fn restore_db_files_missing_backup_is_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let backup = dir.path().join("empty-backup");
+        fs::create_dir_all(&backup).unwrap();
+        let db = dir.path().join("agent.db");
+        let err = restore_db_files(db.to_str().unwrap(), &backup).unwrap_err();
+        assert!(err.contains("missing"), "{err}");
+    }
+
+    #[test]
+    fn restore_previous_rejects_empty_binary_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("mibee-agent");
+        fs::write(&exe, "old").unwrap();
+        let db = dir.path().join("agent.db");
+        fs::write(&db, b"db").unwrap();
+        let sdir = state_dir(db.to_str().unwrap());
+        fs::create_dir_all(sdir.join("previous-db")).unwrap();
+        fs::write(sdir.join("previous-agent"), b"").unwrap();
+        fs::write(sdir.join("previous-db").join("agent.db"), b"old-db").unwrap();
+        let st = UpdateState {
+            pending: true,
+            attempted: true,
+            previous_version: "v0.2.0".into(),
+            target_version: "v0.3.0".into(),
+            has_backup: true,
+            ..Default::default()
+        };
+        write_state(&sdir, &st).unwrap();
+        let err = restore_previous_with_exe(&exe, db.to_str().unwrap()).unwrap_err();
+        assert!(err.contains("empty"), "{err}");
+    }
+
+    #[test]
+    fn startup_check_failed_restore_reports_restore_failed() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("mibee-agent");
+        fs::write(&exe, "#!/bin/sh\necho 'mibee-agent v0.3.0'\n").unwrap();
+        let db = dir.path().join("agent.db");
+        fs::write(&db, b"db").unwrap();
+        let sdir = state_dir(db.to_str().unwrap());
+        let st = UpdateState {
+            pending: true,
+            attempted: true,
+            previous_version: "v0.2.0".into(),
+            target_version: "v0.3.0".into(),
+            has_backup: false,
+            ..Default::default()
+        };
+        write_state(&sdir, &st).unwrap();
+        assert!(matches!(
+            startup_check_with_exe(&exe, db.to_str().unwrap(), "v0.3.0"),
+            StartupAction::RestoreFailed(_)
+        ));
+    }
+
+    #[test]
+    fn startup_check_without_pending_is_none_and_confirm_mismatch_false() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("agent.db");
+        fs::write(&db, b"db").unwrap();
+        let db_s = db.to_str().unwrap();
+        assert_eq!(startup_check(db_s, "v0.2.0"), StartupAction::None);
+
+        let sdir = state_dir(db_s);
+        let st = UpdateState {
+            pending: true,
+            attempted: false,
+            previous_version: "v0.2.0".into(),
+            target_version: "v0.3.0".into(),
+            ..Default::default()
+        };
+        write_state(&sdir, &st).unwrap();
+        assert!(!confirm_update(db_s, "v0.2.0"), "version mismatch must not confirm");
+        assert!(read_state(&sdir).pending);
+    }
+
+    #[test]
+    fn rollback_without_backup_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("agent.db");
+        fs::write(&db, b"db").unwrap();
+        let err = rollback(db.to_str().unwrap(), "v0.2.0").unwrap_err();
+        assert!(err.contains("no previous version backup"), "{err}");
+    }
+
+    #[test]
+    fn restore_previous_when_previous_version_unknown_reports_previous() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("mibee-agent");
+        fs::write(&exe, "old-exe").unwrap();
+        let db = dir.path().join("agent.db");
+        fs::write(&db, b"db").unwrap();
+        let sdir = state_dir(db.to_str().unwrap());
+        fs::create_dir_all(sdir.join("previous-db")).unwrap();
+        fs::write(sdir.join("previous-agent"), b"prev-exe").unwrap();
+        fs::write(sdir.join("previous-db").join("agent.db"), b"old-db").unwrap();
+        let st = UpdateState {
+            pending: true,
+            attempted: true,
+            previous_version: String::new(),
+            target_version: "v0.3.0".into(),
+            has_backup: true,
+            ..Default::default()
+        };
+        write_state(&sdir, &st).unwrap();
+        let restored = restore_previous_with_exe(&exe, db.to_str().unwrap()).unwrap();
+        assert_eq!(restored, "previous");
+        assert_eq!(fs::read(&exe).unwrap(), b"prev-exe");
+    }
+
+    #[test]
+    fn restore_previous_reports_db_restore_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("mibee-agent");
+        fs::write(&exe, "old-exe").unwrap();
+        // db path occupied by a directory: backup present, but restoring the
+        // file over a directory fails inside restore_db_files.
+        let db = dir.path().join("agent.db");
+        fs::create_dir(&db).unwrap();
+        let sdir = state_dir(db.to_str().unwrap());
+        fs::create_dir_all(sdir.join("previous-db")).unwrap();
+        fs::write(sdir.join("previous-agent"), b"prev-exe").unwrap();
+        fs::write(sdir.join("previous-db").join("agent.db"), b"old-db").unwrap();
+        let st = UpdateState {
+            pending: true,
+            attempted: true,
+            previous_version: "v0.2.0".into(),
+            target_version: "v0.3.0".into(),
+            has_backup: true,
+            ..Default::default()
+        };
+        write_state(&sdir, &st).unwrap();
+        let err = restore_previous_with_exe(&exe, db.to_str().unwrap()).unwrap_err();
+        assert!(err.contains("rename"), "{err}");
+        assert_eq!(fs::read(&exe).unwrap(), b"old-exe", "binary untouched on db restore failure");
+    }
+
+    #[test]
+    fn restore_previous_reports_binary_rename_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        // exe path is a directory: the final rename fails after db restore.
+        let exe = dir.path().join("mibee-agent");
+        fs::create_dir(&exe).unwrap();
+        let db = dir.path().join("agent.db");
+        fs::write(&db, b"db").unwrap();
+        let sdir = state_dir(db.to_str().unwrap());
+        fs::create_dir_all(sdir.join("previous-db")).unwrap();
+        fs::write(sdir.join("previous-agent"), b"prev-exe").unwrap();
+        fs::write(sdir.join("previous-db").join("agent.db"), b"old-db").unwrap();
+        let st = UpdateState {
+            pending: true,
+            attempted: true,
+            previous_version: "v0.2.0".into(),
+            target_version: "v0.3.0".into(),
+            has_backup: true,
+            ..Default::default()
+        };
+        write_state(&sdir, &st).unwrap();
+        let err = restore_previous_with_exe(&exe, db.to_str().unwrap()).unwrap_err();
+        assert!(err.contains("restore previous binary"), "{err}");
+        assert_eq!(fs::read(&db).unwrap(), b"old-db", "db was restored before binary rename");
+    }
+
+    #[test]
+    fn install_swap_refuses_when_state_cannot_be_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("mibee-agent");
+        fs::write(&exe, "old").unwrap();
+        let db = dir.path().join("agent.db");
+        fs::write(&db, b"db").unwrap();
+        // Pre-create state.json as a directory so persisting the pending marker fails.
+        let sdir = state_dir(db.to_str().unwrap());
+        fs::create_dir_all(sdir.join("state.json")).unwrap();
+        let err = install_swap(
+            &exe,
+            db.to_str().unwrap(),
+            b"#!/bin/sh
+echo 'mibee-agent v0.3.0'
+",
+            "v0.2.0",
+            "v0.3.0",
+        )
+        .unwrap_err();
+        assert!(err.contains("rename"), "{err}");
+        assert_eq!(fs::read(&exe).unwrap(), b"old", "binary untouched");
+    }
+
+    #[test]
+    fn apply_update_download_failure_is_reported() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("agent.db");
+        fs::write(&db, b"db").unwrap();
+        let db_s = db.to_str().unwrap();
+        let payload = AgentUpdatePayload {
+            version: "v9.9.9".into(),
+            os: os_name(),
+            arch: arch_name(),
+            filename: "mibee-agent.gz".into(),
+            sha256: "a".repeat(64),
+            size: 10,
+            compression: "gzip".into(),
+            download_path: "/api/v1/agents/update/artifacts/linux/amd64".into(),
+        };
+        let client = CenterClient::new("http://127.0.0.1:1".into(), "t".into(), std::time::Duration::from_millis(50));
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let err = rt.block_on(apply_update(&client, db_s, &payload, "v0.2.0")).unwrap_err();
+        if capability(db_s).update_capable {
+            assert!(err.contains("download artifact"), "{err}");
+        } else {
+            assert!(err.contains("cannot self-update"), "{err}");
+        }
+    }
 }

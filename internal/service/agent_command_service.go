@@ -144,16 +144,16 @@ func (s *AgentCommandService) Enqueue(ctx context.Context, agentID, command stri
 	// unknown versions) cannot receive work commands, but retain report and
 	// update/rollback lanes so they can upgrade out of the gate.
 	if !IsAgentUpdateCommand(command) {
-		if min := s.minimumVersion(); min != "" && !version.IsDev(min) {
+		if minVer := s.minimumVersion(); minVer != "" && !version.IsDev(minVer) {
 			status, err := s.queries.GetAgentStatus(ctx, agentID)
 			if err != nil {
 				if errors.Is(err, sql.ErrNoRows) {
-					return db.AgentCommand{}, fmt.Errorf("%w: agent has not reported a version (minimum %s)", ErrAgentVersionBelowMinimum, min)
+					return db.AgentCommand{}, fmt.Errorf("%w: agent has not reported a version (minimum %s)", ErrAgentVersionBelowMinimum, minVer)
 				}
 				return db.AgentCommand{}, fmt.Errorf("load agent status: %w", err)
 			}
-			if !version.AtLeast(status.Version, min) {
-				return db.AgentCommand{}, fmt.Errorf("%w: agent reports %s, minimum is %s", ErrAgentVersionBelowMinimum, version.Normalize(status.Version), min)
+			if !version.AtLeast(status.Version, minVer) {
+				return db.AgentCommand{}, fmt.Errorf("%w: agent reports %s, minimum is %s", ErrAgentVersionBelowMinimum, version.Normalize(status.Version), minVer)
 			}
 		}
 	}
