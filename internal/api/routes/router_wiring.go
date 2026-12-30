@@ -18,6 +18,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"mibee-steward/internal/agentupdate"
 	"mibee-steward/internal/api/handler"
 	"mibee-steward/internal/api/middleware"
 	"mibee-steward/internal/authz/scoperesolver"
@@ -142,6 +143,12 @@ type routerWiring struct {
 	discoveryMDNS            *discovery.Registrar
 	discoveryUDP             *discovery.Responder
 	agentCmdSvc              *service.AgentCommandService
+	agentUpdateSvc           *service.AgentUpdateService
+	agentUpdateHandler       *handler.AgentUpdateHandler
+	agentUpdateManager       *agentupdate.Manager
+	agentUpdateCtx           context.Context
+	agentUpdateCancel        context.CancelFunc
+	agentUpdateWG            sync.WaitGroup
 	wakeSvc                  *wake.Service
 	wakeErr                  error
 	scanScheduler            *scannerv2scheduler.Scheduler

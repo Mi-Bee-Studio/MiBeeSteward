@@ -149,6 +149,25 @@ impl CenterClient {
         Ok(())
     }
 
+    /// GET /api/v1/agents/update/artifacts/{os}/{arch} — downloads the
+    /// compressed agent binary named by the center's signed manifest. The
+    /// caller verifies size/sha256 and decompresses before installing.
+    pub async fn download_agent_artifact(&self, path: &str) -> Result<Vec<u8>, TransportError> {
+        let resp = self
+            .http
+            .get(format!("{}{}", self.base, path))
+            .header(reqwest::header::AUTHORIZATION, self.bearer())
+            .timeout(Duration::from_secs(300))
+            .send()
+            .await
+            .map_err(|e| TransportError(e.to_string()))?;
+        if resp.status().as_u16() != 200 {
+            return Err(TransportError(format!("artifact GET status {}", resp.status())));
+        }
+        let bytes = resp.bytes().await.map_err(|e| TransportError(e.to_string()))?;
+        Ok(bytes.to_vec())
+    }
+
     /// POST /api/v1/agents/probe-report — batch of results. The outcome
     /// mirrors the report POST (#604): Accepted / Rejected(4xx terminal —
     /// the batch is gone, treated as delivered) / Err(transport, caller

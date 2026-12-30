@@ -18,15 +18,25 @@
 	interface AgentCompat {
 		agent_id: string;
 		version: string;
+		version_normalized?: string;
+		go_version?: string;
 		fingerprint_rev: string;
 		last_report_at: string;
 		stale_seconds: number;
 		sntp_offset_ms: number;
 		status: string;
 		reasons: string[];
+		os?: string;
+		arch?: string;
+		install_mode?: string;
+		update_capable?: boolean;
+		update_reason?: string;
+		min_version_ok?: boolean;
 	}
 	interface Report {
 		center: { version: string; go_version: string; schema_version: number; fingerprint_rev: string };
+		min_agent_version?: string;
+		desired_agent_version?: string;
 		agents: AgentCompat[];
 		summary: { total: number; healthy: number; warnings: number };
 	}
@@ -80,6 +90,11 @@
 			<p class="text-xs text-muted mt-2 font-mono">
 				{m['agents.Compatibility Center']({ version: report.center.version, schema: report.center.schema_version, corpus: report.center.fingerprint_rev || '-' })}
 			</p>
+			{#if report.min_agent_version || report.desired_agent_version}
+				<p class="text-xs text-muted mt-1 font-mono">
+					{m['agents.Compatibility Versions']({ min: report.min_agent_version || '-', desired: report.desired_agent_version || '-' })}
+				</p>
+			{/if}
 			{#if report.summary.total > 0}
 				<p class="text-xs mt-2 {report.summary.warnings ? 'text-warning' : 'text-success'}">
 					{report.summary.warnings
@@ -91,9 +106,13 @@
 						{#each report.agents.filter((a) => a.reasons.length > 0) as a (a.agent_id)}
 							<li class="text-xs text-text flex items-center gap-2 flex-wrap">
 								<span class="font-mono font-medium">{a.agent_id}</span>
+								<span class="font-mono text-text-muted">{a.version_normalized || a.version}</span>
 								{#each a.reasons as reason}
 									<span class="badge badge-warning" title={reason}>{reasonLabel(reason)}</span>
 								{/each}
+								{#if a.update_reason}
+									<span class="text-text-muted" title={a.update_reason}>{a.update_reason}</span>
+								{/if}
 							</li>
 						{/each}
 					</ul>

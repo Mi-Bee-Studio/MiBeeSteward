@@ -52,6 +52,10 @@ const (
 	// SettingMetricsSourceTest stores the latest TestConnection outcome so the
 	// settings UI can show link state without re-testing on every page load.
 	SettingMetricsSourceTest = "metrics.source.test"
+	// SettingAgentFleetUpdatePolicy holds the runtime-editable agent update
+	// policy (config.AgentUpdatePolicy JSON: desired/min version, batch size,
+	// auto-converge). Overrides the YAML agent_fleet/update values pointwise.
+	SettingAgentFleetUpdatePolicy = "agent_fleet.update_policy"
 )
 
 // SettingsService is the runtime-editable settings overlay: system_settings

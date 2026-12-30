@@ -11,6 +11,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 	"mibee-steward/internal/cidrutil"
 	"mibee-steward/internal/db"
 	"mibee-steward/internal/domain"
+	"mibee-steward/internal/version"
 	"mibee-steward/internal/wake"
 )
 
@@ -35,6 +37,17 @@ type AgentCommandService struct {
 	// allowReservedTargets mirrors scanner.allow_reserved_targets (#317 escape
 	// hatch); softens only the reserved-range scan-target rejection.
 	allowReservedTargets bool
+	// minVersion resolves the runtime minimum agent version (nil = no gate).
+	// Reads the settings overlay via the update service so policy PUTs apply
+	// immediately without a restart.
+	minVersion func() string
+}
+
+// SetMinVersionSource wires the runtime minimum-agent-version source used by
+// the Enqueue gate. Nil-safe; an empty/dev minimum disables enforcement.
+func (s *AgentCommandService) SetMinVersionSource(fn func() string) *AgentCommandService {
+	s.minVersion = fn
+	return s
 }
 
 // NewAgentCommandService constructs an AgentCommandService. remoteOpsEnabled
@@ -54,29 +67,46 @@ var (
 	ErrRemoteOpsDisabled = errors.New("remote ops commands are disabled on the center (agent_fleet.remote_ops_enabled)")
 	// ErrUnknownCommand maps to 400: the command isn't in the whitelist.
 	ErrUnknownCommand = errors.New("unknown command")
+	// ErrAgentVersionBelowMinimum maps to 403: the agent reported a version
+	// older than agent_fleet.min_agent_version (or a dev/unknown version), so
+	// work commands are refused until it upgrades. Update/rollback commands
+	// remain allowed so the agent can converge.
+	ErrAgentVersionBelowMinimum = errors.New("agent version is below the configured minimum")
 )
 
 // OpsCommands are the remote-operations command family (#278): they act on
-// the agent PROCESS (restart / reload / read logs), not on the network. They
-// need both the center switch and the agent opt-in; scan remains always-on.
+// the agent PROCESS (restart / reload / read logs / self-update / rollback),
+// not on the network. They need both the center switch and the agent opt-in;
+// scan remains always-on.
 var OpsCommands = map[string]bool{
-	"restart":       true,
-	"config-reload": true,
-	"logs-tail":     true,
+	"restart":        true,
+	"config-reload":  true,
+	"logs-tail":      true,
+	"agent-update":   true,
+	"agent-rollback": true,
+}
+
+// IsAgentUpdateCommand reports whether command is one of the self-update
+// control commands (enqueued by AgentUpdateService, not the generic endpoint).
+func IsAgentUpdateCommand(command string) bool {
+	return command == "agent-update" || command == "agent-rollback"
 }
 
 // ValidCommands is the full enqueue whitelist (scan + probe plans + the
-// egress echo plan lane #718 + the gateway-profile probe #753 + gated ops).
+// egress echo plan lane #718 + the gateway-profile probe #753 + gated ops +
+// signed self-update/rollback).
 func ValidCommands() map[string]bool {
 	return map[string]bool{
-		"scan":          true,
-		"probe":         true,
-		"egress":        true,
-		"gateway_probe": true,
-		"wake":          true,
-		"restart":       true,
-		"config-reload": true,
-		"logs-tail":     true,
+		"scan":           true,
+		"probe":          true,
+		"egress":         true,
+		"gateway_probe":  true,
+		"wake":           true,
+		"restart":        true,
+		"config-reload":  true,
+		"logs-tail":      true,
+		"agent-update":   true,
+		"agent-rollback": true,
 	}
 }
 
@@ -109,6 +139,23 @@ func (s *AgentCommandService) Enqueue(ctx context.Context, agentID, command stri
 	}
 	if IsOpsCommand(command) && !s.remoteOpsEnabled {
 		return db.AgentCommand{}, ErrRemoteOpsDisabled
+	}
+	// Minimum-version gate: agents below the fleet minimum (including dev /
+	// unknown versions) cannot receive work commands, but retain report and
+	// update/rollback lanes so they can upgrade out of the gate.
+	if !IsAgentUpdateCommand(command) {
+		if minVer := s.minimumVersion(); minVer != "" && !version.IsDev(minVer) {
+			status, err := s.queries.GetAgentStatus(ctx, agentID)
+			if err != nil {
+				if errors.Is(err, sql.ErrNoRows) {
+					return db.AgentCommand{}, fmt.Errorf("%w: agent has not reported a version (minimum %s)", ErrAgentVersionBelowMinimum, minVer)
+				}
+				return db.AgentCommand{}, fmt.Errorf("load agent status: %w", err)
+			}
+			if !version.AtLeast(status.Version, minVer) {
+				return db.AgentCommand{}, fmt.Errorf("%w: agent reports %s, minimum is %s", ErrAgentVersionBelowMinimum, version.Normalize(status.Version), minVer)
+			}
+		}
 	}
 	// Boundary check only for scan commands, other command types (none
 	// today, but the channel is extensible) carry no targets field.
@@ -167,6 +214,13 @@ func (s *AgentCommandService) Enqueue(ctx context.Context, agentID, command stri
 		Command: command,
 		Payload: string(payloadBytes),
 	})
+}
+
+func (s *AgentCommandService) minimumVersion() string {
+	if s.minVersion == nil {
+		return ""
+	}
+	return version.Normalize(s.minVersion())
 }
 
 // Ack transitions pending→acknowledged so the command isn't re-polled.
@@ -255,19 +309,28 @@ func (s *AgentCommandService) validateScanTargets(ctx context.Context, agentID s
 // remote address (#747, the mesh matrix's peer address); empty keeps the
 // previous value (a proxy chain may hide it, don't clobber).
 func (s *AgentCommandService) UpsertAgentStatus(ctx context.Context, agentID string, meta *domain.AgentMeta, clockOffset float64, sourceIP string) error {
-	var version, goVersion, hostname, fpRev, modules, commands string
+	var ver, goVersion, hostname, fpRev, modules, commands string
 	var uptime, scans int64
 	var sntpOffset float64
+	var osName, arch, installMode, updateReason string
+	var updateCapable int64
 	if meta != nil {
-		version, goVersion, hostname, fpRev = meta.Version, meta.GoVersion, meta.Hostname, meta.FingerprintRev
+		ver, goVersion, hostname, fpRev = version.Normalize(meta.Version), meta.GoVersion, meta.Hostname, meta.FingerprintRev
 		uptime, scans = meta.UptimeSec, meta.ScansTotal
 		modules = strings.Join(meta.SupportedModules, ",")
 		commands = strings.Join(meta.SupportedCommands, ",")
 		sntpOffset = meta.ClockOffsetMs
+		osName = strings.ToLower(strings.TrimSpace(meta.OS))
+		arch = strings.ToLower(strings.TrimSpace(meta.Arch))
+		installMode = strings.ToLower(strings.TrimSpace(meta.InstallMode))
+		updateReason = strings.TrimSpace(meta.UpdateReason)
+		if meta.UpdateCapable {
+			updateCapable = 1
+		}
 	}
 	return s.queries.UpsertAgentStatus(ctx, db.UpsertAgentStatusParams{
 		AgentID:            agentID,
-		Version:            version,
+		Version:            ver,
 		GoVersion:          goVersion,
 		Hostname:           hostname,
 		UptimeSeconds:      uptime,
@@ -278,6 +341,11 @@ func (s *AgentCommandService) UpsertAgentStatus(ctx context.Context, agentID str
 		SupportedCommands:  commands,
 		LastSourceIp:       sourceIP,
 		SntpOffsetMs:       sntpOffset,
+		Os:                 osName,
+		Arch:               arch,
+		InstallMode:        installMode,
+		UpdateCapable:      updateCapable,
+		UpdateReason:       updateReason,
 		LastReportAt:       time.Now().UTC(),
 	})
 }

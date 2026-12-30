@@ -1955,9 +1955,13 @@ paths:
   /agents/status:
     get:
       tags: [Agents]
-      summary: Fleet telemetry (version, clock offset, last report)
+      summary: Fleet telemetry (version, clock offset, last report) + update policy/manifest state
       responses:
-        "200": {description: "{agents, total}"}
+        "200":
+          description: Fleet status envelope
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FleetStatusEnvelope"}
   /agents/commands/all:
     get:
       tags: [Agents]
@@ -1971,14 +1975,89 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/AgentCommandList"}
+  /agents/update/policy:
+    get:
+      tags: [Agents]
+      summary: Effective agent update policy, signed manifest availability and reconciler state
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Agent update overview
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentUpdateOverview"}
+        "403": {description: "Insufficient capability"}
+        "503": {description: Agent update service unavailable}
+    put:
+      tags: [Agents]
+      summary: Update desired/minimum agent versions, batch size and auto-convergence
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentUpdatePolicy"}
+      responses:
+        "200":
+          description: Saved policy overlay + overview
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentUpdateOverview"}
+        "400": {description: Invalid policy or desired version does not match the signed manifest}
+        "403": {description: "Insufficient capability"}
+        "503": {description: Signed manifest or settings overlay unavailable}
+  /agents/{agentId}/update:
+    post:
+      tags: [Agents]
+      summary: Enqueue a signed-manifest update for one writable agent
+      parameters:
+        - {name: agentId, in: path, required: true, schema: {type: string}}
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Enqueued agent-update command
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentCommand"}
+        "403": {description: Remote ops disabled}
+        "404": {description: Agent not found}
+        "409": {description: Agent not update-capable, already current, no artifact for platform, or another update/rollback in progress}
+        "503": {description: Signed manifest unavailable}
+  /agents/{agentId}/rollback:
+    post:
+      tags: [Agents]
+      summary: Enqueue a rollback to the agent's locally retained previous binary + DB backup
+      parameters:
+        - {name: agentId, in: path, required: true, schema: {type: string}}
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Enqueued agent-rollback command
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentCommand"}
+        "403": {description: Remote ops disabled}
+        "404": {description: Agent not found}
+        "409": {description: Agent not update-capable or another update/rollback in progress}
   /agents/{agentId}/commands:
     post:
       tags: [Agents]
-      summary: Enqueue a command (scan/probe/restart/config-reload/logs-tail)
+      summary: Enqueue a command (scan/probe/restart/config-reload/logs-tail); agent-update/rollback use their dedicated endpoints
       parameters:
         - {name: agentId, in: path, required: true, schema: {type: string}}
       responses:
         "201": {$ref: "#/components/responses/Created"}
+        "400": {description: Invalid/unknown command, or agent-update/agent-rollback sent to the generic endpoint}
+        "403": {description: Command gated by the configured minimum agent version or remote ops disabled}
+        "404": {description: Agent not found}
 
   /fingerprints:
     get:
@@ -2140,6 +2219,33 @@ paths:
             application/gzip:
               schema: {type: string, format: binary}
         "503": {description: No corpus available (embedded missing and dir unreadable)}
+  /agents/update/artifacts/{os}/{arch}:
+    get:
+      tags: [Agents]
+      summary: "[agent] Download the signed-manifest agent artifact for os/arch"
+      description: >-
+        Streams the compressed agent binary named by the center's active signed
+        manifest. X-Agent-SHA256 and X-Agent-Compression carry the expected
+        digest/compression for client-side re-verification.
+      security: [{agentToken: []}]
+      parameters:
+        - {name: os, in: path, required: true, schema: {type: string, enum: [linux, darwin, windows]}}
+        - {name: arch, in: path, required: true, schema: {type: string, enum: [amd64, arm64, arm]}}
+      responses:
+        "200":
+          description: Agent artifact bytes
+          headers:
+            Content-Length: {schema: {type: integer}}
+            Content-Disposition: {schema: {type: string}}
+            X-Agent-SHA256: {schema: {type: string}}
+            X-Agent-Compression: {schema: {type: string}}
+          content:
+            application/gzip:
+              schema: {type: string, format: binary}
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        "404": {description: No artifact for os/arch in the active manifest}
+        "503": {description: Signed agent manifest unavailable}
   /agents/commands:
     get:
       tags: [Agents]
@@ -2286,6 +2392,8 @@ paths:
                       go_version: {type: string}
                       schema_version: {type: integer}
                       fingerprint_rev: {type: string}
+                  min_agent_version: {type: string}
+                  desired_agent_version: {type: string}
                   agents:
                     type: array
                     items:
@@ -2293,6 +2401,7 @@ paths:
                       properties:
                         agent_id: {type: string}
                         version: {type: string}
+                        version_normalized: {type: string}
                         go_version: {type: string}
                         fingerprint_rev: {type: string}
                         last_report_at: {type: string}
@@ -2300,6 +2409,12 @@ paths:
                         sntp_offset_ms: {type: number}
                         status: {type: string}
                         reasons: {type: array, items: {type: string}}
+                        os: {type: string}
+                        arch: {type: string}
+                        install_mode: {type: string}
+                        update_capable: {type: boolean}
+                        update_reason: {type: string}
+                        min_version_ok: {type: boolean}
                   summary:
                     type: object
                     properties:
@@ -4907,7 +5022,7 @@ components:
       properties:
         id: {type: integer, format: int64}
         agent_id: {type: string}
-        command: {type: string, enum: [scan, probe, egress, gateway_probe, wake, restart, config-reload, logs-tail]}
+        command: {type: string, enum: [scan, probe, egress, gateway_probe, wake, restart, config-reload, logs-tail, agent-update, agent-rollback]}
         payload: {type: string, description: "JSON string (e.g. {targets,timeout,credential_name})"}
         status: {type: string, enum: [pending, acknowledged, done, failed]}
         created_at: {type: string, format: date-time}
@@ -4919,6 +5034,77 @@ components:
         - type: object
           properties:
             commands: {type: array, items: {$ref: "#/components/schemas/AgentCommand"}}
+
+    AgentUpdatePolicy:
+      type: object
+      properties:
+        desired_version: {type: string, description: "Canonical semantic version (vX.Y.Z); must match the active signed manifest when set"}
+        min_agent_version: {type: string, description: "Commands/updates below this version are gated; empty disables"}
+        batch_size: {type: integer, minimum: 1, maximum: 100, default: 1}
+        auto_converge: {type: boolean}
+    AgentUpdateManifestState:
+      type: object
+      required: [available]
+      properties:
+        available: {type: boolean}
+        version: {type: string}
+        source: {type: string, enum: [embedded, cache, upstream]}
+        error: {type: string}
+        notes: {type: string}
+        released_at: {type: string}
+        platforms: {type: array, items: {type: string}}
+    AgentUpdateReconcilerState:
+      type: object
+      properties:
+        last_run_at: {type: string}
+        last_queued: {type: integer}
+        last_error: {type: string}
+        in_flight: {type: integer}
+    AgentUpdateOverview:
+      type: object
+      required: [policy, manifest, remote_ops_enabled, offline_threshold_minutes, reconciler]
+      properties:
+        policy: {$ref: "#/components/schemas/AgentUpdatePolicy"}
+        manifest: {$ref: "#/components/schemas/AgentUpdateManifestState"}
+        remote_ops_enabled: {type: boolean}
+        offline_threshold_minutes: {type: integer}
+        reconciler: {$ref: "#/components/schemas/AgentUpdateReconcilerState"}
+    FleetAgentStatus:
+      type: object
+      required: [agent_id, version, version_normalized, version_state, min_version_ok, update_capable, update_in_flight, last_report_at]
+      properties:
+        agent_id: {type: string}
+        version: {type: string}
+        version_normalized: {type: string}
+        version_state: {type: string, enum: [current, outdated, ahead, unknown]}
+        min_version_ok: {type: boolean}
+        go_version: {type: string}
+        hostname: {type: string}
+        uptime_seconds: {type: integer}
+        clock_offset_seconds: {type: number}
+        scans_total: {type: integer}
+        fingerprint_rev: {type: string}
+        supported_modules: {type: string}
+        supported_commands: {type: string}
+        last_source_ip: {type: string}
+        sntp_offset_ms: {type: number}
+        os: {type: string}
+        arch: {type: string}
+        install_mode: {type: string}
+        update_capable: {type: boolean}
+        update_reason: {type: string}
+        update_in_flight: {type: boolean}
+        last_report_at: {type: string, format: date-time}
+    FleetStatusEnvelope:
+      type: object
+      required: [agents, total, policy, manifest, reconciler, remote_ops_enabled]
+      properties:
+        agents: {type: array, items: {$ref: "#/components/schemas/FleetAgentStatus"}}
+        total: {type: integer}
+        policy: {$ref: "#/components/schemas/AgentUpdatePolicy"}
+        manifest: {$ref: "#/components/schemas/AgentUpdateManifestState"}
+        reconciler: {$ref: "#/components/schemas/AgentUpdateReconcilerState"}
+        remote_ops_enabled: {type: boolean}
 
     ChangeLogEntry:
       type: object

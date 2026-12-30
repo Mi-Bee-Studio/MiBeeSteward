@@ -68,6 +68,8 @@ func (w *routerWiring) phaseHandlersAndRoutes() {
 	if w.wakeSvc != nil {
 		w.agentCommandHandler.SetWakeObserver(w.wakeSvc)
 	}
+	w.agentUpdateHandler = handler.NewAgentUpdateHandler(w.agentUpdateSvc, w.auditRepo)
+	w.agentCommandHandler.SetUpdateService(w.agentUpdateSvc)
 	// fpManagedDir resolved above (engine construction) per the shared
 	// fingerprint_path > managed > embedded precedence.
 	w.agentFingerprintsHandler = handler.NewAgentFingerprintsHandler(w.cfg.Scanner.FingerprintPath, w.fpManagedDir, slog.Default())
@@ -75,7 +77,8 @@ func (w *routerWiring) phaseHandlersAndRoutes() {
 	// probe_ext.db side store (probeExtSvc built above in the probe block).
 	w.agentEgressReportHandler = handler.NewAgentEgressReportHandler(w.probeExtSvc)
 	w.agentPathReportHandler = handler.NewAgentPathReportHandler(w.probeExtSvc)
-	registerAgentRoutes(w.r, w.agentReportHandler, w.agentProbeReportHandler, w.agentEgressReportHandler, w.agentPathReportHandler, w.agentCommandHandler, w.agentFingerprintsHandler)
+	registerAgentRoutes(w.r, w.agentReportHandler, w.agentProbeReportHandler, w.agentEgressReportHandler, w.agentPathReportHandler, w.agentCommandHandler, w.agentFingerprintsHandler, w.agentUpdateHandler)
+	registerAgentUpdateRoutes(w.r, w.agentUpdateHandler)
 	w.fingerprintAdminHandler = handler.NewFingerprintAdminHandler(w.v2Engine, w.cfg.Scanner.FingerprintPath, w.fpManagedDir, w.cfg.Scanner.FingerprintUpstreamURL, w.scanQueries, w.auditRepo)
 	registerFingerprintAdminRoutes(w.r, w.fingerprintAdminHandler)
 
@@ -85,7 +88,7 @@ func (w *routerWiring) phaseHandlersAndRoutes() {
 		}
 		rev, _ := w.v2Engine.CorpusFacts()
 		return rev
-	})
+	}, w.agentUpdateSvc)
 
 	registerAgentCommandAdminRoutes(w.r, w.agentCommandHandler)
 
@@ -240,6 +243,24 @@ func (w *routerWiring) phasePublicAndStartup() {
 	// center; the public /sd route itself stays below (unauthenticated).
 	w.exportCenterHandler = handler.NewExportCenterHandler(w.dbConn, w.dbConn)
 	registerExportCenterRoutes(w.r, w.exportCenterHandler, w.scopeResolver)
+
+	// Agent update background loops: upstream manifest refresh (if configured)
+	// and desired-version convergence. Cancelled + awaited before DB close.
+	w.agentUpdateCtx, w.agentUpdateCancel = context.WithCancel(context.Background())
+	if w.agentUpdateManager != nil {
+		w.agentUpdateWG.Add(1)
+		go func() {
+			defer w.agentUpdateWG.Done()
+			w.agentUpdateManager.RefreshLoop(w.agentUpdateCtx, 6*time.Hour)
+		}()
+	}
+	if w.agentUpdateSvc != nil {
+		w.agentUpdateWG.Add(1)
+		go func() {
+			defer w.agentUpdateWG.Done()
+			w.agentUpdateSvc.RunLoop(w.agentUpdateCtx, 30*time.Second)
+		}()
+	}
 
 	// Device-Document linking routes
 	w.linkHandler = handler.NewLinkHandler(w.dbConn, w.auditRepo)

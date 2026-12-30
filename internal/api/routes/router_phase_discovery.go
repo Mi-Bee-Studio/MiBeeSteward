@@ -14,10 +14,12 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"mibee-steward/internal/agentupdate"
 	"mibee-steward/internal/api/handler"
 	"mibee-steward/internal/service"
 	"mibee-steward/internal/service/discovery"
@@ -412,6 +414,32 @@ func (w *routerWiring) phaseDiscoveryAndScheduler() {
 	// binding below can close over it (agent-network tasks dispatch through it
 	// instead of running a local scan).
 	w.agentCmdSvc = service.NewAgentCommandService(w.scanQueries, w.cfg.AgentFleet.RemoteOpsEnabled, w.cfg.Scanner.AllowReservedTargets)
+
+	// Agent version management: additive agent_status metadata columns, signed
+	// manifest manager and update policy/reconciler service. The command
+	// service resolves the runtime minimum agent version through the update
+	// service so policy updates take effect without a restart.
+	if err := agentupdate.EnsureSchema(context.Background(), w.dbConn); err != nil {
+		slog.Warn("agent update schema unavailable; version metadata limited", "error", err)
+	}
+	cacheDir := strings.TrimSpace(w.cfg.AgentFleet.Update.CacheDir)
+	if cacheDir == "" {
+		if dbPath := strings.TrimSpace(w.cfg.Database.SQLite.Path); dbPath != "" && dbPath != ":memory:" && !strings.HasPrefix(dbPath, "file:") {
+			cacheDir = filepath.Join(filepath.Dir(dbPath), "agent-updates")
+		}
+	}
+	updateMgr, updateErr := agentupdate.NewManager(agentupdate.Options{
+		CacheDir:    cacheDir,
+		ManifestURL: w.cfg.AgentFleet.Update.ManifestURL,
+		PublicKeys:  w.cfg.AgentFleet.Update.ManifestPublicKeys,
+	})
+	if updateErr != nil {
+		slog.Warn("agent update manifest manager unavailable; updates disabled", "error", updateErr)
+		updateMgr = nil
+	}
+	w.agentUpdateManager = updateMgr
+	w.agentUpdateSvc = service.NewAgentUpdateService(w.scanQueries, w.agentCmdSvc, w.agentUpdateManager, w.cfg, w.settingsSvc, slog.Default())
+	w.agentCmdSvc.SetMinVersionSource(w.agentUpdateSvc.MinAgentVersion)
 
 	// Wake-on-LAN: additive tables are installed by the service constructor
 	// (existing databases keep their SchemaVersion; fresh ones get the same

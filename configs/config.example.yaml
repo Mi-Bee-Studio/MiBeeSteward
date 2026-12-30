@@ -140,6 +140,34 @@ agent_fleet:
   # tolerates two fully quiet cycles at the recommended 300s probe cadence.
   # MIBEE_AGENT_FLEET_OFFLINE_THRESHOLD_MINUTES.
   offline_threshold_minutes: 10
+  # Fleet-wide minimum agent version (semantic version, e.g. "v0.11.0").
+  # Agents below this version still report and can receive update/rollback
+  # commands, but work commands (scan/probe/wake/ops) are rejected until they
+  # upgrade. Empty disables enforcement. Runtime-settable from the Agents page.
+  # MIBEE_AGENT_FLEET_MIN_AGENT_VERSION.
+  min_agent_version: ""
+  # Signed agent release manifest and automatic convergence (optional).
+  update:
+    # Version the reconciler converges eligible agents toward. Must match the
+    # signed manifest version available on the center; empty disables
+    # convergence. MIBEE_AGENT_FLEET_UPDATE_DESIRED_VERSION.
+    desired_version: ""
+    # Max concurrent in-flight update/rollback commands fleet-wide (1-100).
+    # MIBEE_AGENT_FLEET_UPDATE_BATCH_SIZE.
+    batch_size: 1
+    # Automatically enqueue upgrades for outdated eligible online agents.
+    # Requires desired_version. MIBEE_AGENT_FLEET_UPDATE_AUTO_CONVERGE.
+    auto_converge: false
+    # Optional upstream signed manifest URL, fetched and verified periodically.
+    # MIBEE_AGENT_FLEET_UPDATE_MANIFEST_URL.
+    manifest_url: ""
+    # Trusted base64 raw Ed25519 public keys (32 bytes) for manifest signature
+    # verification. Release builds inject the bundled release key too.
+    # MIBEE_AGENT_FLEET_UPDATE_MANIFEST_PUBLIC_KEYS (comma-separated).
+    manifest_public_keys: []
+    # Local cache directory for upstream manifests/artifacts (empty means
+    # <db dir>/agent-updates). MIBEE_AGENT_FLEET_UPDATE_CACHE_DIR.
+    cache_dir: ""
 
 # security holds process-wide secret keying material. master_key protects
 # SNMPv3 USM auth/priv passphrases stored in SQLite (AES-256-GCM). Generate

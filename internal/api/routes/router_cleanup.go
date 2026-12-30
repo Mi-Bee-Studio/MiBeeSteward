@@ -97,6 +97,12 @@ func (w *routerWiring) cleanup() func() {
 		// Agent liveness watcher: same ordering rationale (it feeds the
 		// recorder → rule engine chain).
 		w.agentWatcher.Stop()
+		// Agent update loops: hold *db.Queries handles, stop + await them
+		// before the DB close.
+		if w.agentUpdateCancel != nil {
+			w.agentUpdateCancel()
+		}
+		w.agentUpdateWG.Wait()
 		// Wake verifier/scheduler: stops its tickers before the DB close.
 		if w.wakeSvc != nil {
 			w.wakeSvc.Stop()

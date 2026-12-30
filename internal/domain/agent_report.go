@@ -96,6 +96,20 @@ type AgentMeta struct {
 	// report-time ScannedAt heuristic stays the coarse signal, this is the
 	// calibrated confirmation.
 	ClockOffsetMs float64 `json:"clock_offset_ms,omitempty"`
+	// OS / Arch identify the platform for signed update artifact selection
+	// (linux/amd64, linux/arm64...). Empty on legacy agents.
+	OS   string `json:"os,omitempty"`
+	Arch string `json:"arch,omitempty"`
+	// InstallMode describes how the agent was installed: "package" (deb/rpm,
+	// package-manager owned), "binary" (standalone writable binary) or
+	// "unknown". Empty on legacy agents.
+	InstallMode string `json:"install_mode,omitempty"`
+	// UpdateCapable is true only when the agent can atomically replace its
+	// own binary safely. False with UpdateReason explaining why (e.g. package
+	// install: upgrade via apt/dnf), so the operator sees the refusal before
+	// enqueueing an impossible update.
+	UpdateCapable bool   `json:"update_capable,omitempty"`
+	UpdateReason  string `json:"update_reason,omitempty"`
 }
 
 // AgentHostnet is one HostNet sample riding AgentMeta (#746). Counters are

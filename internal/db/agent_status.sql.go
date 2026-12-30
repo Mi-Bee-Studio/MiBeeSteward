@@ -12,7 +12,8 @@ import (
 
 const getAgentStatus = `-- name: GetAgentStatus :one
 SELECT agent_id, version, go_version, hostname, uptime_seconds,
-    clock_offset_seconds, scans_total, fingerprint_rev, supported_modules, supported_commands, last_source_ip, sntp_offset_ms, last_report_at
+    clock_offset_seconds, scans_total, fingerprint_rev, supported_modules, supported_commands, last_source_ip, sntp_offset_ms,
+    os, arch, install_mode, update_capable, update_reason, last_report_at
 FROM agent_status
 WHERE agent_id = ?
 `
@@ -35,6 +36,11 @@ func (q *Queries) GetAgentStatus(ctx context.Context, agentID string) (AgentStat
 		&i.SupportedCommands,
 		&i.LastSourceIp,
 		&i.SntpOffsetMs,
+		&i.Os,
+		&i.Arch,
+		&i.InstallMode,
+		&i.UpdateCapable,
+		&i.UpdateReason,
 		&i.LastReportAt,
 	)
 	return i, err
@@ -42,7 +48,8 @@ func (q *Queries) GetAgentStatus(ctx context.Context, agentID string) (AgentStat
 
 const listAgentStatus = `-- name: ListAgentStatus :many
 SELECT agent_id, version, go_version, hostname, uptime_seconds,
-    clock_offset_seconds, scans_total, fingerprint_rev, supported_modules, supported_commands, last_source_ip, sntp_offset_ms, last_report_at
+    clock_offset_seconds, scans_total, fingerprint_rev, supported_modules, supported_commands, last_source_ip, sntp_offset_ms,
+    os, arch, install_mode, update_capable, update_reason, last_report_at
 FROM agent_status
 ORDER BY last_report_at ASC
 `
@@ -70,6 +77,11 @@ func (q *Queries) ListAgentStatus(ctx context.Context) ([]AgentStatus, error) {
 			&i.SupportedCommands,
 			&i.LastSourceIp,
 			&i.SntpOffsetMs,
+			&i.Os,
+			&i.Arch,
+			&i.InstallMode,
+			&i.UpdateCapable,
+			&i.UpdateReason,
 			&i.LastReportAt,
 		); err != nil {
 			return nil, err
@@ -88,8 +100,9 @@ func (q *Queries) ListAgentStatus(ctx context.Context) ([]AgentStatus, error) {
 const upsertAgentStatus = `-- name: UpsertAgentStatus :exec
 
 INSERT INTO agent_status (agent_id, version, go_version, hostname, uptime_seconds,
-    clock_offset_seconds, scans_total, fingerprint_rev, supported_modules, supported_commands, last_source_ip, sntp_offset_ms, last_report_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    clock_offset_seconds, scans_total, fingerprint_rev, supported_modules, supported_commands, last_source_ip, sntp_offset_ms,
+    os, arch, install_mode, update_capable, update_reason, last_report_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(agent_id) DO UPDATE SET
     version = excluded.version,
     go_version = excluded.go_version,
@@ -103,6 +116,11 @@ ON CONFLICT(agent_id) DO UPDATE SET
     last_source_ip = CASE WHEN excluded.last_source_ip = ''
         THEN agent_status.last_source_ip ELSE excluded.last_source_ip END,
     sntp_offset_ms = excluded.sntp_offset_ms,
+    os = excluded.os,
+    arch = excluded.arch,
+    install_mode = excluded.install_mode,
+    update_capable = excluded.update_capable,
+    update_reason = excluded.update_reason,
     last_report_at = excluded.last_report_at
 `
 
@@ -119,6 +137,11 @@ type UpsertAgentStatusParams struct {
 	SupportedCommands  string    `json:"supported_commands"`
 	LastSourceIp       string    `json:"last_source_ip"`
 	SntpOffsetMs       float64   `json:"sntp_offset_ms"`
+	Os                 string    `json:"os"`
+	Arch               string    `json:"arch"`
+	InstallMode        string    `json:"install_mode"`
+	UpdateCapable      int64     `json:"update_capable"`
+	UpdateReason       string    `json:"update_reason"`
 	LastReportAt       time.Time `json:"last_report_at"`
 }
 
@@ -128,7 +151,7 @@ type UpsertAgentStatusParams struct {
 //
 // This file is part of MiBee Steward, distributed under the GNU Affero General
 // Public License v3.0 or later. See LICENSE for the full text. A commercial
-// license is available for use cases the AGPL does not accommodate; see
+// license is available for use cases the AGPL does not accommodate. See
 // LICENSE-COMMERCIAL.md.
 // Refresh the fleet snapshot on every authenticated agent report (#278).
 // clock_offset is passed precomputed by the handler (receive_time - scanned_at).
@@ -150,6 +173,11 @@ func (q *Queries) UpsertAgentStatus(ctx context.Context, arg UpsertAgentStatusPa
 		arg.SupportedCommands,
 		arg.LastSourceIp,
 		arg.SntpOffsetMs,
+		arg.Os,
+		arg.Arch,
+		arg.InstallMode,
+		arg.UpdateCapable,
+		arg.UpdateReason,
 		arg.LastReportAt,
 	)
 	return err

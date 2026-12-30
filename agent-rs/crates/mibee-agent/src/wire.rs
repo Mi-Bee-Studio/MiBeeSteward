@@ -63,6 +63,21 @@ pub struct AgentMeta {
     /// milliseconds (local clock minus server clock). 0 = unknown/skipped.
     #[serde(default, skip_serializing_if = "is_zero_f64")]
     pub clock_offset_ms: f64,
+    /// Platform coordinates for signed update artifact selection.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub os: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub arch: String,
+    /// How the agent is installed: "package" (deb/rpm owned), "binary"
+    /// (standalone), or "unknown". Empty on legacy agents.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub install_mode: String,
+    /// True only when the agent can atomically replace its own binary.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub update_capable: bool,
+    /// Why self-update is unavailable (shown to the operator).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub update_reason: String,
 }
 
 /// Go `domain.AgentHostnet` (inside AgentMeta, #746) — one HostNet sample.

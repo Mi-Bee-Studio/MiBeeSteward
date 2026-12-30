@@ -35,8 +35,12 @@ fi
 
 echo "==> cross-compiling linux/${ARCH} static binary (fnOS platform=${FN_PLATFORM})"
 mkdir -p "${OUT}/app/bin"
+EXTRA_LDFLAGS=""
+if [ -n "${AGENT_MANIFEST_PUBLIC_KEY:-}" ]; then
+  EXTRA_LDFLAGS=" -X mibee-steward/internal/agentupdate.BuiltinPublicKey=${AGENT_MANIFEST_PUBLIC_KEY}"
+fi
 CGO_ENABLED=0 GOOS=linux GOARCH=${ARCH} \
-  go build -trimpath -ldflags "-s -w -X mibee-steward/internal/version.Version=${VERSION}" \
+  go build -trimpath -ldflags "-s -w -X mibee-steward/internal/version.Version=${VERSION}${EXTRA_LDFLAGS}" \
   -o "${OUT}/app/bin/mibee-steward" ./cmd/server/
 
 echo "==> assembling fnpack project"

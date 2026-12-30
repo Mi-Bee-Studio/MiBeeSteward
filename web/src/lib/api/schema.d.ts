@@ -5314,7 +5314,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Fleet telemetry (version, clock offset, last report) */
+        /** Fleet telemetry (version, clock offset, last report) + update policy/manifest state */
         get: {
             parameters: {
                 query?: never;
@@ -5324,12 +5324,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description {agents, total} */
+                /** @description Fleet status envelope */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["FleetStatusEnvelope"];
+                    };
                 };
             };
         };
@@ -5382,6 +5384,226 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/update/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Effective agent update policy, signed manifest availability and reconciler state */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Agent update overview */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgentUpdateOverview"];
+                    };
+                };
+                /** @description Insufficient capability */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Agent update service unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Update desired/minimum agent versions, batch size and auto-convergence */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AgentUpdatePolicy"];
+                };
+            };
+            responses: {
+                /** @description Saved policy overlay + overview */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgentUpdateOverview"];
+                    };
+                };
+                /** @description Invalid policy or desired version does not match the signed manifest */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Insufficient capability */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Signed manifest or settings overlay unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agentId}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enqueue a signed-manifest update for one writable agent */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    agentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Enqueued agent-update command */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgentCommand"];
+                    };
+                };
+                /** @description Remote ops disabled */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Agent not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Agent not update-capable */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Signed manifest unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agentId}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enqueue a rollback to the agent's locally retained previous binary + DB backup */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    agentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Enqueued agent-rollback command */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgentCommand"];
+                    };
+                };
+                /** @description Remote ops disabled */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Agent not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Agent not update-capable or another update/rollback in progress */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{agentId}/commands": {
         parameters: {
             query?: never;
@@ -5391,7 +5613,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Enqueue a command (scan/probe/restart/config-reload/logs-tail) */
+        /** Enqueue a command (scan/probe/restart/config-reload/logs-tail); agent-update/rollback use their dedicated endpoints */
         post: {
             parameters: {
                 query?: never;
@@ -5404,6 +5626,27 @@ export interface paths {
             requestBody?: never;
             responses: {
                 201: components["responses"]["Created"];
+                /** @description Invalid/unknown command */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Command gated by the configured minimum agent version or remote ops disabled */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Agent not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         delete?: never;
@@ -5956,6 +6199,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/update/artifacts/{os}/{arch}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [agent] Download the signed-manifest agent artifact for os/arch
+         * @description Streams the compressed agent binary named by the center's active signed manifest. X-Agent-SHA256 and X-Agent-Compression carry the expected digest/compression for client-side re-verification.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    os: "linux" | "darwin" | "windows";
+                    arch: "amd64" | "arm64" | "arm";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Agent artifact bytes */
+                200: {
+                    headers: {
+                        "Content-Length"?: number;
+                        "Content-Disposition"?: string;
+                        "X-Agent-SHA256"?: string;
+                        "X-Agent-Compression"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/gzip": string;
+                        "application/octet-stream": string;
+                    };
+                };
+                /** @description No artifact for os/arch in the active manifest */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Signed agent manifest unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/commands": {
         parameters: {
             query?: never;
@@ -6294,9 +6598,12 @@ export interface paths {
                                 schema_version?: number;
                                 fingerprint_rev?: string;
                             };
+                            min_agent_version?: string;
+                            desired_agent_version?: string;
                             agents: {
                                 agent_id?: string;
                                 version?: string;
+                                version_normalized?: string;
                                 go_version?: string;
                                 fingerprint_rev?: string;
                                 last_report_at?: string;
@@ -6304,6 +6611,12 @@ export interface paths {
                                 sntp_offset_ms?: number;
                                 status?: string;
                                 reasons?: string[];
+                                os?: string;
+                                arch?: string;
+                                install_mode?: string;
+                                update_capable?: boolean;
+                                update_reason?: string;
+                                min_version_ok?: boolean;
                             }[];
                             summary: {
                                 total?: number;
@@ -10454,7 +10767,7 @@ export interface components {
             id: number;
             agent_id: string;
             /** @enum {string} */
-            command: "scan" | "probe" | "egress" | "gateway_probe" | "wake" | "restart" | "config-reload" | "logs-tail";
+            command: "scan" | "probe" | "egress" | "gateway_probe" | "wake" | "restart" | "config-reload" | "logs-tail" | "agent-update" | "agent-rollback";
             /** @description JSON string (e.g. {targets,timeout,credential_name}) */
             payload: string;
             /** @enum {string} */
@@ -10468,6 +10781,72 @@ export interface components {
         };
         AgentCommandList: components["schemas"]["PageMeta"] & {
             commands?: components["schemas"]["AgentCommand"][];
+        };
+        AgentUpdatePolicy: {
+            /** @description Canonical semantic version (vX.Y.Z); must match the active signed manifest when set */
+            desired_version?: string;
+            /** @description Commands/updates below this version are gated; empty disables */
+            min_agent_version?: string;
+            /** @default 1 */
+            batch_size: number;
+            auto_converge?: boolean;
+        };
+        AgentUpdateManifestState: {
+            available: boolean;
+            version?: string;
+            /** @enum {string} */
+            source?: "embedded" | "cache" | "upstream";
+            error?: string;
+            notes?: string;
+            released_at?: string;
+            platforms?: string[];
+        };
+        AgentUpdateReconcilerState: {
+            last_run_at?: string;
+            last_queued?: number;
+            last_error?: string;
+            in_flight?: number;
+        };
+        AgentUpdateOverview: {
+            policy: components["schemas"]["AgentUpdatePolicy"];
+            manifest: components["schemas"]["AgentUpdateManifestState"];
+            remote_ops_enabled: boolean;
+            offline_threshold_minutes: number;
+            reconciler: components["schemas"]["AgentUpdateReconcilerState"];
+        };
+        FleetAgentStatus: {
+            agent_id: string;
+            version: string;
+            version_normalized: string;
+            /** @enum {string} */
+            version_state: "current" | "outdated" | "ahead" | "unknown";
+            min_version_ok: boolean;
+            go_version?: string;
+            hostname?: string;
+            uptime_seconds?: number;
+            clock_offset_seconds?: number;
+            scans_total?: number;
+            fingerprint_rev?: string;
+            supported_modules?: string;
+            supported_commands?: string;
+            last_source_ip?: string;
+            sntp_offset_ms?: number;
+            os?: string;
+            arch?: string;
+            install_mode?: string;
+            update_capable: boolean;
+            update_reason?: string;
+            update_in_flight: boolean;
+            /** Format: date-time */
+            last_report_at: string;
+        };
+        FleetStatusEnvelope: {
+            agents: components["schemas"]["FleetAgentStatus"][];
+            total: number;
+            policy: components["schemas"]["AgentUpdatePolicy"];
+            manifest: components["schemas"]["AgentUpdateManifestState"];
+            reconciler: components["schemas"]["AgentUpdateReconcilerState"];
+            remote_ops_enabled: boolean;
         };
         ChangeLogEntry: {
             /** Format: int64 */

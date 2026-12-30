@@ -431,6 +431,13 @@ Web UI 在**设置 → AI 与隐私**提供无密钥配置。云 API 密钥只�
 | `probe.notify_fail_threshold` | int | 3 | 拨测轨道（目标 × 视角）连续失败多少次后向通知管道发出 `probe_failed`。0 = 默认 3，范围 1–10；推荐 300s 周期下默认约 15 分钟内判定。环境变量 `MIBEE_PROBE_NOTIFY_FAIL_THRESHOLD`。 |
 | `notify.retry_window_minutes` | int | 30 | 可重试投递失败的有界延迟重投窗口（#633）：接收方短暂不可达时按指数退避持续重入队，窗口到期写最终失败行。0 = 默认 30，负数 = 关闭。仅内存态（进程重启即失效）。环境变量 `MIBEE_NOTIFY_RETRY_WINDOW_MINUTES`。 |
 | `agent_fleet.offline_threshold_minutes` | int | 10 | agent 的 `last_report_at` 陈旧多少分钟后发出 `agent_offline`。0 = 默认 10（推荐拨测周期下容忍两个完整静默周期），范围 1–1440。环境变量 `MIBEE_AGENT_FLEET_OFFLINE_THRESHOLD_MINUTES`。 |
+| `agent_fleet.min_agent_version` | string | "" | 全舰队最低 agent 语义版本。低于最低版本/dev/未知的 agent 仍可上报并接收升级/回滚命令，但工作类命令（扫描、拨测、唤醒、运维）会被拒绝直到升级。空值关闭门禁；可在 Agents 页面运行时覆盖。环境变量 `MIBEE_AGENT_FLEET_MIN_AGENT_VERSION`。 |
+| `agent_fleet.update.desired_version` | string | "" | 收敛器目标 agent 版本，必须与当前生效签名清单版本一致；空值关闭自动收敛。可在 Agents 页面运行时覆盖。环境变量 `MIBEE_AGENT_FLEET_UPDATE_DESIRED_VERSION`。 |
+| `agent_fleet.update.batch_size` | int | 1 | 全舰队同时在途的升级/回滚命令上限（1–100）。可在 Agents 页面运行时覆盖。环境变量 `MIBEE_AGENT_FLEET_UPDATE_BATCH_SIZE`。 |
+| `agent_fleet.update.auto_converge` | bool | false | 开启 30 秒周期的收敛器，为过旧、在线、具备升级能力的 agent 排队 `agent-update`（需要 `desired_version` 与 `agent_fleet.remote_ops_enabled`）。可在 Agents 页面运行时覆盖。环境变量 `MIBEE_AGENT_FLEET_UPDATE_AUTO_CONVERGE`。 |
+| `agent_fleet.update.manifest_url` | string | "" | 可选的上游签名清单 envelope URL；周期性拉取并校验 Ed25519 签名，制品缓存在本地。刷新失败时保留当前生效清单。环境变量 `MIBEE_AGENT_FLEET_UPDATE_MANIFEST_URL`。 |
+| `agent_fleet.update.manifest_public_keys` | []string | [] | 允许校验清单的 base64 原始 Ed25519 公钥（环境变量逗号分隔）。发布构建还会注入内置发布公钥。环境变量 `MIBEE_AGENT_FLEET_UPDATE_MANIFEST_PUBLIC_KEYS`。 |
+| `agent_fleet.update.cache_dir` | string | "" | 上游清单/制品缓存目录；空值使用 `<db dir>/agent-updates`。环境变量 `MIBEE_AGENT_FLEET_UPDATE_CACHE_DIR`。 |
 | `probe.quality.enabled` | bool | true（键缺省=开） | 网络出口质量评估：系统种入的公共拨测点矩阵，从每个视角（中心 + 全部 agent）执行、按网络分析。**键缺失时默认开启**（升级保留的旧配置不再静默失去该特性），只有显式 `enabled: false` 才关闭。运行时开关可在 Web「设置 → 拨测」调整（设置中心覆盖，无需重启）。环境变量 `MIBEE_PROBE_QUALITY_ENABLED`。 |
 | `probe.quality.window_minutes` | int | 15 | 分析器回看窗口（5–1440）。环境变量 `MIBEE_PROBE_QUALITY_WINDOW_MINUTES`。 |
 | `probe.quality.interval_seconds` | int | 120 | 每个质量目标的种入周期（≥10）。 |

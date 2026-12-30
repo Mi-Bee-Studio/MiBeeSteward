@@ -229,6 +229,16 @@ agent 无需任何二进制或包更新即可与中心保持指纹语料一致�
 - 引擎加载语料的优先级：`scanner.fingerprint_path`（运维指定目录）→ 同步目录 → 内嵌语料。
 - 已应用版本号持久化在同步目录旁、启动时打日志，并随每次上报的舰队元数据携带——中心的"设置 → 指纹库"页用一张表展示全舰队语料采纳状态（最新/落后/未上报）。
 
+### 采集器版本管理
+
+采集器版本跟随中心发布标签（`v0.11.0` 等）；旧的 `mibee-agent-rs/...` / `mibee-agent/...` 版本前缀会被归一化，dev/未知构建在最低版本判定中视为不达标。
+
+- **签名发布清单与制品**：中心优先使用编译进二进制的 Ed25519 签名清单与压缩后的 agent 二进制基线（发布流水线压缩 `linux/amd64`、`linux/arm64`、`linux/arm` agent 二进制、生成并签名清单、注入发布公钥）；也可配置 `agent_fleet.update.manifest_url`，中心会周期性拉取并校验签名、将制品缓存到 `<db dir>/agent-updates`。刷新失败时保留当前生效清单，未通过签名校验的清单一律拒绝。打标签发版需要仓库 secret `MIBEE_AGENT_MANIFEST_SIGNING_KEY`（base64 的 32 字节 Ed25519 seed 或 64 字节私钥）；`go run ./cmd/agent-manifest-sign -print-public-key` 可导出对应公钥。
+- **升级资格**：v1 在线升级只支持可写的二进制安装。每个 agent 在上报 meta 中携带 `os`、`arch`、`install_mode`、`update_capable` 与 `update_reason`。deb/rpm 等包管理器管理的安装（位于 `/usr/bin`、`/bin` 等目录）会报告 `update_capable: false` 并给出"请使用包管理器升级"的原因，中心拒绝为其排队升级/回滚并在界面展示原因。制品下载 `GET /api/v1/agents/update/artifacts/{os}/{arch}` 需要 agent bearer token；agent 校验大小与 sha256、解压 gzip、用 `--version` 冒烟测试、原子替换二进制（同时保留上一个二进制与 SQLite 数据库备份）后重启；新版本启动后未能确认健康会自动回滚。
+- **回滚**：`POST /api/v1/agents/{agentId}/rollback` 仅恢复 agent 本地保留的上一个二进制和数据库备份，中心不能下发任意历史版本。
+- **最低版本门禁**：`agent_fleet.min_agent_version`（或 Web 策略覆盖）标记低于最低版本的 agent；它们仍可正常上报并接收 `agent-update` / `agent-rollback`，但工作类命令（扫描、拨测、唤醒、远程运维）会被拒绝并提示先升级。
+- **目标版本自动收敛**：`agent_fleet.update.desired_version`（必须与当前生效签名清单版本一致）、`batch_size`（全舰队同时在途的升级/回滚命令上限，默认 1）与 `auto_converge` 可在 Agents 页面实时编辑（`GET/PUT /api/v1/agents/update/policy`，保存在设置中心覆盖层）。开启且 `agent_fleet.remote_ops_enabled` 打开时，收敛器（30 秒周期）会为过旧、在线、具备升级能力的 agent 排队 `agent-update`，不超过并发批次上限；同一 agent 一次升级/回滚结束后 30 分钟内不重复排队。Agents 页面还提供单个 agent 的手动升级（`POST /api/v1/agents/{agentId}/update`）与回滚按钮，两者都会写审计日志并出现在命令历史中。
+
 ## 运维
 
 ### 监控
