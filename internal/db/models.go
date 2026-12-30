@@ -32,6 +32,11 @@ type AgentStatus struct {
 	SupportedCommands  string    `json:"supported_commands"`
 	LastSourceIp       string    `json:"last_source_ip"`
 	SntpOffsetMs       float64   `json:"sntp_offset_ms"`
+	Os                 string    `json:"os"`
+	Arch               string    `json:"arch"`
+	InstallMode        string    `json:"install_mode"`
+	UpdateCapable      int64     `json:"update_capable"`
+	UpdateReason       string    `json:"update_reason"`
 	LastReportAt       time.Time `json:"last_report_at"`
 }
 

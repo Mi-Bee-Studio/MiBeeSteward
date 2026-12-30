@@ -2509,6 +2509,9 @@ SSH 凭据供设备配置备份探测使用（详见 [设备配置历史](#设�
 | `/api/v1/agents/fingerprints` | GET | 代理令牌 | 指纹语料分发：携带 `?rev=<已应用版本>` 轮询；`204` = 已最新，`200` = 确定性 tar.gz 语料包 + `X-Fingerprint-Rev` 响应头 |
 
 
+| `/api/v1/agents/update/artifacts/{os}/{arch}` | GET | 代理令牌 | 下载当前生效签名清单指定的压缩 agent 制品（响应头 `X-Agent-SHA256` / `X-Agent-Compression`；`404` = 平台无制品，`503` = 清单不可用） |
+
+
 
 
 
@@ -2527,7 +2530,25 @@ SSH 凭据供设备配置备份探测使用（详见 [设备配置历史](#设�
 | `/api/v1/agents/commands/all` | GET | 需管理员 · `CapAgentManage` | 查看全部代理命令 |
 
 
+| `/api/v1/agents/update/policy` | GET | 需管理员 · `CapAgentManage` | 读取生效的 agent 更新策略（`desired_version`、`min_agent_version`、`batch_size`、`auto_converge`）、签名清单可用性/平台和收敛器状态 |
 
+
+| `/api/v1/agents/update/policy` | PUT | 需管理员 · `CapAgentManage` | 更新运行时策略覆盖层（目标版本必须与当前生效签名清单一致；`auto_converge` 需要开启远程运维） |
+
+
+| `/api/v1/agents/{agentId}/update` | POST | 需管理员 · `CapAgentManage` | 为单个具备升级能力的 agent 排队 `agent-update` 命令（写审计日志；不合格/已最新/忙碌时返回 `409`） |
+
+
+| `/api/v1/agents/{agentId}/rollback` | POST | 需管理员 · `CapAgentManage` | 排队 `agent-rollback` 命令，恢复 agent 本地保留的上一个二进制和 SQLite 备份（写审计日志） |
+
+
+
+
+
+#### 采集器版本管理（管理员）
+
+
+agent 版本跟随中心发布线（例如 `v0.11.0`）；旧的 `mibee-agent-rs/...` 字符串会被归一化，dev/未知构建视为低于任何最低版本。中心校验 Ed25519 签名的发布清单（内嵌发布基线及/或 `agent_fleet.update.manifest_url`，本地缓存），并在舰队状态与 `/api/v1/fleet/compatibility` 中记录每台 agent 的 `os`/`arch`/`install_mode`/`update_capable`/`update_reason` 及更新状态。低于最低版本的 agent 仍可上报并接收升级/回滚命令，但工作类命令（扫描/拨测/唤醒/运维）会被拒绝。v1 在线升级只支持可写二进制安装；包管理器管理的 agent 会报告 `update_capable: false` 并给出包管理器提示。回滚仅恢复 agent 本地保留的上一个二进制与数据库备份，不能拉取任意历史版本。策略修改与手动升级/回滚排队都会写审计日志。
 
 
 > 代理令牌认证与用户 JWT 是两套独立的认证体制：`/agents/report` 与 `/agents/commands`（拉取/确认/完成）挂在 `/api/v1/agents` 组下走 `RequireAgentToken`；命令管理与令牌管理走管理员 JWT。

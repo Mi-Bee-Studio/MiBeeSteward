@@ -34,7 +34,7 @@ func registerAgentTokenRoutes(r chi.Router, agentAdminHandler *handler.AgentAdmi
 
 // registerAgentRoutes registers the agent report and
 // command-channel endpoints under /api/v1/agents.
-func registerAgentRoutes(r chi.Router, agentReportHandler *handler.AgentReportHandler, agentProbeReportHandler *handler.AgentProbeReportHandler, agentEgressReportHandler *handler.AgentEgressReportHandler, agentPathReportHandler *handler.AgentPathReportHandler, agentCommandHandler *handler.AgentCommandHandler, agentFingerprintsHandler *handler.AgentFingerprintsHandler) {
+func registerAgentRoutes(r chi.Router, agentReportHandler *handler.AgentReportHandler, agentProbeReportHandler *handler.AgentProbeReportHandler, agentEgressReportHandler *handler.AgentEgressReportHandler, agentPathReportHandler *handler.AgentPathReportHandler, agentCommandHandler *handler.AgentCommandHandler, agentFingerprintsHandler *handler.AgentFingerprintsHandler, agentUpdateHandler *handler.AgentUpdateHandler) {
 	r.Route("/api/v1/agents", func(r chi.Router) {
 		r.Use(middleware.RequireAgentToken)
 		r.Post("/report", agentReportHandler.Report)
@@ -53,7 +53,19 @@ func registerAgentRoutes(r chi.Router, agentReportHandler *handler.AgentReportHa
 		// revision and pull a tar.gz corpus when the center's moved — corpus
 		// updates without touching any agent binary (fpsync format).
 		r.Get("/fingerprints", agentFingerprintsHandler.Get)
+		// Signed agent binary distribution: the agent downloads the artifact
+		// the center's signed manifest names for its os/arch.
+		r.Get("/update/artifacts/{os}/{arch}", agentUpdateHandler.Artifact)
 	})
+}
+
+// registerAgentUpdateRoutes registers the admin-side agent update policy and
+// per-agent manual upgrade/rollback endpoints.
+func registerAgentUpdateRoutes(r chi.Router, agentUpdateHandler *handler.AgentUpdateHandler) {
+	r.With(middleware.RequireCapability(domain.CapAgentManage)).Get("/api/v1/agents/update/policy", agentUpdateHandler.GetPolicy)
+	r.With(middleware.RequireCapability(domain.CapAgentManage)).Put("/api/v1/agents/update/policy", agentUpdateHandler.PutPolicy)
+	r.With(middleware.RequireCapability(domain.CapAgentManage)).Post("/api/v1/agents/{agentId}/update", agentUpdateHandler.Upgrade)
+	r.With(middleware.RequireCapability(domain.CapAgentManage)).Post("/api/v1/agents/{agentId}/rollback", agentUpdateHandler.Rollback)
 }
 
 // registerAgentCommandAdminRoutes registers the admin-side agent

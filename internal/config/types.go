@@ -77,16 +77,48 @@ type NotifyConfig struct {
 // AgentFleetConfig is the CENTER-side fleet-management switch block (#278).
 type AgentFleetConfig struct {
 	// RemoteOpsEnabled allows enqueueing remote-ops commands (restart /
-	// config-reload / logs-tail) for agents. Default false: the enqueue API
-	// rejects ops commands with 403 until an operator explicitly enables this.
-	// The agent still needs its own center.remote_ops_enabled opt-in to
-	// execute them, either side can keep ops from running.
+	// config-reload / logs-tail / agent-update / agent-rollback) for agents.
+	// Default false: the enqueue API rejects ops commands with 403 until an
+	// operator explicitly enables this. The agent still needs its own
+	// center.remote_ops_enabled opt-in to execute them, either side can keep
+	// ops from running.
 	RemoteOpsEnabled bool `koanf:"remote_ops_enabled"`
 	// OfflineThresholdMinutes is how stale an agent's last_report_at must be
 	// before agent_offline fires (0 = default 10; the agentwatch sweeper).
 	// The recommended probe cadence is 300s, so the default tolerates two
 	// fully quiet cycles before declaring.
 	OfflineThresholdMinutes int `koanf:"offline_threshold_minutes"`
+	// MinAgentVersion is the fleet-wide minimum agent semantic version
+	// (e.g. "v0.11.0"). Agents reporting older/dev/unknown versions still
+	// report and can still receive update/rollback commands, but work
+	// commands (scan/probe/wake/ops) are rejected until they upgrade. Empty
+	// disables enforcement. Runtime-settable via the update policy overlay.
+	MinAgentVersion string `koanf:"min_agent_version"`
+	// Update holds the signed agent-release manifest and rollout defaults.
+	Update AgentUpdateConfig `koanf:"update"`
+}
+
+// AgentUpdateConfig configures agent release distribution and convergence.
+type AgentUpdateConfig struct {
+	// DesiredVersion is the agent version the reconciler converges eligible
+	// agents toward (empty disables convergence). Must match the signed
+	// manifest version currently available on the center.
+	DesiredVersion string `koanf:"desired_version"`
+	// BatchSize caps how many update/rollback commands may be in flight across
+	// the fleet at once (0 = default 1).
+	BatchSize int `koanf:"batch_size"`
+	// AutoConverge enables the background reconciler that enqueues updates for
+	// outdated eligible online agents.
+	AutoConverge bool `koanf:"auto_converge"`
+	// ManifestURL optionally points at an upstream signed manifest envelope
+	// (fetched periodically, verified, artifacts cached locally).
+	ManifestURL string `koanf:"manifest_url"`
+	// ManifestPublicKeys are base64 raw Ed25519 public keys trusted to sign
+	// manifests. The release build may also inject a built-in key.
+	ManifestPublicKeys []string `koanf:"manifest_public_keys"`
+	// CacheDir stores downloaded upstream manifests/artifacts (empty = default
+	// sibling of the SQLite database: <db dir>/agent-updates).
+	CacheDir string `koanf:"cache_dir"`
 }
 
 // WakeConfig configures Wake-on-LAN. The feature is deliberately an ACTION

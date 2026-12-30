@@ -1,6 +1,12 @@
 BINARY_NAME=mibee-steward
 VERSION?=$(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
 LDFLAGS=-s -w -X mibee-steward/internal/version.Version=$(VERSION)
+# Release builds inject the base64 Ed25519 public key used to verify the
+# embedded agent release manifest (agent-baseline artifact from CI).
+AGENT_MANIFEST_PUBLIC_KEY?=
+ifneq ($(strip $(AGENT_MANIFEST_PUBLIC_KEY)),)
+LDFLAGS += -X mibee-steward/internal/agentupdate.BuiltinPublicKey=$(AGENT_MANIFEST_PUBLIC_KEY)
+endif
 BUILD_DIR=bin
 
 .PHONY: sync-webserver-brands all build build-all build-frontend build-server build-with-ebpf build-with-lldp build-with-arpscan build-full build-linux-amd64 build-linux-arm64 build-linux-arm package-openwrt package-openwrt-ipk package-openwrt-apk package-openwrt-agent-rs package-openwrt-agent-rs-ipk package-openwrt-agent-rs-apk openwrt-stage openwrt-agent-stage check-openwrt feed-index package-deb package-rpm package-agent-deb package-agent-rpm deb-center-stage deb-agent-stage check-nfpm clean test coverage coverage-gate coverage-bump coverage-agent-rs coverage-agent-rs-gate coverage-agent-rs-bump dev migrate-up sync-fingerprints sync-device-types sync-oui-curated docs-changelog-sync fpimport sync-agent-rs-assets check-agent-rs-assets build-agent-rs test-agent-rs docker-build docker-build-priv docker-up docker-up-bridge docker-up-macvlan docker-down docker-logs

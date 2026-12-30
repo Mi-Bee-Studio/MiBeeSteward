@@ -7,6 +7,7 @@ package db
 
 import (
 	"context"
+	"time"
 )
 
 const ackAgentCommand = `-- name: AckAgentCommand :exec
@@ -226,6 +227,106 @@ func (q *Queries) ListAllAgentCommands(ctx context.Context, arg ListAllAgentComm
 			&i.CreatedAt,
 			&i.AcknowledgedAt,
 			&i.Result,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInFlightAgentUpdateCommands = `-- name: ListInFlightAgentUpdateCommands :many
+SELECT id, agent_id, command, status, created_at, acknowledged_at
+FROM agent_commands
+WHERE command IN ('agent-update', 'agent-rollback')
+  AND status IN ('pending', 'acknowledged')
+ORDER BY id
+`
+
+type ListInFlightAgentUpdateCommandsRow struct {
+	ID             int64      `json:"id"`
+	AgentID        string     `json:"agent_id"`
+	Command        string     `json:"command"`
+	Status         string     `json:"status"`
+	CreatedAt      time.Time  `json:"created_at"`
+	AcknowledgedAt *time.Time `json:"acknowledged_at"`
+}
+
+// Reconciler/batch limiter view: update/rollback commands that have not yet
+// reached a terminal state. Used for the global batch concurrency cap and to
+// avoid stacking a second update onto the same agent.
+func (q *Queries) ListInFlightAgentUpdateCommands(ctx context.Context) ([]ListInFlightAgentUpdateCommandsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listInFlightAgentUpdateCommands)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListInFlightAgentUpdateCommandsRow{}
+	for rows.Next() {
+		var i ListInFlightAgentUpdateCommandsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.Command,
+			&i.Status,
+			&i.CreatedAt,
+			&i.AcknowledgedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLatestAgentUpdateCommands = `-- name: ListLatestAgentUpdateCommands :many
+SELECT id, agent_id, command, status, created_at
+FROM agent_commands
+WHERE id IN (
+    SELECT MAX(id) FROM agent_commands
+    WHERE command IN ('agent-update', 'agent-rollback')
+    GROUP BY agent_id
+)
+`
+
+type ListLatestAgentUpdateCommandsRow struct {
+	ID        int64     `json:"id"`
+	AgentID   string    `json:"agent_id"`
+	Command   string    `json:"command"`
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// Latest update/rollback command per agent (any status), used by the
+// reconciler for its post-attempt cooldown so a failing/looping update does
+// not re-enqueue every tick.
+func (q *Queries) ListLatestAgentUpdateCommands(ctx context.Context) ([]ListLatestAgentUpdateCommandsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLatestAgentUpdateCommands)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLatestAgentUpdateCommandsRow{}
+	for rows.Next() {
+		var i ListLatestAgentUpdateCommandsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.Command,
+			&i.Status,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

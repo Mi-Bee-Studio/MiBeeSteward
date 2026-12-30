@@ -43,6 +43,9 @@ type AgentCommandHandler struct {
 	// an interface (not *wake.Service) so this file does not depend on the
 	// action package and older tests can construct the handler unchanged.
 	wakeObserver AgentCommandCompleteObserver
+	// updateSvc enriches FleetStatus with update policy/manifest info. Optional
+	// so older tests can construct the handler unchanged.
+	updateSvc *service.AgentUpdateService
 }
 
 // AgentCommandCompleteObserver is notified after a command result lands. The
@@ -54,6 +57,12 @@ type AgentCommandCompleteObserver interface {
 // SetWakeObserver wires the wake completion hook. Nil-safe.
 func (h *AgentCommandHandler) SetWakeObserver(o AgentCommandCompleteObserver) *AgentCommandHandler {
 	h.wakeObserver = o
+	return h
+}
+
+// SetUpdateService wires the agent update service used to enrich FleetStatus.
+func (h *AgentCommandHandler) SetUpdateService(svc *service.AgentUpdateService) *AgentCommandHandler {
+	h.updateSvc = svc
 	return h
 }
 
@@ -83,6 +92,10 @@ func (h *AgentCommandHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Error(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+	if service.IsAgentUpdateCommand(req.Command) {
+		Error(w, http.StatusBadRequest, "agent-update and agent-rollback must use /api/v1/agents/{agentId}/update or /rollback")
+		return
+	}
 	row, err := h.svc.Enqueue(r.Context(), agentID, req.Command, req.Payload)
 	if err != nil {
 		var boundary *service.BoundaryError
@@ -92,7 +105,8 @@ func (h *AgentCommandHandler) Create(w http.ResponseWriter, r *http.Request) {
 			errors.As(err, &boundary):
 			Error(w, http.StatusBadRequest, err.Error())
 			return
-		case errors.Is(err, service.ErrRemoteOpsDisabled):
+		case errors.Is(err, service.ErrRemoteOpsDisabled),
+			errors.Is(err, service.ErrAgentVersionBelowMinimum):
 			Error(w, http.StatusForbidden, err.Error())
 			return
 		default:
@@ -236,6 +250,15 @@ func (h *AgentCommandHandler) ListAll(w http.ResponseWriter, r *http.Request) {
 // table (#278): one row per agent that has ever reported, with version,
 // uptime, clock offset, scans shipped, and last-report time (stalest first).
 func (h *AgentCommandHandler) FleetStatus(w http.ResponseWriter, r *http.Request) {
+	if h.updateSvc != nil {
+		env, err := h.updateSvc.FleetStatus(r.Context())
+		if err != nil {
+			Error(w, http.StatusInternalServerError, "failed to list agent status")
+			return
+		}
+		Success(w, env)
+		return
+	}
 	rows, err := h.svc.ListAgentStatus(r.Context())
 	if err != nil {
 		Error(w, http.StatusInternalServerError, "failed to list agent status")

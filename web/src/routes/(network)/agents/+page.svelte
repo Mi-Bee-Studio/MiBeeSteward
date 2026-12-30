@@ -24,6 +24,7 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import FleetCompatibilityPanel from '#lib/components/FleetCompatibilityPanel.svelte';
+	import AgentUpdatePanel from '#lib/components/AgentUpdatePanel.svelte';
 	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
@@ -41,6 +42,9 @@
 	interface FleetStatus {
 		agent_id: string;
 		version: string;
+		version_normalized?: string;
+		version_state?: string;
+		min_version_ok?: boolean;
 		go_version: string;
 		hostname: string;
 		uptime_seconds: number;
@@ -48,6 +52,16 @@
 		sntp_offset_ms?: number;
 		scans_total: number;
 		last_report_at: string;
+		os?: string;
+		arch?: string;
+		install_mode?: string;
+		update_capable?: boolean;
+		update_reason?: string;
+		update_in_flight?: boolean;
+		supported_commands?: string;
+		supported_modules?: string;
+		fingerprint_rev?: string;
+		last_source_ip?: string;
 	}
 	let fleetStatus = $state<Record<string, FleetStatus>>({});
 	const fleetPoll = createPolling(fetchFleetStatus, { intervalMs: 30_000 });
@@ -96,6 +110,17 @@
 	let scanTargetsError = $state('');
 	let scanTimeout = $state(120);
 	let scanLoading = $state(false);
+
+	// --- Agent update / rollback confirm ---
+	let updateConfirmOpen = $state(false);
+	let updateConfirmKind = $state<'update' | 'rollback'>('update');
+	let updateConfirmAgent = $state('');
+	let updateConfirmVersion = $state('');
+	const updateConfirmMessage = $derived(
+		updateConfirmKind === 'rollback'
+			? m['agents.Update Confirm Rollback']({ agentId: updateConfirmAgent })
+			: m['agents.Update Confirm Upgrade']({ agentId: updateConfirmAgent, version: updateConfirmVersion || '-' })
+	);
 
 	onMount(() => {
 		fetchTokens();
@@ -320,6 +345,53 @@
 		}
 	}
 
+	// --- Agent update / rollback ---
+	function askAgentUpdate(agentId: string, kind: 'update' | 'rollback', version: string) {
+		updateConfirmAgent = agentId;
+		updateConfirmKind = kind;
+		updateConfirmVersion = version;
+		updateConfirmOpen = true;
+	}
+
+	async function confirmAgentUpdate() {
+		const agentId = updateConfirmAgent;
+		const kind = updateConfirmKind;
+		try {
+			await api.post(`/agents/${encodeURIComponent(agentId)}/${kind === 'rollback' ? 'rollback' : 'update'}`, {});
+			addToast('success', m['agents.Update Enqueued']({
+				action: kind === 'rollback' ? m['agents.Rollback']() : m['agents.Upgrade'](),
+				agentId
+			}));
+			fetchCommands();
+			fetchFleetStatus();
+		} catch (err: unknown) {
+			addToast('error', getErrorMessage(err));
+		}
+	}
+
+	function hasCommand(st: FleetStatus | undefined, command: string): boolean {
+		if (!st?.supported_commands) return false;
+		return st.supported_commands.split(',').map((s) => s.trim()).includes(command);
+	}
+
+	function versionStateLabel(state?: string): string {
+		switch (state) {
+			case 'current': return m['agents.Version State current']();
+			case 'outdated': return m['agents.Version State outdated']();
+			case 'ahead': return m['agents.Version State ahead']();
+			default: return m['agents.Version State unknown']();
+		}
+	}
+
+	function versionStateClass(state?: string): string {
+		switch (state) {
+			case 'current': return 'bg-success/10 text-success';
+			case 'outdated': return 'bg-warning/10 text-warning';
+			case 'ahead': return 'bg-accent/10 text-accent';
+			default: return 'bg-surface text-text-muted border border-border';
+		}
+	}
+
 	// --- Helpers ---
 	function timeAgo(iso?: string | null): string {
 		if (!iso) return '-';
@@ -404,7 +476,18 @@
 			label: m['agents.Fleet Version'](),
 			render: (row: Record<string, unknown>) => {
 				const st = fleetStatus[row.agent_id as string];
-				return html`<span class="text-xs font-mono ${st?.version ? 'text-text' : 'text-text-muted'}">${st?.version || '-'}</span>`;
+				if (!st || (!st.version_normalized && !st.version)) {
+					return html`<span class="text-text-muted">-</span>`;
+				}
+				const version = st.version_normalized || st.version;
+				const belowMin = st.min_version_ok === false;
+				const tip = escapeAttr(st.update_reason || '');
+				return html`<span class="inline-flex items-center gap-1.5 flex-wrap">
+					<span class="text-xs font-mono text-text" title="${tip}">${version}</span>
+					<span class="text-[10px] px-1.5 py-0.5 rounded-full ${versionStateClass(st.version_state)}">${versionStateLabel(st.version_state)}</span>
+					<span class="text-[10px] px-1.5 py-0.5 rounded-full ${belowMin ? 'bg-error/10 text-error' : 'hidden'}">${m['agents.Update Below Min']()}</span>
+					<span class="text-[10px] px-1.5 py-0.5 rounded-full ${st.update_in_flight ? 'bg-accent/10 text-accent' : 'hidden'}">${m['agents.Update In Progress']()}</span>
+				</span>`;
 			}
 		},
 			{
@@ -540,6 +623,7 @@
 	</div>
 
 	<FleetCompatibilityPanel />
+	<AgentUpdatePanel onchanged={fetchFleetStatus} />
 
 	<!-- Error -->
 	{#if error}
@@ -573,6 +657,7 @@
 							{const token = $derived(tokens.find((t) => t.id === row.id))}
 							{#if token}
 								{const isRevoked = $derived(!!token.revoked_at)}
+								{const st = $derived(fleetStatus[String(token.agent_id)])}
 								{#if !isRevoked}
 									<div class="flex items-center gap-1.5 flex-wrap">
 										<button
@@ -593,6 +678,21 @@
 												onclick={() => sendOpsCommand(String(token.agent_id), 'restart')}
 												class="text-xs px-2 py-1 rounded text-warning hover:bg-warning/10 transition-colors"
 											>{m['agents.Restart']()}</button>
+											{#if st?.update_capable && hasCommand(st, 'agent-update')}
+												<button
+													onclick={() => askAgentUpdate(String(token.agent_id), 'update', st?.version_normalized || st?.version || '')}
+													disabled={st?.update_in_flight}
+													class="text-xs px-2 py-1 rounded text-primary hover:bg-primary/10 transition-colors disabled:opacity-40"
+													title={st?.update_reason || ''}
+												>{m['agents.Upgrade']()}</button>
+											{/if}
+											{#if st?.update_capable && hasCommand(st, 'agent-rollback')}
+												<button
+													onclick={() => askAgentUpdate(String(token.agent_id), 'rollback', '')}
+													disabled={st?.update_in_flight}
+													class="text-xs px-2 py-1 rounded text-text-muted hover:bg-surface-2 transition-colors disabled:opacity-40"
+												>{m['agents.Rollback']()}</button>
+											{/if}
 										{/if}
 										<button
 											onclick={() => openRevoke(token)}
@@ -817,6 +917,17 @@
 	confirmVariant="danger"
 	onConfirm={() => { enqueueOps(opsConfirmAgent, opsConfirmCommand); }}
 	onCancel={() => { opsConfirmAgent = ''; opsConfirmCommand = ''; }}
+/>
+
+<!-- Agent update / rollback confirm -->
+<ConfirmDialog
+	bind:open={updateConfirmOpen}
+	title={m['agents.Update Confirm Title']()}
+	message={updateConfirmMessage}
+	confirmLabel={m['common.Confirm']()}
+	confirmVariant="danger"
+	onConfirm={confirmAgentUpdate}
+	onCancel={() => { updateConfirmAgent = ''; }}
 />
 
 <!-- Trigger Scan Modal -->

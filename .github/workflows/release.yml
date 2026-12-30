@@ -46,7 +46,7 @@ jobs:
           path: web/dist
 
   release:
-    needs: build-frontend
+    needs: [build-frontend, agent-baseline]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -101,22 +101,29 @@ jobs:
         with:
           name: frontend-dist
           path: web/dist
+      - name: Download signed agent baseline
+        uses: actions/download-artifact@v8
+        with:
+          name: agent-baseline
+          path: .
       - name: Build binary
         env:
           CGO_ENABLED: '0'
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
           BUILD_TAGS: ${{ matrix.tags }}
-        # Inject the git tag (e.g. v0.1.0) as the version string. The -full
-        # variant appends its suffix to the artifact name.
+        # Inject the git tag (e.g. v0.1.0) as the version string and the
+        # release manifest public key. The -full variant appends its suffix
+        # to the artifact name.
         run: |
           VERSION=${GITHUB_REF_NAME}
+          AGENT_PUBLIC_KEY="$(cat baseline-public-key.txt)"
           SUFFIX=""
           EXT=""
           TAG_ARGS=()
           if [ -n "${BUILD_TAGS}" ]; then SUFFIX="-full"; TAG_ARGS=(-tags "${BUILD_TAGS}"); fi
           if [ "${GOOS}" = "windows" ]; then EXT=".exe"; fi
-          go build "${TAG_ARGS[@]}" -ldflags "-s -w -X mibee-steward/internal/version.Version=${VERSION}" \
+          go build "${TAG_ARGS[@]}" -ldflags "-s -w -X mibee-steward/internal/version.Version=${VERSION} -X mibee-steward/internal/agentupdate.BuiltinPublicKey=${AGENT_PUBLIC_KEY}" \
             -o mibee-steward-${GOOS}-${GOARCH}${SUFFIX}${EXT} ./cmd/server/
       - name: Verify version (linux amd64 only)
         # windows/darwin binaries are cross-compiled for other platforms —
@@ -164,6 +171,7 @@ jobs:
   # locally via `make build-linux-arm` (docs/{zh,en}/openwrt.md).
   # Self-contained (the Makefile builds the frontend itself).
   openwrt:
+    needs: agent-baseline
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -177,10 +185,15 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Download signed agent baseline
+        uses: actions/download-artifact@v8
+        with:
+          name: agent-baseline
+          path: .
       - name: Build all three router package forms (center)
         run: |
           (cd web && npm ci)
-          make package-openwrt package-openwrt-ipk package-openwrt-apk
+          make AGENT_MANIFEST_PUBLIC_KEY="$(cat baseline-public-key.txt)" package-openwrt package-openwrt-ipk package-openwrt-apk
           ls -la bin/
           (cd bin && sha256sum *.tar.gz *.ipk *.apk > SHA256SUMS.openwrt)
       - uses: actions/upload-artifact@v7
@@ -270,6 +283,77 @@ jobs:
             mibee-agent_*_arm64.apk
             SHA256SUMS.agent-rs
 
+  # Signed agent release baseline embedded into center binaries: compress
+  # the Rust agent binaries, generate the manifest and sign it with the
+  # release Ed25519 key. The derived public key rides along for the center
+  # builds (-X mibee-steward/internal/agentupdate.BuiltinPublicKey).
+  agent-baseline:
+    needs: agent-rs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Download agent binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: agent-rs-binaries
+      - name: Build compressed artifacts, manifest and signature
+        env:
+          MIBEE_AGENT_MANIFEST_SIGNING_KEY: ${{ secrets.MIBEE_AGENT_MANIFEST_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MIBEE_AGENT_MANIFEST_SIGNING_KEY}" ]; then
+            echo "::error::MIBEE_AGENT_MANIFEST_SIGNING_KEY secret is required to sign the agent baseline"
+            exit 1
+          fi
+          mkdir -p internal/agentupdate/baseline/artifacts
+          rm -f internal/agentupdate/baseline/manifest.json
+          for PAIR in "amd64:mibee-agent-linux-amd64" "arm64:mibee-agent-linux-arm64" "arm:mibee-agent-linux-armv7"; do
+            ARCH="${PAIR%%:*}"
+            SRC="${PAIR#*:}"
+            OUT="mibee-agent-linux-${ARCH}.gz"
+            gzip -n -9 -c "${SRC}" > "internal/agentupdate/baseline/artifacts/${OUT}"
+          done
+          python3 - <<'PY'
+          import datetime, hashlib, json, os, pathlib
+          version = os.environ["GITHUB_REF_NAME"]
+          artifacts = []
+          for arch in ("amd64", "arm64", "arm"):
+              filename = f"mibee-agent-linux-{arch}.gz"
+              data = pathlib.Path("internal/agentupdate/baseline/artifacts", filename).read_bytes()
+              artifacts.append({
+                  "os": "linux",
+                  "arch": arch,
+                  "filename": filename,
+                  "sha256": hashlib.sha256(data).hexdigest(),
+                  "size": len(data),
+                  "compression": "gzip",
+              })
+          manifest = {
+              "schema": 1,
+              "version": version,
+              "released_at": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+              "notes": f"MiBee Steward {version} agent release",
+              "artifacts": artifacts,
+          }
+          pathlib.Path("agent-manifest.raw.json").write_text(json.dumps(manifest, indent=2) + "\n")
+          PY
+          go run ./cmd/agent-manifest-sign -in agent-manifest.raw.json -out internal/agentupdate/baseline/manifest.json
+          go run ./cmd/agent-manifest-sign -print-public-key > baseline-public-key.txt
+          echo "Signed agent baseline for ${GITHUB_REF_NAME}"
+          ls -la internal/agentupdate/baseline internal/agentupdate/baseline/artifacts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agent-baseline
+          path: |
+            internal/agentupdate/baseline/**
+            baseline-public-key.txt
+            agent-manifest.raw.json
+
   # deb/rpm packages (#620): center + agent, amd64/arm64/arm(v7), both
   # formats via the nfpm recipes (deploy/nfpm/, `make package-deb` etc.).
   # Reuses the release job's binaries (default variant only — the -full
@@ -303,15 +387,21 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: agent-rs-binaries
+      - name: Download signed agent baseline
+        uses: actions/download-artifact@v8
+        with:
+          name: agent-baseline
+          path: .
       - name: Package (3 arches x deb/rpm x center+agent)
         run: |
           ls -la
           (cd web && npm ci)
+          AGENT_PUBKEY="$(cat baseline-public-key.txt)"
           for A in amd64 arm64 arm; do
             if [ "$A" = arm ]; then
               # No prebuilt arm center binary: the stage target builds it
               # (GOARCH/GOARM are set inside the Makefile recipe).
-              make GOARCH=arm package-deb package-rpm
+              make GOARCH=arm AGENT_MANIFEST_PUBLIC_KEY="${AGENT_PUBKEY}" package-deb package-rpm
             else
               make GOARCH=$A CENTER_BIN="$PWD/mibee-steward-linux-$A" package-deb package-rpm
             fi
@@ -519,6 +609,7 @@ jobs:
   # pipelines (same fnpack pin + rename convention). arm64 + amd64 matrix;
   # fully self-contained (builds the SPA itself like the deb/rpm job).
   fnos-fpk:
+    needs: agent-baseline
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -563,8 +654,13 @@ jobs:
       - name: Resolve fpk version (strip leading v)
         id: ver
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - name: Download signed agent baseline
+        uses: actions/download-artifact@v8
+        with:
+          name: agent-baseline
+          path: .
       - name: Build native project (arch ${{ matrix.arch }})
-        run: FNOS_ARCH=${{ matrix.arch }} bash deploy/fnos/build.sh ${{ steps.ver.outputs.version }}
+        run: FNOS_ARCH=${{ matrix.arch }} AGENT_MANIFEST_PUBLIC_KEY="$(cat baseline-public-key.txt)" bash deploy/fnos/build.sh ${{ steps.ver.outputs.version }}
       - name: Pack .fpk
         run: |
           # fnpack writes the .fpk to the CWD under the appname — plain
@@ -626,6 +722,13 @@ jobs:
         with:
           pattern: fnos-fpk-*
           merge-multiple: true
+      - name: Download signed agent baseline
+        uses: actions/download-artifact@v8
+        with:
+          name: agent-baseline
+          path: agent-baseline
+      - name: Stage signed agent manifest envelope
+        run: cp agent-baseline/internal/agentupdate/baseline/manifest.json agent-manifest.json
       # Center-binary checksums (#502): flat names only, same rule as the
       # agent's SHA256SUMS (#491) — release assets download into one
       # directory, so any path prefix would break `sha256sum -c`.
@@ -658,6 +761,7 @@ jobs:
             mibee-agent-linux-amd64
             mibee-agent-linux-arm64
             mibee-agent-linux-armv7
+            agent-manifest.json
             mibee-steward-openwrt-arm64-*.tar.gz
             mibee-steward_*_arm64.ipk
             mibee-steward_*_arm64.apk

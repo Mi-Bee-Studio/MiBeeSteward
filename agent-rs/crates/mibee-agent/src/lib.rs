@@ -15,6 +15,7 @@ pub mod gateway;
 pub mod hostnet;
 pub mod prober;
 pub mod selfnet;
+pub mod selfupdate;
 pub mod tls_provider;
 pub mod tracer;
 pub mod vault;
@@ -61,6 +62,12 @@ mod tests {
                 // #746/#749: no sample yet, unknown offset — both omit.
                 hostnet: None,
                 clock_offset_ms: 0.0,
+                // version-management metadata: empty/false omits like old agents.
+                os: String::new(),
+                arch: String::new(),
+                install_mode: String::new(),
+                update_capable: false,
+                update_reason: String::new(),
             }),
             hosts: Some(vec![ReportedHost {
                 ip: "192.0.2.5".into(),
@@ -90,6 +97,7 @@ mod tests {
         for absent in [
             "network_name", "origin", "rtt_ms", "uptime_sec", "open_ports",
             "detected_services", "snmp", "prometheus_url", "go_version",
+            "os", "arch", "install_mode", "update_capable", "update_reason",
         ] {
             assert!(j.get(absent).is_none() || j[absent].is_null(), "{absent} should be omitted");
         }

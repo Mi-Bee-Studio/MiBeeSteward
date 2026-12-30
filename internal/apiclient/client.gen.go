@@ -22,19 +22,25 @@ import (
 
 // Defines values for AgentCommandCommand.
 const (
-	AgentCommandCommandConfigReload AgentCommandCommand = "config-reload"
-	AgentCommandCommandEgress       AgentCommandCommand = "egress"
-	AgentCommandCommandGatewayProbe AgentCommandCommand = "gateway_probe"
-	AgentCommandCommandLogsTail     AgentCommandCommand = "logs-tail"
-	AgentCommandCommandProbe        AgentCommandCommand = "probe"
-	AgentCommandCommandRestart      AgentCommandCommand = "restart"
-	AgentCommandCommandScan         AgentCommandCommand = "scan"
-	AgentCommandCommandWake         AgentCommandCommand = "wake"
+	AgentCommandCommandAgentRollback AgentCommandCommand = "agent-rollback"
+	AgentCommandCommandAgentUpdate   AgentCommandCommand = "agent-update"
+	AgentCommandCommandConfigReload  AgentCommandCommand = "config-reload"
+	AgentCommandCommandEgress        AgentCommandCommand = "egress"
+	AgentCommandCommandGatewayProbe  AgentCommandCommand = "gateway_probe"
+	AgentCommandCommandLogsTail      AgentCommandCommand = "logs-tail"
+	AgentCommandCommandProbe         AgentCommandCommand = "probe"
+	AgentCommandCommandRestart       AgentCommandCommand = "restart"
+	AgentCommandCommandScan          AgentCommandCommand = "scan"
+	AgentCommandCommandWake          AgentCommandCommand = "wake"
 )
 
 // Valid indicates whether the value is a known member of the AgentCommandCommand enum.
 func (e AgentCommandCommand) Valid() bool {
 	switch e {
+	case AgentCommandCommandAgentRollback:
+		return true
+	case AgentCommandCommandAgentUpdate:
+		return true
 	case AgentCommandCommandConfigReload:
 		return true
 	case AgentCommandCommandEgress:
@@ -155,6 +161,27 @@ func (e AgentPathSampleTrigger) Valid() bool {
 	case AgentPathSampleTriggerFailure:
 		return true
 	case AgentPathSampleTriggerManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentUpdateManifestStateSource.
+const (
+	AgentUpdateManifestStateSourceCache    AgentUpdateManifestStateSource = "cache"
+	AgentUpdateManifestStateSourceEmbedded AgentUpdateManifestStateSource = "embedded"
+	AgentUpdateManifestStateSourceUpstream AgentUpdateManifestStateSource = "upstream"
+)
+
+// Valid indicates whether the value is a known member of the AgentUpdateManifestStateSource enum.
+func (e AgentUpdateManifestStateSource) Valid() bool {
+	switch e {
+	case AgentUpdateManifestStateSourceCache:
+		return true
+	case AgentUpdateManifestStateSourceEmbedded:
+		return true
+	case AgentUpdateManifestStateSourceUpstream:
 		return true
 	default:
 		return false
@@ -430,46 +457,46 @@ func (e DeviceStatus) Valid() bool {
 
 // Defines values for DeviceType.
 const (
-	Camera   DeviceType = "camera"
-	Embedded DeviceType = "embedded"
-	Firewall DeviceType = "firewall"
-	Iot      DeviceType = "iot"
-	Nas      DeviceType = "nas"
-	Other    DeviceType = "other"
-	Pc       DeviceType = "pc"
-	Phone    DeviceType = "phone"
-	Printer  DeviceType = "printer"
-	Router   DeviceType = "router"
-	Server   DeviceType = "server"
-	Switch   DeviceType = "switch"
+	DeviceTypeCamera   DeviceType = "camera"
+	DeviceTypeEmbedded DeviceType = "embedded"
+	DeviceTypeFirewall DeviceType = "firewall"
+	DeviceTypeIot      DeviceType = "iot"
+	DeviceTypeNas      DeviceType = "nas"
+	DeviceTypeOther    DeviceType = "other"
+	DeviceTypePc       DeviceType = "pc"
+	DeviceTypePhone    DeviceType = "phone"
+	DeviceTypePrinter  DeviceType = "printer"
+	DeviceTypeRouter   DeviceType = "router"
+	DeviceTypeServer   DeviceType = "server"
+	DeviceTypeSwitch   DeviceType = "switch"
 )
 
 // Valid indicates whether the value is a known member of the DeviceType enum.
 func (e DeviceType) Valid() bool {
 	switch e {
-	case Camera:
+	case DeviceTypeCamera:
 		return true
-	case Embedded:
+	case DeviceTypeEmbedded:
 		return true
-	case Firewall:
+	case DeviceTypeFirewall:
 		return true
-	case Iot:
+	case DeviceTypeIot:
 		return true
-	case Nas:
+	case DeviceTypeNas:
 		return true
-	case Other:
+	case DeviceTypeOther:
 		return true
-	case Pc:
+	case DeviceTypePc:
 		return true
-	case Phone:
+	case DeviceTypePhone:
 		return true
-	case Printer:
+	case DeviceTypePrinter:
 		return true
-	case Router:
+	case DeviceTypeRouter:
 		return true
-	case Server:
+	case DeviceTypeServer:
 		return true
-	case Switch:
+	case DeviceTypeSwitch:
 		return true
 	default:
 		return false
@@ -767,6 +794,30 @@ func (e ExplainDiagnosisRequestLocale) Valid() bool {
 	case En:
 		return true
 	case Zh:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FleetAgentStatusVersionState.
+const (
+	FleetAgentStatusVersionStateAhead    FleetAgentStatusVersionState = "ahead"
+	FleetAgentStatusVersionStateCurrent  FleetAgentStatusVersionState = "current"
+	FleetAgentStatusVersionStateOutdated FleetAgentStatusVersionState = "outdated"
+	FleetAgentStatusVersionStateUnknown  FleetAgentStatusVersionState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the FleetAgentStatusVersionState enum.
+func (e FleetAgentStatusVersionState) Valid() bool {
+	switch e {
+	case FleetAgentStatusVersionStateAhead:
+		return true
+	case FleetAgentStatusVersionStateCurrent:
+		return true
+	case FleetAgentStatusVersionStateOutdated:
+		return true
+	case FleetAgentStatusVersionStateUnknown:
 		return true
 	default:
 		return false
@@ -2222,6 +2273,48 @@ func (e WakeStatusSenderKind) Valid() bool {
 	}
 }
 
+// Defines values for GetAgentsUpdateArtifactsOsArchParamsOs.
+const (
+	Darwin  GetAgentsUpdateArtifactsOsArchParamsOs = "darwin"
+	Linux   GetAgentsUpdateArtifactsOsArchParamsOs = "linux"
+	Windows GetAgentsUpdateArtifactsOsArchParamsOs = "windows"
+)
+
+// Valid indicates whether the value is a known member of the GetAgentsUpdateArtifactsOsArchParamsOs enum.
+func (e GetAgentsUpdateArtifactsOsArchParamsOs) Valid() bool {
+	switch e {
+	case Darwin:
+		return true
+	case Linux:
+		return true
+	case Windows:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetAgentsUpdateArtifactsOsArchParamsArch.
+const (
+	Amd64 GetAgentsUpdateArtifactsOsArchParamsArch = "amd64"
+	Arm   GetAgentsUpdateArtifactsOsArchParamsArch = "arm"
+	Arm64 GetAgentsUpdateArtifactsOsArchParamsArch = "arm64"
+)
+
+// Valid indicates whether the value is a known member of the GetAgentsUpdateArtifactsOsArchParamsArch enum.
+func (e GetAgentsUpdateArtifactsOsArchParamsArch) Valid() bool {
+	switch e {
+	case Amd64:
+		return true
+	case Arm:
+		return true
+	case Arm64:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetAuditLogsExportParamsFormat.
 const (
 	GetAuditLogsExportParamsFormatCsv  GetAuditLogsExportParamsFormat = "csv"
@@ -3008,6 +3101,49 @@ type AgentToken struct {
 type AgentTokenList struct {
 	Tokens *[]AgentToken `json:"tokens,omitempty"`
 	Total  *int          `json:"total,omitempty"`
+}
+
+// AgentUpdateManifestState defines model for AgentUpdateManifestState.
+type AgentUpdateManifestState struct {
+	Available  bool                            `json:"available"`
+	Error      *string                         `json:"error,omitempty"`
+	Notes      *string                         `json:"notes,omitempty"`
+	Platforms  *[]string                       `json:"platforms,omitempty"`
+	ReleasedAt *string                         `json:"released_at,omitempty"`
+	Source     *AgentUpdateManifestStateSource `json:"source,omitempty"`
+	Version    *string                         `json:"version,omitempty"`
+}
+
+// AgentUpdateManifestStateSource defines model for AgentUpdateManifestState.Source.
+type AgentUpdateManifestStateSource string
+
+// AgentUpdateOverview defines model for AgentUpdateOverview.
+type AgentUpdateOverview struct {
+	Manifest                AgentUpdateManifestState   `json:"manifest"`
+	OfflineThresholdMinutes int                        `json:"offline_threshold_minutes"`
+	Policy                  AgentUpdatePolicy          `json:"policy"`
+	Reconciler              AgentUpdateReconcilerState `json:"reconciler"`
+	RemoteOpsEnabled        bool                       `json:"remote_ops_enabled"`
+}
+
+// AgentUpdatePolicy defines model for AgentUpdatePolicy.
+type AgentUpdatePolicy struct {
+	AutoConverge *bool `json:"auto_converge,omitempty"`
+	BatchSize    *int  `json:"batch_size,omitempty"`
+
+	// DesiredVersion Canonical semantic version (vX.Y.Z); must match the active signed manifest when set
+	DesiredVersion *string `json:"desired_version,omitempty"`
+
+	// MinAgentVersion Commands/updates below this version are gated; empty disables
+	MinAgentVersion *string `json:"min_agent_version,omitempty"`
+}
+
+// AgentUpdateReconcilerState defines model for AgentUpdateReconcilerState.
+type AgentUpdateReconcilerState struct {
+	InFlight   *int    `json:"in_flight,omitempty"`
+	LastError  *string `json:"last_error,omitempty"`
+	LastQueued *int    `json:"last_queued,omitempty"`
+	LastRunAt  *string `json:"last_run_at,omitempty"`
 }
 
 // ArchiveItem defines model for ArchiveItem.
@@ -3827,6 +3963,45 @@ type ExporterCandidate struct {
 
 	// Url Detected URL
 	Url *string `json:"url,omitempty"`
+}
+
+// FleetAgentStatus defines model for FleetAgentStatus.
+type FleetAgentStatus struct {
+	AgentId            string                       `json:"agent_id"`
+	Arch               *string                      `json:"arch,omitempty"`
+	ClockOffsetSeconds *float32                     `json:"clock_offset_seconds,omitempty"`
+	FingerprintRev     *string                      `json:"fingerprint_rev,omitempty"`
+	GoVersion          *string                      `json:"go_version,omitempty"`
+	Hostname           *string                      `json:"hostname,omitempty"`
+	InstallMode        *string                      `json:"install_mode,omitempty"`
+	LastReportAt       time.Time                    `json:"last_report_at"`
+	LastSourceIp       *string                      `json:"last_source_ip,omitempty"`
+	MinVersionOk       bool                         `json:"min_version_ok"`
+	Os                 *string                      `json:"os,omitempty"`
+	ScansTotal         *int                         `json:"scans_total,omitempty"`
+	SntpOffsetMs       *float32                     `json:"sntp_offset_ms,omitempty"`
+	SupportedCommands  *string                      `json:"supported_commands,omitempty"`
+	SupportedModules   *string                      `json:"supported_modules,omitempty"`
+	UpdateCapable      bool                         `json:"update_capable"`
+	UpdateInFlight     bool                         `json:"update_in_flight"`
+	UpdateReason       *string                      `json:"update_reason,omitempty"`
+	UptimeSeconds      *int                         `json:"uptime_seconds,omitempty"`
+	Version            string                       `json:"version"`
+	VersionNormalized  string                       `json:"version_normalized"`
+	VersionState       FleetAgentStatusVersionState `json:"version_state"`
+}
+
+// FleetAgentStatusVersionState defines model for FleetAgentStatus.VersionState.
+type FleetAgentStatusVersionState string
+
+// FleetStatusEnvelope defines model for FleetStatusEnvelope.
+type FleetStatusEnvelope struct {
+	Agents           []FleetAgentStatus         `json:"agents"`
+	Manifest         AgentUpdateManifestState   `json:"manifest"`
+	Policy           AgentUpdatePolicy          `json:"policy"`
+	Reconciler       AgentUpdateReconcilerState `json:"reconciler"`
+	RemoteOpsEnabled bool                       `json:"remote_ops_enabled"`
+	Total            int                        `json:"total"`
 }
 
 // HeartbeatConfig One heartbeat probe row. NOTE enabled is 0/1 on the wire (SQLite INTEGER column), not a JSON boolean.
@@ -5666,6 +5841,12 @@ type PutAgentsTokensIdNetworksJSONBody struct {
 	NetworkIds []int64 `json:"network_ids"`
 }
 
+// GetAgentsUpdateArtifactsOsArchParamsOs defines parameters for GetAgentsUpdateArtifactsOsArch.
+type GetAgentsUpdateArtifactsOsArchParamsOs string
+
+// GetAgentsUpdateArtifactsOsArchParamsArch defines parameters for GetAgentsUpdateArtifactsOsArch.
+type GetAgentsUpdateArtifactsOsArchParamsArch string
+
 // GetArchiveParams defines parameters for GetArchive.
 type GetArchiveParams struct {
 	// Limit Page size (absent/0 → endpoint default; malformed or negative → 400; over-max clamps)
@@ -6366,6 +6547,9 @@ type PostAgentsPathReportJSONRequestBody PostAgentsPathReportJSONBody
 
 // PutAgentsTokensIdNetworksJSONRequestBody defines body for PutAgentsTokensIdNetworks for application/json ContentType.
 type PutAgentsTokensIdNetworksJSONRequestBody PutAgentsTokensIdNetworksJSONBody
+
+// PutAgentsUpdatePolicyJSONRequestBody defines body for PutAgentsUpdatePolicy for application/json ContentType.
+type PutAgentsUpdatePolicyJSONRequestBody = AgentUpdatePolicy
 
 // PostAuth2faVerifyJSONRequestBody defines body for PostAuth2faVerify for application/json ContentType.
 type PostAuth2faVerifyJSONRequestBody PostAuth2faVerifyJSONBody
@@ -7071,7 +7255,7 @@ type ClientInterface interface {
 	// Corresponds with POST /agents/report (the `PostAgentsReport` operationId).
 	PostAgentsReport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetAgentsStatus Fleet telemetry (version, clock offset, last report)
+	// GetAgentsStatus Fleet telemetry (version, clock offset, last report) + update policy/manifest state
 	//
 	// Corresponds with GET /agents/status (the `GetAgentsStatus` operationId).
 	GetAgentsStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7119,10 +7303,46 @@ type ClientInterface interface {
 	// Corresponds with POST /agents/tokens/{id}/revoke (the `PostAgentsTokensIdRevoke` operationId).
 	PostAgentsTokensIdRevoke(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostAgentsAgentIdCommands Enqueue a command (scan/probe/restart/config-reload/logs-tail)
+	// GetAgentsUpdateArtifactsOsArch [agent] Download the signed-manifest agent artifact for os/arch
+	//
+	// Streams the compressed agent binary named by the center's active signed manifest. X-Agent-SHA256 and X-Agent-Compression carry the expected digest/compression for client-side re-verification.
+	//
+	// Corresponds with GET /agents/update/artifacts/{os}/{arch} (the `GetAgentsUpdateArtifactsOsArch` operationId).
+	GetAgentsUpdateArtifactsOsArch(ctx context.Context, os GetAgentsUpdateArtifactsOsArchParamsOs, arch GetAgentsUpdateArtifactsOsArchParamsArch, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAgentsUpdatePolicy Effective agent update policy, signed manifest availability and reconciler state
+	//
+	// Corresponds with GET /agents/update/policy (the `GetAgentsUpdatePolicy` operationId).
+	GetAgentsUpdatePolicy(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutAgentsUpdatePolicyWithBody Update desired/minimum agent versions, batch size and auto-convergence
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /agents/update/policy (the `PutAgentsUpdatePolicy` operationId).
+	PutAgentsUpdatePolicyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutAgentsUpdatePolicy Update desired/minimum agent versions, batch size and auto-convergence
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /agents/update/policy (the `PutAgentsUpdatePolicy` operationId).
+	PutAgentsUpdatePolicy(ctx context.Context, body PutAgentsUpdatePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostAgentsAgentIdCommands Enqueue a command (scan/probe/restart/config-reload/logs-tail); agent-update/rollback use their dedicated endpoints
 	//
 	// Corresponds with POST /agents/{agentId}/commands (the `PostAgentsAgentIdCommands` operationId).
 	PostAgentsAgentIdCommands(ctx context.Context, agentId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostAgentsAgentIdRollback Enqueue a rollback to the agent's locally retained previous binary + DB backup
+	//
+	// Corresponds with POST /agents/{agentId}/rollback (the `PostAgentsAgentIdRollback` operationId).
+	PostAgentsAgentIdRollback(ctx context.Context, agentId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostAgentsAgentIdUpdate Enqueue a signed-manifest update for one writable agent
+	//
+	// Corresponds with POST /agents/{agentId}/update (the `PostAgentsAgentIdUpdate` operationId).
+	PostAgentsAgentIdUpdate(ctx context.Context, agentId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetArchive Archived-device page, newest first (#666)
 	//
@@ -8715,7 +8935,7 @@ func (c *Client) PostAgentsReport(ctx context.Context, reqEditors ...RequestEdit
 	return c.Client.Do(req)
 }
 
-// GetAgentsStatus Fleet telemetry (version, clock offset, last report)
+// GetAgentsStatus Fleet telemetry (version, clock offset, last report) + update policy/manifest state
 //
 // Corresponds with GET /agents/status (the `GetAgentsStatus` operationId).
 func (c *Client) GetAgentsStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8843,11 +9063,107 @@ func (c *Client) PostAgentsTokensIdRevoke(ctx context.Context, id Id, reqEditors
 	return c.Client.Do(req)
 }
 
-// PostAgentsAgentIdCommands Enqueue a command (scan/probe/restart/config-reload/logs-tail)
+// GetAgentsUpdateArtifactsOsArch [agent] Download the signed-manifest agent artifact for os/arch
+//
+// Streams the compressed agent binary named by the center's active signed manifest. X-Agent-SHA256 and X-Agent-Compression carry the expected digest/compression for client-side re-verification.
+//
+// Corresponds with GET /agents/update/artifacts/{os}/{arch} (the `GetAgentsUpdateArtifactsOsArch` operationId).
+func (c *Client) GetAgentsUpdateArtifactsOsArch(ctx context.Context, os GetAgentsUpdateArtifactsOsArchParamsOs, arch GetAgentsUpdateArtifactsOsArchParamsArch, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAgentsUpdateArtifactsOsArchRequest(c.Server, os, arch)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAgentsUpdatePolicy Effective agent update policy, signed manifest availability and reconciler state
+//
+// Corresponds with GET /agents/update/policy (the `GetAgentsUpdatePolicy` operationId).
+func (c *Client) GetAgentsUpdatePolicy(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAgentsUpdatePolicyRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutAgentsUpdatePolicyWithBody Update desired/minimum agent versions, batch size and auto-convergence
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /agents/update/policy (the `PutAgentsUpdatePolicy` operationId).
+func (c *Client) PutAgentsUpdatePolicyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutAgentsUpdatePolicyRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutAgentsUpdatePolicy Update desired/minimum agent versions, batch size and auto-convergence
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /agents/update/policy (the `PutAgentsUpdatePolicy` operationId).
+func (c *Client) PutAgentsUpdatePolicy(ctx context.Context, body PutAgentsUpdatePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutAgentsUpdatePolicyRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostAgentsAgentIdCommands Enqueue a command (scan/probe/restart/config-reload/logs-tail); agent-update/rollback use their dedicated endpoints
 //
 // Corresponds with POST /agents/{agentId}/commands (the `PostAgentsAgentIdCommands` operationId).
 func (c *Client) PostAgentsAgentIdCommands(ctx context.Context, agentId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostAgentsAgentIdCommandsRequest(c.Server, agentId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostAgentsAgentIdRollback Enqueue a rollback to the agent's locally retained previous binary + DB backup
+//
+// Corresponds with POST /agents/{agentId}/rollback (the `PostAgentsAgentIdRollback` operationId).
+func (c *Client) PostAgentsAgentIdRollback(ctx context.Context, agentId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostAgentsAgentIdRollbackRequest(c.Server, agentId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostAgentsAgentIdUpdate Enqueue a signed-manifest update for one writable agent
+//
+// Corresponds with POST /agents/{agentId}/update (the `PostAgentsAgentIdUpdate` operationId).
+func (c *Client) PostAgentsAgentIdUpdate(ctx context.Context, agentId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostAgentsAgentIdUpdateRequest(c.Server, agentId)
 	if err != nil {
 		return nil, err
 	}
@@ -13314,6 +13630,114 @@ func NewPostAgentsTokensIdRevokeRequest(server string, id Id) (*http.Request, er
 	return req, nil
 }
 
+// NewGetAgentsUpdateArtifactsOsArchRequest constructs an http.Request for the GetAgentsUpdateArtifactsOsArch method
+func NewGetAgentsUpdateArtifactsOsArchRequest(server string, os GetAgentsUpdateArtifactsOsArchParamsOs, arch GetAgentsUpdateArtifactsOsArchParamsArch) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "os", os, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "arch", arch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/agents/update/artifacts/%s/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetAgentsUpdatePolicyRequest constructs an http.Request for the GetAgentsUpdatePolicy method
+func NewGetAgentsUpdatePolicyRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/agents/update/policy")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutAgentsUpdatePolicyRequest calls the generic PutAgentsUpdatePolicy builder with application/json body
+func NewPutAgentsUpdatePolicyRequest(server string, body PutAgentsUpdatePolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutAgentsUpdatePolicyRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPutAgentsUpdatePolicyRequestWithBody constructs an http.Request for the PutAgentsUpdatePolicy method, with any body, and a specified content type
+func NewPutAgentsUpdatePolicyRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/agents/update/policy")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPostAgentsAgentIdCommandsRequest constructs an http.Request for the PostAgentsAgentIdCommands method
 func NewPostAgentsAgentIdCommandsRequest(server string, agentId string) (*http.Request, error) {
 	var err error
@@ -13331,6 +13755,74 @@ func NewPostAgentsAgentIdCommandsRequest(server string, agentId string) (*http.R
 	}
 
 	operationPath := fmt.Sprintf("/agents/%s/commands", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostAgentsAgentIdRollbackRequest constructs an http.Request for the PostAgentsAgentIdRollback method
+func NewPostAgentsAgentIdRollbackRequest(server string, agentId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agentId", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/agents/%s/rollback", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostAgentsAgentIdUpdateRequest constructs an http.Request for the PostAgentsAgentIdUpdate method
+func NewPostAgentsAgentIdUpdateRequest(server string, agentId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agentId", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/agents/%s/update", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -23259,7 +23751,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /agents/report (the `PostAgentsReport` operationId).
 	PostAgentsReportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*PostAgentsReportResponse, error)
 
-	// GetAgentsStatusWithResponse Fleet telemetry (version, clock offset, last report)
+	// GetAgentsStatusWithResponse Fleet telemetry (version, clock offset, last report) + update policy/manifest state
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -23319,12 +23811,56 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /agents/tokens/{id}/revoke (the `PostAgentsTokensIdRevoke` operationId).
 	PostAgentsTokensIdRevokeWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*PostAgentsTokensIdRevokeResponse, error)
 
-	// PostAgentsAgentIdCommandsWithResponse Enqueue a command (scan/probe/restart/config-reload/logs-tail)
+	// GetAgentsUpdateArtifactsOsArchWithResponse [agent] Download the signed-manifest agent artifact for os/arch
+	//
+	// Streams the compressed agent binary named by the center's active signed manifest. X-Agent-SHA256 and X-Agent-Compression carry the expected digest/compression for client-side re-verification.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /agents/update/artifacts/{os}/{arch} (the `GetAgentsUpdateArtifactsOsArch` operationId).
+	GetAgentsUpdateArtifactsOsArchWithResponse(ctx context.Context, os GetAgentsUpdateArtifactsOsArchParamsOs, arch GetAgentsUpdateArtifactsOsArchParamsArch, reqEditors ...RequestEditorFn) (*GetAgentsUpdateArtifactsOsArchResponse, error)
+
+	// GetAgentsUpdatePolicyWithResponse Effective agent update policy, signed manifest availability and reconciler state
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /agents/update/policy (the `GetAgentsUpdatePolicy` operationId).
+	GetAgentsUpdatePolicyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAgentsUpdatePolicyResponse, error)
+
+	// PutAgentsUpdatePolicyWithBodyWithResponse Update desired/minimum agent versions, batch size and auto-convergence
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /agents/update/policy (the `PutAgentsUpdatePolicy` operationId).
+	PutAgentsUpdatePolicyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutAgentsUpdatePolicyResponse, error)
+
+	// PutAgentsUpdatePolicyWithResponse Update desired/minimum agent versions, batch size and auto-convergence
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /agents/update/policy (the `PutAgentsUpdatePolicy` operationId).
+	PutAgentsUpdatePolicyWithResponse(ctx context.Context, body PutAgentsUpdatePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*PutAgentsUpdatePolicyResponse, error)
+
+	// PostAgentsAgentIdCommandsWithResponse Enqueue a command (scan/probe/restart/config-reload/logs-tail); agent-update/rollback use their dedicated endpoints
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /agents/{agentId}/commands (the `PostAgentsAgentIdCommands` operationId).
 	PostAgentsAgentIdCommandsWithResponse(ctx context.Context, agentId string, reqEditors ...RequestEditorFn) (*PostAgentsAgentIdCommandsResponse, error)
+
+	// PostAgentsAgentIdRollbackWithResponse Enqueue a rollback to the agent's locally retained previous binary + DB backup
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /agents/{agentId}/rollback (the `PostAgentsAgentIdRollback` operationId).
+	PostAgentsAgentIdRollbackWithResponse(ctx context.Context, agentId string, reqEditors ...RequestEditorFn) (*PostAgentsAgentIdRollbackResponse, error)
+
+	// PostAgentsAgentIdUpdateWithResponse Enqueue a signed-manifest update for one writable agent
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /agents/{agentId}/update (the `PostAgentsAgentIdUpdate` operationId).
+	PostAgentsAgentIdUpdateWithResponse(ctx context.Context, agentId string, reqEditors ...RequestEditorFn) (*PostAgentsAgentIdUpdateResponse, error)
 
 	// GetArchiveWithResponse Archived-device page, newest first (#666)
 	//
@@ -25467,6 +26003,13 @@ func (r PostAgentsReportResponse) ContentType() string {
 type GetAgentsStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FleetStatusEnvelope
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAgentsStatusResponse) GetJSON200() *FleetStatusEnvelope {
+	return r.JSON200
 }
 
 // GetBody returns the raw response body bytes
@@ -25724,6 +26267,132 @@ func (r PostAgentsTokensIdRevokeResponse) ContentType() string {
 	return ""
 }
 
+// GetAgentsUpdateArtifactsOsArchResponse200Headers the declared response headers of an HTTP 200 response for GetAgentsUpdateArtifactsOsArch
+type GetAgentsUpdateArtifactsOsArchResponse200Headers struct {
+	ContentDisposition *string
+	ContentLength      *int
+	XAgentCompression  *string
+	XAgentSHA256       *string
+}
+
+type GetAgentsUpdateArtifactsOsArchResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetAgentsUpdateArtifactsOsArchResponse200Headers
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAgentsUpdateArtifactsOsArchResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAgentsUpdateArtifactsOsArchResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAgentsUpdateArtifactsOsArchResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAgentsUpdateArtifactsOsArchResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAgentsUpdatePolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AgentUpdateOverview
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAgentsUpdatePolicyResponse) GetJSON200() *AgentUpdateOverview {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAgentsUpdatePolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAgentsUpdatePolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAgentsUpdatePolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAgentsUpdatePolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutAgentsUpdatePolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AgentUpdateOverview
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutAgentsUpdatePolicyResponse) GetJSON200() *AgentUpdateOverview {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r PutAgentsUpdatePolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutAgentsUpdatePolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutAgentsUpdatePolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutAgentsUpdatePolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PostAgentsAgentIdCommandsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -25759,6 +26428,88 @@ func (r PostAgentsAgentIdCommandsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostAgentsAgentIdCommandsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostAgentsAgentIdRollbackResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *AgentCommand
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PostAgentsAgentIdRollbackResponse) GetJSON201() *AgentCommand {
+	return r.JSON201
+}
+
+// GetBody returns the raw response body bytes
+func (r PostAgentsAgentIdRollbackResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostAgentsAgentIdRollbackResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostAgentsAgentIdRollbackResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostAgentsAgentIdRollbackResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostAgentsAgentIdUpdateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *AgentCommand
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PostAgentsAgentIdUpdateResponse) GetJSON201() *AgentCommand {
+	return r.JSON201
+}
+
+// GetBody returns the raw response body bytes
+func (r PostAgentsAgentIdUpdateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostAgentsAgentIdUpdateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostAgentsAgentIdUpdateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostAgentsAgentIdUpdateResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -30294,15 +31045,22 @@ type GetFleetCompatibilityResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *struct {
 		Agents []struct {
-			AgentId        *string   `json:"agent_id,omitempty"`
-			FingerprintRev *string   `json:"fingerprint_rev,omitempty"`
-			GoVersion      *string   `json:"go_version,omitempty"`
-			LastReportAt   *string   `json:"last_report_at,omitempty"`
-			Reasons        *[]string `json:"reasons,omitempty"`
-			SntpOffsetMs   *float32  `json:"sntp_offset_ms,omitempty"`
-			StaleSeconds   *int      `json:"stale_seconds,omitempty"`
-			Status         *string   `json:"status,omitempty"`
-			Version        *string   `json:"version,omitempty"`
+			AgentId           *string   `json:"agent_id,omitempty"`
+			Arch              *string   `json:"arch,omitempty"`
+			FingerprintRev    *string   `json:"fingerprint_rev,omitempty"`
+			GoVersion         *string   `json:"go_version,omitempty"`
+			InstallMode       *string   `json:"install_mode,omitempty"`
+			LastReportAt      *string   `json:"last_report_at,omitempty"`
+			MinVersionOk      *bool     `json:"min_version_ok,omitempty"`
+			Os                *string   `json:"os,omitempty"`
+			Reasons           *[]string `json:"reasons,omitempty"`
+			SntpOffsetMs      *float32  `json:"sntp_offset_ms,omitempty"`
+			StaleSeconds      *int      `json:"stale_seconds,omitempty"`
+			Status            *string   `json:"status,omitempty"`
+			UpdateCapable     *bool     `json:"update_capable,omitempty"`
+			UpdateReason      *string   `json:"update_reason,omitempty"`
+			Version           *string   `json:"version,omitempty"`
+			VersionNormalized *string   `json:"version_normalized,omitempty"`
 		} `json:"agents"`
 		Center struct {
 			FingerprintRev *string `json:"fingerprint_rev,omitempty"`
@@ -30310,7 +31068,9 @@ type GetFleetCompatibilityResponse struct {
 			SchemaVersion  *int    `json:"schema_version,omitempty"`
 			Version        *string `json:"version,omitempty"`
 		} `json:"center"`
-		Summary struct {
+		DesiredAgentVersion *string `json:"desired_agent_version,omitempty"`
+		MinAgentVersion     *string `json:"min_agent_version,omitempty"`
+		Summary             struct {
 			Healthy  *int `json:"healthy,omitempty"`
 			Total    *int `json:"total,omitempty"`
 			Warnings *int `json:"warnings,omitempty"`
@@ -30321,15 +31081,22 @@ type GetFleetCompatibilityResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r GetFleetCompatibilityResponse) GetJSON200() *struct {
 	Agents []struct {
-		AgentId        *string   `json:"agent_id,omitempty"`
-		FingerprintRev *string   `json:"fingerprint_rev,omitempty"`
-		GoVersion      *string   `json:"go_version,omitempty"`
-		LastReportAt   *string   `json:"last_report_at,omitempty"`
-		Reasons        *[]string `json:"reasons,omitempty"`
-		SntpOffsetMs   *float32  `json:"sntp_offset_ms,omitempty"`
-		StaleSeconds   *int      `json:"stale_seconds,omitempty"`
-		Status         *string   `json:"status,omitempty"`
-		Version        *string   `json:"version,omitempty"`
+		AgentId           *string   `json:"agent_id,omitempty"`
+		Arch              *string   `json:"arch,omitempty"`
+		FingerprintRev    *string   `json:"fingerprint_rev,omitempty"`
+		GoVersion         *string   `json:"go_version,omitempty"`
+		InstallMode       *string   `json:"install_mode,omitempty"`
+		LastReportAt      *string   `json:"last_report_at,omitempty"`
+		MinVersionOk      *bool     `json:"min_version_ok,omitempty"`
+		Os                *string   `json:"os,omitempty"`
+		Reasons           *[]string `json:"reasons,omitempty"`
+		SntpOffsetMs      *float32  `json:"sntp_offset_ms,omitempty"`
+		StaleSeconds      *int      `json:"stale_seconds,omitempty"`
+		Status            *string   `json:"status,omitempty"`
+		UpdateCapable     *bool     `json:"update_capable,omitempty"`
+		UpdateReason      *string   `json:"update_reason,omitempty"`
+		Version           *string   `json:"version,omitempty"`
+		VersionNormalized *string   `json:"version_normalized,omitempty"`
 	} `json:"agents"`
 	Center struct {
 		FingerprintRev *string `json:"fingerprint_rev,omitempty"`
@@ -30337,7 +31104,9 @@ func (r GetFleetCompatibilityResponse) GetJSON200() *struct {
 		SchemaVersion  *int    `json:"schema_version,omitempty"`
 		Version        *string `json:"version,omitempty"`
 	} `json:"center"`
-	Summary struct {
+	DesiredAgentVersion *string `json:"desired_agent_version,omitempty"`
+	MinAgentVersion     *string `json:"min_agent_version,omitempty"`
+	Summary             struct {
 		Healthy  *int `json:"healthy,omitempty"`
 		Total    *int `json:"total,omitempty"`
 		Warnings *int `json:"warnings,omitempty"`
@@ -35470,7 +36239,7 @@ func (c *ClientWithResponses) PostAgentsReportWithResponse(ctx context.Context, 
 	return ParsePostAgentsReportResponse(rsp)
 }
 
-// GetAgentsStatusWithResponse Fleet telemetry (version, clock offset, last report)
+// GetAgentsStatusWithResponse Fleet telemetry (version, clock offset, last report) + update policy/manifest state
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35578,7 +36347,61 @@ func (c *ClientWithResponses) PostAgentsTokensIdRevokeWithResponse(ctx context.C
 	return ParsePostAgentsTokensIdRevokeResponse(rsp)
 }
 
-// PostAgentsAgentIdCommandsWithResponse Enqueue a command (scan/probe/restart/config-reload/logs-tail)
+// GetAgentsUpdateArtifactsOsArchWithResponse [agent] Download the signed-manifest agent artifact for os/arch
+//
+// Streams the compressed agent binary named by the center's active signed manifest. X-Agent-SHA256 and X-Agent-Compression carry the expected digest/compression for client-side re-verification.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /agents/update/artifacts/{os}/{arch} (the `GetAgentsUpdateArtifactsOsArch` operationId).
+func (c *ClientWithResponses) GetAgentsUpdateArtifactsOsArchWithResponse(ctx context.Context, os GetAgentsUpdateArtifactsOsArchParamsOs, arch GetAgentsUpdateArtifactsOsArchParamsArch, reqEditors ...RequestEditorFn) (*GetAgentsUpdateArtifactsOsArchResponse, error) {
+	rsp, err := c.GetAgentsUpdateArtifactsOsArch(ctx, os, arch, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAgentsUpdateArtifactsOsArchResponse(rsp)
+}
+
+// GetAgentsUpdatePolicyWithResponse Effective agent update policy, signed manifest availability and reconciler state
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /agents/update/policy (the `GetAgentsUpdatePolicy` operationId).
+func (c *ClientWithResponses) GetAgentsUpdatePolicyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAgentsUpdatePolicyResponse, error) {
+	rsp, err := c.GetAgentsUpdatePolicy(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAgentsUpdatePolicyResponse(rsp)
+}
+
+// PutAgentsUpdatePolicyWithBodyWithResponse Update desired/minimum agent versions, batch size and auto-convergence
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /agents/update/policy (the `PutAgentsUpdatePolicy` operationId).
+func (c *ClientWithResponses) PutAgentsUpdatePolicyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutAgentsUpdatePolicyResponse, error) {
+	rsp, err := c.PutAgentsUpdatePolicyWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutAgentsUpdatePolicyResponse(rsp)
+}
+
+// PutAgentsUpdatePolicyWithResponse Update desired/minimum agent versions, batch size and auto-convergence
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /agents/update/policy (the `PutAgentsUpdatePolicy` operationId).
+func (c *ClientWithResponses) PutAgentsUpdatePolicyWithResponse(ctx context.Context, body PutAgentsUpdatePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*PutAgentsUpdatePolicyResponse, error) {
+	rsp, err := c.PutAgentsUpdatePolicy(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutAgentsUpdatePolicyResponse(rsp)
+}
+
+// PostAgentsAgentIdCommandsWithResponse Enqueue a command (scan/probe/restart/config-reload/logs-tail); agent-update/rollback use their dedicated endpoints
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35589,6 +36412,32 @@ func (c *ClientWithResponses) PostAgentsAgentIdCommandsWithResponse(ctx context.
 		return nil, err
 	}
 	return ParsePostAgentsAgentIdCommandsResponse(rsp)
+}
+
+// PostAgentsAgentIdRollbackWithResponse Enqueue a rollback to the agent's locally retained previous binary + DB backup
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /agents/{agentId}/rollback (the `PostAgentsAgentIdRollback` operationId).
+func (c *ClientWithResponses) PostAgentsAgentIdRollbackWithResponse(ctx context.Context, agentId string, reqEditors ...RequestEditorFn) (*PostAgentsAgentIdRollbackResponse, error) {
+	rsp, err := c.PostAgentsAgentIdRollback(ctx, agentId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostAgentsAgentIdRollbackResponse(rsp)
+}
+
+// PostAgentsAgentIdUpdateWithResponse Enqueue a signed-manifest update for one writable agent
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /agents/{agentId}/update (the `PostAgentsAgentIdUpdate` operationId).
+func (c *ClientWithResponses) PostAgentsAgentIdUpdateWithResponse(ctx context.Context, agentId string, reqEditors ...RequestEditorFn) (*PostAgentsAgentIdUpdateResponse, error) {
+	rsp, err := c.PostAgentsAgentIdUpdate(ctx, agentId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostAgentsAgentIdUpdateResponse(rsp)
 }
 
 // GetArchiveWithResponse Archived-device page, newest first (#666)
@@ -39075,6 +39924,16 @@ func ParseGetAgentsStatusResponse(rsp *http.Response) (*GetAgentsStatusResponse,
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FleetStatusEnvelope
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -39201,6 +40060,123 @@ func ParsePostAgentsTokensIdRevokeResponse(rsp *http.Response) (*PostAgentsToken
 	return response, nil
 }
 
+// ParseGetAgentsUpdateArtifactsOsArchResponse parses an HTTP response from a GetAgentsUpdateArtifactsOsArchWithResponse call
+func ParseGetAgentsUpdateArtifactsOsArchResponse(rsp *http.Response) (*GetAgentsUpdateArtifactsOsArchResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAgentsUpdateArtifactsOsArchResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetAgentsUpdateArtifactsOsArchResponse200Headers
+		if values := rsp.Header.Values("Content-Disposition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Disposition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentDisposition = &value
+		}
+		if values := rsp.Header.Values("Content-Length"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Length", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLength = &value
+		}
+		if values := rsp.Header.Values("X-Agent-Compression"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Agent-Compression", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XAgentCompression = &value
+		}
+		if values := rsp.Header.Values("X-Agent-SHA256"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Agent-SHA256", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XAgentSHA256 = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetAgentsUpdatePolicyResponse parses an HTTP response from a GetAgentsUpdatePolicyWithResponse call
+func ParseGetAgentsUpdatePolicyResponse(rsp *http.Response) (*GetAgentsUpdatePolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAgentsUpdatePolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AgentUpdateOverview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParsePutAgentsUpdatePolicyResponse parses an HTTP response from a PutAgentsUpdatePolicyWithResponse call
+func ParsePutAgentsUpdatePolicyResponse(rsp *http.Response) (*PutAgentsUpdatePolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutAgentsUpdatePolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AgentUpdateOverview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
 // ParsePostAgentsAgentIdCommandsResponse parses an HTTP response from a PostAgentsAgentIdCommandsWithResponse call
 func ParsePostAgentsAgentIdCommandsResponse(rsp *http.Response) (*PostAgentsAgentIdCommandsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -39221,6 +40197,88 @@ func ParsePostAgentsAgentIdCommandsResponse(rsp *http.Response) (*PostAgentsAgen
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParsePostAgentsAgentIdRollbackResponse parses an HTTP response from a PostAgentsAgentIdRollbackWithResponse call
+func ParsePostAgentsAgentIdRollbackResponse(rsp *http.Response) (*PostAgentsAgentIdRollbackResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostAgentsAgentIdRollbackResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest AgentCommand
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParsePostAgentsAgentIdUpdateResponse parses an HTTP response from a PostAgentsAgentIdUpdateWithResponse call
+func ParsePostAgentsAgentIdUpdateResponse(rsp *http.Response) (*PostAgentsAgentIdUpdateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostAgentsAgentIdUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest AgentCommand
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
 
 	}
 
@@ -42099,15 +43157,22 @@ func ParseGetFleetCompatibilityResponse(rsp *http.Response) (*GetFleetCompatibil
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
 			Agents []struct {
-				AgentId        *string   `json:"agent_id,omitempty"`
-				FingerprintRev *string   `json:"fingerprint_rev,omitempty"`
-				GoVersion      *string   `json:"go_version,omitempty"`
-				LastReportAt   *string   `json:"last_report_at,omitempty"`
-				Reasons        *[]string `json:"reasons,omitempty"`
-				SntpOffsetMs   *float32  `json:"sntp_offset_ms,omitempty"`
-				StaleSeconds   *int      `json:"stale_seconds,omitempty"`
-				Status         *string   `json:"status,omitempty"`
-				Version        *string   `json:"version,omitempty"`
+				AgentId           *string   `json:"agent_id,omitempty"`
+				Arch              *string   `json:"arch,omitempty"`
+				FingerprintRev    *string   `json:"fingerprint_rev,omitempty"`
+				GoVersion         *string   `json:"go_version,omitempty"`
+				InstallMode       *string   `json:"install_mode,omitempty"`
+				LastReportAt      *string   `json:"last_report_at,omitempty"`
+				MinVersionOk      *bool     `json:"min_version_ok,omitempty"`
+				Os                *string   `json:"os,omitempty"`
+				Reasons           *[]string `json:"reasons,omitempty"`
+				SntpOffsetMs      *float32  `json:"sntp_offset_ms,omitempty"`
+				StaleSeconds      *int      `json:"stale_seconds,omitempty"`
+				Status            *string   `json:"status,omitempty"`
+				UpdateCapable     *bool     `json:"update_capable,omitempty"`
+				UpdateReason      *string   `json:"update_reason,omitempty"`
+				Version           *string   `json:"version,omitempty"`
+				VersionNormalized *string   `json:"version_normalized,omitempty"`
 			} `json:"agents"`
 			Center struct {
 				FingerprintRev *string `json:"fingerprint_rev,omitempty"`
@@ -42115,7 +43180,9 @@ func ParseGetFleetCompatibilityResponse(rsp *http.Response) (*GetFleetCompatibil
 				SchemaVersion  *int    `json:"schema_version,omitempty"`
 				Version        *string `json:"version,omitempty"`
 			} `json:"center"`
-			Summary struct {
+			DesiredAgentVersion *string `json:"desired_agent_version,omitempty"`
+			MinAgentVersion     *string `json:"min_agent_version,omitempty"`
+			Summary             struct {
 				Healthy  *int `json:"healthy,omitempty"`
 				Total    *int `json:"total,omitempty"`
 				Warnings *int `json:"warnings,omitempty"`

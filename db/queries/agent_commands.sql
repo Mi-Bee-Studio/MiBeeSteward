@@ -70,6 +70,28 @@ LIMIT ? OFFSET ?;
 -- name: CountAgentCommands :one
 SELECT COUNT(*) FROM agent_commands;
 
+-- name: ListInFlightAgentUpdateCommands :many
+-- Reconciler/batch limiter view: update/rollback commands that have not yet
+-- reached a terminal state. Used for the global batch concurrency cap and to
+-- avoid stacking a second update onto the same agent.
+SELECT id, agent_id, command, status, created_at, acknowledged_at
+FROM agent_commands
+WHERE command IN ('agent-update', 'agent-rollback')
+  AND status IN ('pending', 'acknowledged')
+ORDER BY id;
+
+-- name: ListLatestAgentUpdateCommands :many
+-- Latest update/rollback command per agent (any status), used by the
+-- reconciler for its post-attempt cooldown so a failing/looping update does
+-- not re-enqueue every tick.
+SELECT id, agent_id, command, status, created_at
+FROM agent_commands
+WHERE id IN (
+    SELECT MAX(id) FROM agent_commands
+    WHERE command IN ('agent-update', 'agent-rollback')
+    GROUP BY agent_id
+);
+
 -- name: DeleteAgentCommand :execrows
 DELETE FROM agent_commands WHERE id = ?;
 

@@ -20,6 +20,9 @@ import (
 	"github.com/knadh/koanf/providers/env"
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/v2"
+
+	"mibee-steward/internal/agentupdate"
+	"mibee-steward/internal/version"
 )
 
 type Config struct {
@@ -141,6 +144,12 @@ func Load(configPath string) (*Config, error) {
 	// no known key keep the legacy blind underscore→dot split.
 	exactKeys := envKeyMap("MIBEE_")
 	if err := k.Load(env.Provider("MIBEE_", ".", func(s string) string {
+		// Public keys are a list; parse the env form manually after Unmarshal
+		// (comma-separated base64) so mapstructure never sees a scalar where
+		// the struct expects a slice.
+		if s == "MIBEE_AGENT_FLEET_UPDATE_MANIFEST_PUBLIC_KEYS" || s == "MIBEE_AGENT_UPDATE_PUBLIC_KEYS" {
+			return "agent_fleet.update.manifest_public_keys_env"
+		}
 		if key, ok := exactKeys[s]; ok {
 			return key
 		}
@@ -176,6 +185,12 @@ func Load(configPath string) (*Config, error) {
 	if cfg.AgentFleet.OfflineThresholdMinutes == 0 {
 		cfg.AgentFleet.OfflineThresholdMinutes = 10
 	}
+	if raw := strings.TrimSpace(os.Getenv("MIBEE_AGENT_FLEET_UPDATE_MANIFEST_PUBLIC_KEYS")); raw != "" {
+		cfg.AgentFleet.Update.ManifestPublicKeys = splitKeyList(raw)
+	} else if raw := strings.TrimSpace(os.Getenv("MIBEE_AGENT_UPDATE_PUBLIC_KEYS")); raw != "" {
+		cfg.AgentFleet.Update.ManifestPublicKeys = splitKeyList(raw)
+	}
+	normalizeAgentFleet(&cfg)
 	// notify.retry_window_minutes: 0 = the documented default (30); negative
 	// disables the delayed-retry window (#633).
 	if cfg.Notify.RetryWindowMinutes == 0 {
@@ -283,6 +298,25 @@ func Validate(cfg *Config) error {
 	}
 	if m := cfg.AgentFleet.OfflineThresholdMinutes; m < 0 || m > 1440 {
 		return fmt.Errorf("agent_fleet.offline_threshold_minutes must be between 1 and 1440")
+	}
+	if m := cfg.AgentFleet.MinAgentVersion; m != "" && !version.Valid(m) {
+		return fmt.Errorf("agent_fleet.min_agent_version %q is not a valid semantic version", m)
+	}
+	if v := cfg.AgentFleet.Update.DesiredVersion; v != "" && !version.Valid(v) {
+		return fmt.Errorf("agent_fleet.update.desired_version %q is not a valid semantic version", v)
+	}
+	// agent_fleet.update.batch_size: 0 = the documented default (1) before normalization.
+	if b := cfg.AgentFleet.Update.BatchSize; b < 0 || b > 100 {
+		return fmt.Errorf("agent_fleet.update.batch_size must be between 1 and 100")
+	}
+	if u := cfg.AgentFleet.Update.ManifestURL; u != "" {
+		parsed, perr := url.Parse(u)
+		if perr != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return fmt.Errorf("agent_fleet.update.manifest_url must be an http(s) URL")
+		}
+	}
+	if _, err := agentupdate.ParsePublicKeys(cfg.AgentFleet.Update.ManifestPublicKeys); err != nil {
+		return fmt.Errorf("agent_fleet.update.manifest_public_keys: %w", err)
 	}
 	if m := cfg.Notify.RetryWindowMinutes; m > 1440 {
 		return fmt.Errorf("notify.retry_window_minutes must be at most 1440")

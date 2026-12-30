@@ -95,6 +95,24 @@ fn run(config_path: &str) -> Result<(), String> {
 async fn run_agent(cfg: Config, config_path: &str) -> Result<(), String> {
     log(format!("mibee-agent {VERSION} starting (config {config_path})"));
     let db_path = Config::db_path(config_path);
+    // Self-update startup hook runs before the database is opened so an
+    // unconfirmed upgrade restores the previous binary + DB backup first.
+    match mibee_agent::selfupdate::startup_check(&db_path, VERSION) {
+        mibee_agent::selfupdate::StartupAction::Restored(prev) => {
+            log(format!(
+                "self-update: new binary did not confirm; restored previous version {prev}"
+            ));
+            reexec_self();
+            return Err("self-update: failed to re-exec after restoring previous version".to_string());
+        }
+        mibee_agent::selfupdate::StartupAction::RestoreFailed(e) => {
+            log(format!("self-update: auto-restore failed: {e}"));
+        }
+        mibee_agent::selfupdate::StartupAction::Attempting(v) => {
+            log(format!("self-update: running new version {v} (confirmation pending)"));
+        }
+        mibee_agent::selfupdate::StartupAction::None => {}
+    }
     {
         let p = db_path.clone();
         tokio::task::spawn_blocking(move || mibee_agent::db::open_agent_db(&p))
@@ -159,9 +177,24 @@ async fn run_agent(cfg: Config, config_path: &str) -> Result<(), String> {
         256,
         Arc::new(RealClock),
     );
+    let update_cap = mibee_agent::selfupdate::capability(&db_path);
     {
+        let mut supported_commands = vec![
+            "scan".to_string(),
+            "probe".to_string(),
+            "egress".to_string(),
+            "gateway_probe".to_string(),
+            "restart".to_string(),
+            "config-reload".to_string(),
+            "logs-tail".to_string(),
+            "wake".to_string(),
+        ];
+        if update_cap.update_capable {
+            supported_commands.push("agent-update".to_string());
+            supported_commands.push("agent-rollback".to_string());
+        }
         let mut meta = mibee_agent::wire::AgentMeta {
-            version: format!("mibee-agent-rs/{VERSION}"),
+            version: mibee_agent::selfupdate::canonical_version(VERSION),
             go_version: format!("rust/{}", std::env::consts::ARCH),
             hostname: hostname_str(),
             // Probe capability declaration (#604): the center's dispatcher
@@ -187,16 +220,14 @@ async fn run_agent(cfg: Config, config_path: &str) -> Result<(), String> {
             // Command-channel capability declaration: the center's wake
             // dispatcher refuses to queue wake commands to an agent that does
             // not advertise `wake` (absent = legacy agent, no wake support).
-            supported_commands: vec![
-                "scan".to_string(),
-                "probe".to_string(),
-                "egress".to_string(),
-                "gateway_probe".to_string(),
-                "restart".to_string(),
-                "config-reload".to_string(),
-                "logs-tail".to_string(),
-                "wake".to_string(),
-            ],
+            // agent-update/agent-rollback are advertised only when the binary
+            // and config directories are writable (not package-managed).
+            supported_commands,
+            os: update_cap.os.clone(),
+            arch: update_cap.arch.clone(),
+            install_mode: update_cap.install_mode.clone(),
+            update_capable: update_cap.update_capable,
+            update_reason: update_cap.reason.clone(),
             ..Default::default()
         };
         meta.fingerprint_rev = fp_rev.clone();
@@ -572,6 +603,16 @@ async fn run_agent(cfg: Config, config_path: &str) -> Result<(), String> {
         })
     };
 
+    // Reaching the main loop means the process booted healthy: confirm a
+    // pending self-update so the backup stays available for manual rollback
+    // instead of auto-restoring on the next restart.
+    if mibee_agent::selfupdate::confirm_update(&db_path, VERSION) {
+        log(format!(
+            "self-update: confirmed {}",
+            mibee_agent::selfupdate::canonical_version(VERSION)
+        ));
+    }
+
     wait_for_shutdown_signal().await;
     log("shutting down".to_string());
     let _ = stop_tx.send(true);
@@ -749,6 +790,74 @@ async fn execute_command(
                 .await;
             reexec_self();
         }
+        "agent-update" => {
+            let (status, result, restart) =
+                match serde_json::from_str::<mibee_agent::selfupdate::AgentUpdatePayload>(&cmd.payload) {
+                    Ok(payload) => match mibee_agent::selfupdate::apply_update(
+                        client.as_ref(),
+                        db_path,
+                        &payload,
+                        VERSION,
+                    )
+                    .await
+                    {
+                        Ok(mibee_agent::selfupdate::ApplyOutcome::AlreadyCurrent(v)) => (
+                            "done",
+                            serde_json::json!({"already_current": v}).to_string(),
+                            false,
+                        ),
+                        Ok(mibee_agent::selfupdate::ApplyOutcome::Installed {
+                            from_version,
+                            to_version,
+                        }) => (
+                            "done",
+                            serde_json::json!({
+                                "restarting": true,
+                                "from_version": from_version,
+                                "version": to_version,
+                            })
+                            .to_string(),
+                            true,
+                        ),
+                        Err(e) => (
+                            "failed",
+                            serde_json::json!({"error": e}).to_string(),
+                            false,
+                        ),
+                    },
+                    Err(e) => (
+                        "failed",
+                        serde_json::json!({"error": format!("bad payload: {e}")}).to_string(),
+                        false,
+                    ),
+                };
+            let _ = client.complete_command(cmd.id, status, &result).await;
+            if restart {
+                reexec_self();
+            }
+        }
+        "agent-rollback" => {
+            let (status, result, restart) = match mibee_agent::selfupdate::rollback(db_path, VERSION) {
+                Ok(restored) => (
+                    "done",
+                    serde_json::json!({
+                        "restarting": true,
+                        "rolled_back_to": restored,
+                    })
+                    .to_string(),
+                    true,
+                ),
+                Err(e) => (
+                    "failed",
+                    serde_json::json!({"error": e}).to_string(),
+                    false,
+                ),
+            };
+            let _ = client.complete_command(cmd.id, status, &result).await;
+            if restart {
+                reexec_self();
+            }
+        }
         "logs-tail" => {
             let lines: Vec<String> = LOG_RING
                 .lock()
@@ -783,7 +892,10 @@ enum CredentialRef<'a> {
 /// gated behind the agent-side `center.remote_ops_enabled` opt-in (the
 /// center's fleet switch gates enqueueing; this gates execution).
 fn is_remote_ops(command: &str) -> bool {
-    matches!(command, "restart" | "config-reload" | "logs-tail")
+    matches!(
+        command,
+        "restart" | "config-reload" | "logs-tail" | "agent-update" | "agent-rollback"
+    )
 }
 
 #[allow(clippy::too_many_arguments)]

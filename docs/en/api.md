@@ -2514,6 +2514,9 @@ The **fingerprint distribution endpoint** (`GET /api/v1/agents/fingerprints`) is
 | `/api/v1/agents/fingerprints` | GET | Agent Token | Fingerprint corpus distribution: poll with `?rev=<applied>`; `204` = current, `200` = deterministic tar.gz envelope + `X-Fingerprint-Rev` header |
 
 
+| `/api/v1/agents/update/artifacts/{os}/{arch}` | GET | Agent Token | Download the compressed agent artifact named by the active signed manifest (`X-Agent-SHA256` / `X-Agent-Compression` headers; `404` = no artifact for platform, `503` = manifest unavailable) |
+
+
 
 
 
@@ -2532,7 +2535,25 @@ Settings → Fingerprints backs onto `/api/v1/fingerprints` (**Admin**, `fingerp
 | `/api/v1/agents/commands/all` | GET | Admin · `CapAgentManage` | View all agent commands |
 
 
+| `/api/v1/agents/update/policy` | GET | Admin · `CapAgentManage` | Read the effective agent update policy (`desired_version`, `min_agent_version`, `batch_size`, `auto_converge`), manifest availability/platforms and reconciler state |
 
+
+| `/api/v1/agents/update/policy` | PUT | Admin · `CapAgentManage` | Update the runtime policy overlay (desired version must match the active signed manifest; `auto_converge` requires remote ops) |
+
+
+| `/api/v1/agents/{agentId}/update` | POST | Admin · `CapAgentManage` | Enqueue an `agent-update` command for one update-capable agent (audit-logged; `409` when ineligible/current/busy) |
+
+
+| `/api/v1/agents/{agentId}/rollback` | POST | Admin · `CapAgentManage` | Enqueue an `agent-rollback` command restoring the agent's locally retained previous binary + SQLite backup (audit-logged) |
+
+
+
+
+
+#### Agent version management (admin)
+
+
+Agent versions follow the center release line (for example `v0.11.0`); legacy `mibee-agent-rs/...` strings are normalized, and dev/unknown builds count as below any minimum version. The center verifies an Ed25519-signed release manifest (embedded release baseline and/or `agent_fleet.update.manifest_url`, cached locally) and records per-agent `os`/`arch`/`install_mode`/`update_capable`/`update_reason` plus update state in fleet status and `/api/v1/fleet/compatibility`. Below-minimum agents still report and can receive update/rollback commands, but work commands (scan/probe/wake/ops) are rejected. v1 self-update only supports writable binary installs; package-managed agents report `update_capable: false` with a package-manager hint. Rollback only restores the agent's locally retained previous binary and database backup — arbitrary historical versions cannot be fetched. Policy changes and manual update/rollback enqueues are audit-logged.
 
 
 > Agent token authentication and user JWT are two independent authentication systems: `/agents/report` and `/agents/commands` (pull/ack/complete) are under the `/api/v1/agents` group and use `RequireAgentToken`; command management and token management use admin JWT.

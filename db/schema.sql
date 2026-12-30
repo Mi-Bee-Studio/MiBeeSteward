@@ -835,6 +835,17 @@ CREATE TABLE IF NOT EXISTS agent_status (
     -- minus server, milliseconds. 0 = unknown/skipped; the report-time
     -- clock_offset_seconds heuristic stays the coarse signal.
     sntp_offset_ms REAL NOT NULL DEFAULT 0,
+    -- Agent self-update identity/capability (additive; installed by
+    -- internal/agentupdate.EnsureSchema on existing databases):
+    -- os/arch match signed update manifest artifacts ('linux'/'amd64'...);
+    -- install_mode is 'package' | 'binary' | 'unknown'; update_capable is
+    -- 1 only when the agent can atomically replace its own binary; otherwise
+    -- update_reason carries the operator-facing refusal reason.
+    os TEXT NOT NULL DEFAULT '',
+    arch TEXT NOT NULL DEFAULT '',
+    install_mode TEXT NOT NULL DEFAULT '',
+    update_capable INTEGER NOT NULL DEFAULT 0,
+    update_reason TEXT NOT NULL DEFAULT '',
     last_report_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
