@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"mibee-steward/internal/service/scannerv2"
 )
 
 // writeLeaseFile writes the given dnsmasq-format content to a temp file and
@@ -93,8 +95,14 @@ func TestDHCPLeases_Sweep_EmitsOnlyNew(t *testing.T) {
 		itoa(future)+" aa:bb:cc:dd:ee:01 192.168.1.10 host-a *",
 		itoa(future)+" aa:bb:cc:dd:ee:02 192.168.1.11 host-b *",
 	))
-	svc, sink, _, _ := newTestService(t, false)
+	// A lease is identity-grade: the coordinator records a host only after the
+	// identify probe answers, so the fake identifier says alive.
+	svc, sink, ident, _ := newTestService(t, true)
 	sink.isNew = true // so Apply records every event (handle reaches sink)
+	for _, ip := range []string{"192.168.1.10", "192.168.1.11"} {
+		ident.alive[ip] = true
+		ident.reports[ip] = scannerv2.HostReport{IP: ip, Alive: true, LivenessBasis: "icmp"}
+	}
 	src := NewDHCPLeasesSource(time.Minute, path, svc, nil)
 
 	src.sweep()

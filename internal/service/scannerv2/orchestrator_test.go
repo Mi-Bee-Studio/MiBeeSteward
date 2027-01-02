@@ -20,7 +20,18 @@ type stubProbe struct {
 
 func (s stubProbe) Name() string { return s.name }
 func (s stubProbe) Probe(_ context.Context, _ string, _ ProbeHint) ([]Evidence, error) {
-	return s.ev, s.err
+	// Mirror real probes: the evidence Source is the probe's Name(). The
+	// liveness contract reads Source (an "active:*" response source proves
+	// presence; a bare Evidence literal proves nothing), so canned evidence
+	// without a Source is stamped here instead of in every literal.
+	out := make([]Evidence, len(s.ev))
+	copy(out, s.ev)
+	for i := range out {
+		if out[i].Source == "" {
+			out[i].Source = s.name
+		}
+	}
+	return out, s.err
 }
 
 // --- stub classifier: asserts a service if matching evidence kind present ---
@@ -434,9 +445,11 @@ func TestIndexByteAndSplitWS(t *testing.T) {
 
 // TestOrchestrator_SeedEvidencePrepended pins the #377 contract: evidence
 // supplied by the passive-discovery seed hook (lease hostnames, overheard
-// mDNS/SSDP announcements) is PREPENDED to the gather output, reaches the
-// classifiers, and counts toward liveness, the passive channel must flow
-// into the fingerprint layer exactly like probe evidence.
+// mDNS/SSDP announcements) is PREPENDED to the gather output and reaches the
+// classifiers, the passive channel must flow into the fingerprint layer
+// exactly like probe evidence. Under the liveness contract only FRESH seeds
+// survive at all (a stale one may name the address's previous occupant), so
+// the seeds carry their observation time.
 func TestOrchestrator_SeedEvidencePrepended(t *testing.T) {
 	repo := newRecordRepo()
 	reg := NewRegistry()
@@ -447,14 +460,15 @@ func TestOrchestrator_SeedEvidencePrepended(t *testing.T) {
 	reg.RegisterClassifier(saw)
 
 	orch := NewOrchestrator(reg, repo, OrchestratorConfig{MaxConcurrentHosts: 1, MaxCascadeDepth: 5}, nil)
+	now := time.Now()
 	orch.SetSeedEvidence(func(ip string) []Evidence {
 		if ip != "10.0.0.9" {
 			return nil
 		}
 		return []Evidence{
-			{Kind: "hostname", Source: "discovery:dhcp_leases", IP: ip,
+			{Kind: "hostname", Source: "discovery:dhcp_leases", IP: ip, ObservedAt: now,
 				RawData: map[string]string{"hostname": "viomi-waterheater-e13_miap5E55"}},
-			{Kind: "mdns", Source: "discovery:multicast", IP: ip,
+			{Kind: "mdns", Source: "discovery:multicast", IP: ip, ObservedAt: now,
 				RawData: map[string]string{"services": "_smb._tcp,_adisk._tcp"}},
 		}
 	})
@@ -462,6 +476,10 @@ func TestOrchestrator_SeedEvidencePrepended(t *testing.T) {
 
 	if !report.Alive {
 		t.Fatal("host should be alive (probe + seed evidence)")
+	}
+	// ICMP is the strongest proof; the fresh multicast seed is present too.
+	if report.LivenessBasis != "icmp" || len(report.LivenessBases) != 2 || report.LivenessBases[1] != "passive" {
+		t.Fatalf("liveness bases = %v (%q), want [icmp passive]", report.LivenessBases, report.LivenessBasis)
 	}
 	for _, want := range []string{"hostname", "mdns", "echo"} {
 		if !saw.kinds[want] {

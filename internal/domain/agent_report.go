@@ -140,6 +140,15 @@ type AgentSelfInterface struct {
 type ReportedHost struct {
 	IP    string `json:"ip"`
 	Alive bool   `json:"alive"`
+	// LivenessBasis is WHAT proved the host on the wire at the agent's scan
+	// (the liveness contract: icmp|tcp|snmp|app|udp|arp|passive). Carried so the
+	// center records an explainable "online" instead of a bare assertion; an
+	// unknown value is dropped at ingest (a buggy agent cannot invent a basis).
+	LivenessBasis string `json:"liveness_basis,omitempty"`
+	// LivenessBases lists every proof that fired, strongest first.
+	LivenessBases []string `json:"liveness_bases,omitempty"`
+	// LivenessAt is the observation time of LivenessBasis (RFC3339).
+	LivenessAt string `json:"liveness_at,omitempty"`
 	// RTTMs is the round-trip time in milliseconds (0 if unmeasured).
 	RTTMs int64 `json:"rtt_ms,omitempty"`
 	// MAC is the canonical colon-separated lowercase MAC (the agent normalizes

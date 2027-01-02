@@ -1,0 +1,257 @@
+{
+  "version": 1,
+  "default_ttl_seconds": 600,
+  "doc": "Shared liveness-contract vectors. Consumed by Go (internal/service/scannerv2/liveness) and Rust (agent-rs/crates/mibee-agent/src/engine/liveness.rs). `now` is the scan instant; every `observed_at` is measured relative to it. `expect.kept` counts evidence pieces that survive (stale seeds are dropped). `expect.at` is checked only when present.",
+  "cases": [
+    {
+      "name": "icmp_reply",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "active:icmp", "kind": "echo", "observed_at": "2027-01-02T00:00:00Z"}],
+      "expect": {"alive": true, "basis": "icmp", "bases": ["icmp"], "passive_only": false, "kept": 1, "at": "2027-01-02T00:00:00Z"}
+    },
+    {
+      "name": "no_evidence",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [],
+      "expect": {"alive": false, "basis": "", "bases": [], "passive_only": false, "kept": 0}
+    },
+    {
+      "name": "kernel_arp_cache_row_only_is_not_presence",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "active:arp", "kind": "mac", "observed_at": "2027-01-02T00:00:00Z", "raw_data": {"mac": "aa:bb:cc:dd:ee:ff"}}],
+      "expect": {"alive": false, "basis": "", "bases": [], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "reverse_dns_answer_only_is_not_presence",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "active:rdns", "kind": "hostname", "observed_at": "2027-01-02T00:00:00Z"}],
+      "expect": {"alive": false, "basis": "", "bases": [], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "arp_cache_row_plus_rdns_answer_still_not_presence",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [
+        {"source": "active:arp", "kind": "mac", "observed_at": "2027-01-02T00:00:00Z"},
+        {"source": "active:rdns", "kind": "hostname", "observed_at": "2027-01-02T00:00:00Z"}
+      ],
+      "expect": {"alive": false, "basis": "", "bases": [], "passive_only": false, "kept": 2}
+    },
+    {
+      "name": "arp_entry_resolved_during_scan_is_presence",
+      "now": "2027-01-02T00:00:00Z",
+      "arp_resolved_during_scan": true,
+      "evidence": [],
+      "expect": {"alive": true, "basis": "arp", "bases": ["arp"], "passive_only": false, "kept": 0, "at": "2027-01-02T00:00:00Z"}
+    },
+    {
+      "name": "arp_resolved_during_scan_with_cache_row_present",
+      "now": "2027-01-02T00:00:00Z",
+      "arp_resolved_during_scan": true,
+      "evidence": [{"source": "active:arp", "kind": "mac", "observed_at": "2027-01-02T00:00:00Z"}],
+      "expect": {"alive": true, "basis": "arp", "bases": ["arp"], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "tcp_port_open",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "active:tcp", "kind": "port_open", "port": 22, "observed_at": "2027-01-02T00:00:00Z"}],
+      "expect": {"alive": true, "basis": "tcp", "bases": ["tcp"], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "tcp_rst_port_closed_is_a_response",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "active:tcp", "kind": "port_closed", "port": 22, "observed_at": "2027-01-02T00:00:00Z"}],
+      "expect": {"alive": true, "basis": "tcp", "bases": ["tcp"], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "mdns_reply_is_udp_presence",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "active:mdns", "kind": "mdns", "observed_at": "2027-01-02T00:00:00Z"}],
+      "expect": {"alive": true, "basis": "udp", "bases": ["udp"], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "netbios_hostname_kind_is_a_response_unlike_rdns",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "active:netbios", "kind": "hostname", "observed_at": "2027-01-02T00:00:00Z"}],
+      "expect": {"alive": true, "basis": "udp", "bases": ["udp"], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "snmp_sys_get",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "active:snmp", "kind": "snmp", "observed_at": "2027-01-02T00:00:00Z"}],
+      "expect": {"alive": true, "basis": "snmp", "bases": ["snmp"], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "bridge_mib_neighbor_walk",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "active:bridge_mib", "kind": "neighbor", "observed_at": "2027-01-02T00:00:00Z"}],
+      "expect": {"alive": true, "basis": "snmp", "bases": ["snmp"], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "http_reply_is_app_presence",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "active:http", "kind": "http", "observed_at": "2027-01-02T00:00:00Z"}],
+      "expect": {"alive": true, "basis": "app", "bases": ["app"], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "tls_handshake_hostname_kind_is_a_response",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "active:tls", "kind": "hostname", "observed_at": "2027-01-02T00:00:00Z"}],
+      "expect": {"alive": true, "basis": "app", "bases": ["app"], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "wsdiscovery_reply",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "active:wsdiscovery", "kind": "wsdiscovery", "observed_at": "2027-01-02T00:00:00Z"}],
+      "expect": {"alive": true, "basis": "udp", "bases": ["udp"], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "smb_negotiate",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "active:smb", "kind": "smb_negotiate", "observed_at": "2027-01-02T00:00:00Z"}],
+      "expect": {"alive": true, "basis": "app", "bases": ["app"], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "fresh_dhcp_lease_seed_enriches_but_is_not_presence",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "discovery:dhcp_leases", "kind": "hostname", "observed_at": "2027-01-01T23:59:00Z"}],
+      "expect": {"alive": false, "basis": "", "bases": [], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "stale_dhcp_lease_seed_is_dropped",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "discovery:dhcp_leases", "kind": "hostname", "observed_at": "2027-01-01T12:00:00Z"}],
+      "expect": {"alive": false, "basis": "", "bases": [], "passive_only": false, "kept": 0}
+    },
+    {
+      "name": "fresh_router_arp_seed_is_identity_only",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "discovery:router_arp", "kind": "mac", "observed_at": "2027-01-01T23:59:30Z"}],
+      "expect": {"alive": false, "basis": "", "bases": [], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "fresh_multicast_mdns_seed_is_passive_presence",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "discovery:multicast", "kind": "mdns", "observed_at": "2027-01-01T23:59:00Z"}],
+      "expect": {"alive": true, "basis": "passive", "bases": ["passive"], "passive_only": true, "kept": 1, "at": "2027-01-01T23:59:00Z"}
+    },
+    {
+      "name": "stale_multicast_ssdp_seed_is_dropped",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "discovery:multicast", "kind": "ssdp", "observed_at": "2027-01-01T23:00:00Z"}],
+      "expect": {"alive": false, "basis": "", "bases": [], "passive_only": false, "kept": 0}
+    },
+    {
+      "name": "fresh_ebpf_nd_seed_is_passive_presence",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "passive:ebpf:nd", "kind": "mac", "observed_at": "2027-01-01T23:58:00Z"}],
+      "expect": {"alive": true, "basis": "passive", "bases": ["passive"], "passive_only": true, "kept": 1, "at": "2027-01-01T23:58:00Z"}
+    },
+    {
+      "name": "fresh_conntrack_seed_is_passive_presence",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "discovery:conntrack", "kind": "flow", "observed_at": "2027-01-01T23:57:00Z"}],
+      "expect": {"alive": true, "basis": "passive", "bases": ["passive"], "passive_only": true, "kept": 1}
+    },
+    {
+      "name": "fresh_hostapd_association_is_passive_presence",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "discovery:hostapd", "kind": "wifi", "observed_at": "2027-01-01T23:57:00Z"}],
+      "expect": {"alive": true, "basis": "passive", "bases": ["passive"], "passive_only": true, "kept": 1}
+    },
+    {
+      "name": "fresh_dns_log_query_is_passive_presence",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "discovery:dns_log", "kind": "dns_query", "observed_at": "2027-01-01T23:57:00Z"}],
+      "expect": {"alive": true, "basis": "passive", "bases": ["passive"], "passive_only": true, "kept": 1}
+    },
+    {
+      "name": "fresh_arp_cache_seed_is_passive_presence",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "discovery:arp_cache", "kind": "mac", "observed_at": "2027-01-01T23:59:30Z"}],
+      "expect": {"alive": true, "basis": "passive", "bases": ["passive"], "passive_only": true, "kept": 1}
+    },
+    {
+      "name": "unknown_passive_source_is_identity_only_by_default",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "discovery:some_future_table", "kind": "hostname", "observed_at": "2027-01-01T23:59:00Z"}],
+      "expect": {"alive": false, "basis": "", "bases": [], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "seed_without_observed_at_cannot_be_trusted",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "discovery:multicast", "kind": "mdns", "observed_at": ""}],
+      "expect": {"alive": false, "basis": "", "bases": [], "passive_only": false, "kept": 0}
+    },
+    {
+      "name": "icmp_outranks_fresh_passive_seed",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [
+        {"source": "discovery:multicast", "kind": "mdns", "observed_at": "2027-01-01T23:59:00Z"},
+        {"source": "active:icmp", "kind": "echo", "observed_at": "2027-01-02T00:00:00Z"}
+      ],
+      "expect": {"alive": true, "basis": "icmp", "bases": ["icmp", "passive"], "passive_only": false, "kept": 2, "at": "2027-01-02T00:00:00Z"}
+    },
+    {
+      "name": "tcp_outranks_arp_resolution_and_passive",
+      "now": "2027-01-02T00:00:00Z",
+      "arp_resolved_during_scan": true,
+      "evidence": [
+        {"source": "discovery:multicast", "kind": "ssdp", "observed_at": "2027-01-01T23:59:00Z"},
+        {"source": "active:tcp", "kind": "port_open", "port": 80, "observed_at": "2027-01-02T00:00:00Z"},
+        {"source": "active:arp", "kind": "mac", "observed_at": "2027-01-02T00:00:00Z"}
+      ],
+      "expect": {"alive": true, "basis": "tcp", "bases": ["tcp", "arp", "passive"], "passive_only": false, "kept": 3}
+    },
+    {
+      "name": "stale_seed_dropped_even_when_host_is_alive",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [
+        {"source": "discovery:multicast", "kind": "mdns", "observed_at": "2027-01-01T20:00:00Z"},
+        {"source": "active:icmp", "kind": "echo", "observed_at": "2027-01-02T00:00:00Z"}
+      ],
+      "expect": {"alive": true, "basis": "icmp", "bases": ["icmp"], "passive_only": false, "kept": 1}
+    },
+    {
+      "name": "full_stack_orders_bases_strongest_first",
+      "now": "2027-01-02T00:00:00Z",
+      "arp_resolved_during_scan": true,
+      "evidence": [
+        {"source": "discovery:multicast", "kind": "mdns", "observed_at": "2027-01-01T23:59:00Z"},
+        {"source": "active:snmp", "kind": "snmp", "observed_at": "2027-01-02T00:00:00Z"},
+        {"source": "active:http", "kind": "http", "observed_at": "2027-01-02T00:00:00Z"},
+        {"source": "active:tcp", "kind": "port_open", "port": 22, "observed_at": "2027-01-02T00:00:00Z"},
+        {"source": "active:icmp", "kind": "echo", "observed_at": "2027-01-02T00:00:00Z"},
+        {"source": "active:mdns", "kind": "mdns", "observed_at": "2027-01-02T00:00:00Z"}
+      ],
+      "expect": {"alive": true, "basis": "icmp", "bases": ["icmp", "tcp", "snmp", "app", "udp", "arp", "passive"], "passive_only": false, "kept": 6}
+    },
+    {
+      "name": "seed_exactly_at_ttl_boundary_is_still_fresh",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "discovery:multicast", "kind": "mdns", "observed_at": "2027-01-01T23:50:00Z"}],
+      "expect": {"alive": true, "basis": "passive", "bases": ["passive"], "passive_only": true, "kept": 1}
+    },
+    {
+      "name": "seed_one_second_past_ttl_is_stale",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [{"source": "discovery:multicast", "kind": "mdns", "observed_at": "2027-01-01T23:49:59Z"}],
+      "expect": {"alive": false, "basis": "", "bases": [], "passive_only": false, "kept": 0}
+    },
+    {
+      "name": "custom_ttl_60s_expires_a_120s_old_seed",
+      "now": "2027-01-02T00:00:00Z",
+      "ttl_seconds": 60,
+      "evidence": [{"source": "discovery:multicast", "kind": "mdns", "observed_at": "2027-01-01T23:58:00Z"}],
+      "expect": {"alive": false, "basis": "", "bases": [], "passive_only": false, "kept": 0}
+    },
+    {
+      "name": "newest_passive_seed_supplies_the_observation_time",
+      "now": "2027-01-02T00:00:00Z",
+      "evidence": [
+        {"source": "discovery:multicast", "kind": "ssdp", "observed_at": "2027-01-01T23:55:00Z"},
+        {"source": "discovery:multicast", "kind": "mdns", "observed_at": "2027-01-01T23:59:30Z"}
+      ],
+      "expect": {"alive": true, "basis": "passive", "bases": ["passive"], "passive_only": true, "kept": 2, "at": "2027-01-01T23:59:30Z"}
+    }
+  ]
+}

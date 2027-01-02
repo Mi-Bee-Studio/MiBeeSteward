@@ -71,7 +71,8 @@ pub async fn parse_proc_arp() -> Option<Vec<ArpRow>> {
 
 /// Pure /proc/net/arp body parse: only reachable (flags 0x2) entries
 /// survive, MACs are lowercased, device comes from the 6th column. Short or
-/// non-reachable lines are skipped, never fatal.
+/// non-reachable lines are skipped, never fatal. An all-zero MAC is an
+/// incomplete neighbour whatever the flags say (Go parity) and is dropped.
 pub(crate) fn parse_arp_table(text: &str) -> Vec<ArpRow> {
     let mut rows = Vec::new();
     for line in text.lines().skip(1) {
@@ -82,13 +83,40 @@ pub(crate) fn parse_arp_table(text: &str) -> Vec<ArpRow> {
         if cols[2] != "0x2" {
             continue; // only reachable entries
         }
+        let mac = cols[3].to_ascii_lowercase();
+        if mac == "00:00:00:00:00:00" || mac == "ff:ff:ff:ff:ff:ff" {
+            continue; // incomplete / broadcast: not a neighbour identity
+        }
         rows.push(ArpRow {
             ip: cols[0].to_string(),
-            mac: cols[3].to_ascii_lowercase(),
+            mac,
             device: cols[5].to_string(),
         });
     }
     rows
+}
+
+/// Pre-gather neighbour read: does the agent's kernel ALREADY hold a resolved
+/// entry for `ip` before any probe of this scan runs? Rides the 1s cache (a
+/// /24 sweep must not re-read the file per host for a yes/no question).
+/// Compared with [`lookup_mac_post_scan`] it separates a neighbour that
+/// answered ARP DURING this scan (presence, liveness basis `arp`) from a
+/// pre-existing, possibly STALE cache row (identity only).
+pub(crate) async fn lookup_mac_pre_scan(ip: &str) -> Option<String> {
+    let rows = cached_arp().await?;
+    rows.iter().find(|r| r.ip == ip).map(|r| r.mac.clone())
+}
+
+/// Post-gather neighbour read, bypassing the cache so an entry the probes
+/// just populated is always visible (Go `LookupMACPostScan`). Returns
+/// `(mac, device)`. This is the MAC-coverage parity fix for the agent: the
+/// concurrent `ArpProbe` can race ahead of ICMP and miss the entry on a cold
+/// scan, which used to leave agent-reported rows MAC-less.
+pub(crate) async fn lookup_mac_post_scan(ip: &str) -> Option<(String, String)> {
+    let rows = parse_proc_arp().await?;
+    rows.iter()
+        .find(|r| r.ip == ip)
+        .map(|r| (r.mac.clone(), r.device.clone()))
 }
 
 #[cfg(test)]

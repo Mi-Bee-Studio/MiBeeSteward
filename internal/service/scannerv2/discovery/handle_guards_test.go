@@ -42,10 +42,10 @@ func TestHandle37_GuardsAndDedup(t *testing.T) {
 	svc.handle(ctx, NewHostEvent{IP: "", Source: "test"})
 	require.Empty(t, sink.reports)
 
-	svc.handle(ctx, NewHostEvent{IP: "10.0.0.1", Source: "test"})
-	require.Len(t, sink.reports, 1, "unknown host (nil DB) synthesizes a report")
+	svc.handle(ctx, NewHostEvent{IP: "10.0.0.1", Source: "mdns"})
+	require.Len(t, sink.reports, 1, "unknown host (nil DB) with a presence-vouching sighting synthesizes a report")
 
-	svc.handle(ctx, NewHostEvent{IP: "10.0.0.1", Source: "test"})
+	svc.handle(ctx, NewHostEvent{IP: "10.0.0.1", Source: "mdns"})
 	require.Len(t, sink.reports, 1, "repeat inside dedupTTL is suppressed")
 }
 
@@ -96,7 +96,7 @@ func TestHandle_OffSubnetGate(t *testing.T) {
 	open := memoryDB(t)
 	seedNetworks(t, open, [2]string{"blank", ""})
 	svc2 := newDiscSvc37(sink, open)
-	svc2.handle(ctx, NewHostEvent{IP: "192.168.193.60", Source: "dhcp_leases"})
+	svc2.handle(ctx, NewHostEvent{IP: "192.168.193.60", Source: "arp_cache"})
 	require.Len(t, sink.reports, 1, "unconfigured geometry keeps the fallback path")
 	require.Equal(t, int64(0), svc2.Status().Stats.OffNetworkDropped)
 }

@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"sort"
 	"strconv"
+	"time"
 
 	"mibee-steward/internal/domain"
 	"mibee-steward/internal/service/scannerv2"
@@ -48,6 +49,20 @@ func buildScanAttributes(rep scannerv2.HostReport) domain.ScanAttributes {
 		ScanSource:          "scanner_v2",
 		LastScanRttMs:       rep.RTTMs,
 		ProxyServices:       f["proxy_services"] == "1",
+		LivenessBasis:       rep.LivenessBasis,
+		LivenessBases:       rep.LivenessBases,
+	}
+	// Liveness explainability: the report's verdict travels with the row. A
+	// report without a basis (pre-contract path, or a passive sighting the
+	// coordinator synthesized before stamping) is recorded as the passive basis
+	// when it is flagged passive — the row must never claim more than was proven.
+	if rep.LivenessBasis == "" && rep.Passive {
+		attr.LivenessBasis = "passive"
+		attr.LivenessBases = []string{"passive"}
+	}
+	attr.LivenessPassive = attr.LivenessBasis == "passive"
+	if !rep.LivenessAt.IsZero() {
+		attr.LivenessAt = rep.LivenessAt.UTC().Format(time.RFC3339)
 	}
 
 	// node_exporter-sourced numeric fields (previously discarded by the bridge).

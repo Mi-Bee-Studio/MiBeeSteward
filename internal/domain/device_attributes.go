@@ -74,6 +74,22 @@ type ScanAttributes struct {
 	ScanSource    string `json:"scan_source,omitempty"`
 	LastScannedAt string `json:"last_scanned_at,omitempty"` // RFC3339; empty when never scanned
 
+	// Liveness explainability (the liveness contract, internal/service/
+	// scannerv2/liveness): WHAT proved the device was on the wire at its last
+	// observation, so an "online" row is never a bare assertion. Basis is the
+	// strongest proof: icmp | tcp | snmp | app | udp | arp | passive. Empty on
+	// rows written before the contract existed.
+	LivenessBasis string `json:"liveness_basis,omitempty"`
+	// LivenessBases lists every proof that fired at the last observation,
+	// strongest first.
+	LivenessBases []string `json:"liveness_bases,omitempty"`
+	// LivenessAt is the observation time of LivenessBasis (RFC3339). For a
+	// passive-only sighting it is the announcement time, not the scan time.
+	LivenessAt string `json:"liveness_at,omitempty"`
+	// LivenessPassive marks a device proven present ONLY by a passive
+	// observation (it answered no probe): on the wire, but unprobed.
+	LivenessPassive bool `json:"liveness_passive,omitempty"`
+
 	// Scanner classification summary
 	InferredType        string `json:"inferred_type,omitempty"`
 	InferredTypeSource  string `json:"inferred_type_source,omitempty"` // "protocol" (SNMP/RTSP/ONVIF/mDNS evidence: trustworthy) | "heuristic" (hostname/brand keyword guess: spoofable) | "" (legacy/unknown)

@@ -206,10 +206,16 @@ pub async fn run(
                     );
                 }
                 if let Some((ip, mac)) = routing.report_host {
+                    // eBPF sees frames the DEVICE emitted (passive:* namespace
+                    // is liveness-grade by construction), so the sighting may
+                    // report passive presence — and says so on the wire.
                     reporter
                         .report_passive(ReportedHost {
                             ip,
                             alive: true,
+                            liveness_basis: "passive".to_string(),
+                            liveness_bases: vec!["passive".to_string()],
+                            liveness_at: crate::wire::now_rfc3339(),
                             mac,
                             ..Default::default()
                         })

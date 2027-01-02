@@ -269,8 +269,8 @@ func TestHandle_NewHost_TriggerIdentifyFalse_SynthesizesOnly(t *testing.T) {
 func TestHandle_RecentDedupSuppressesBurst(t *testing.T) {
 	svc, sink, ident, _ := newTestService(t, false)
 	// Fire the same IP twice in quick succession.
-	svc.Emit(NewHostEvent{IP: "10.0.0.12", Source: "router_arp"})
 	svc.Emit(NewHostEvent{IP: "10.0.0.12", Source: "arp_cache"})
+	svc.Emit(NewHostEvent{IP: "10.0.0.12", Source: "mdns"})
 	time.Sleep(150 * time.Millisecond)
 
 	if sink.count() != 1 {
@@ -284,7 +284,13 @@ func TestHandle_RecentDedupSuppressesBurst(t *testing.T) {
 // --- router_arp source diff ---
 
 func TestRouterARPSweep_DiffsAndEmitsOnlyNew(t *testing.T) {
-	svc, sink, _, _ := newTestService(t, false)
+	// router_arp rows are identity-grade: the coordinator records a host only
+	// after the identify probe answers, so the fake identifier says alive.
+	svc, sink, ident, _ := newTestService(t, true)
+	for _, ip := range []string{"10.0.0.20", "10.0.0.21", "10.0.0.22"} {
+		ident.alive[ip] = true
+		ident.reports[ip] = scannerv2.HostReport{IP: ip, Alive: true, LivenessBasis: "icmp"}
+	}
 	src := &RouterARPSource{
 		routers:   []string{"dummy"}, // walk will fail; we inject the table directly
 		community: "public",

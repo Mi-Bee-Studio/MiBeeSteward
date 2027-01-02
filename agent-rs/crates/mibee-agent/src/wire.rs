@@ -136,6 +136,16 @@ fn is_zero_f64(v: &f64) -> bool {
 pub struct ReportedHost {
     pub ip: String,
     pub alive: bool,
+    /// Liveness contract (Go `domain.ReportedHost` parity): WHAT proved the
+    /// host on the wire — icmp|tcp|snmp|app|udp|arp|passive — so the center
+    /// records an explainable "online" instead of a bare assertion.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub liveness_basis: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub liveness_bases: Vec<String>,
+    /// RFC3339 observation time of `liveness_basis`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub liveness_at: String,
     #[serde(default, skip_serializing_if = "is_zero_i64")]
     pub rtt_ms: i64,
     #[serde(default, skip_serializing_if = "String::is_empty")]

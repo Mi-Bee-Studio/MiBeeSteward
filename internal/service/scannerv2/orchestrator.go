@@ -19,6 +19,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"mibee-steward/internal/service/scannerv2/liveness"
 )
 
 // HostReport is the aggregated result of scanning one IP through the pipeline.
@@ -55,6 +57,16 @@ type HostReport struct {
 	// persisted service columns must be preserved. Honest "observed none" uses
 	// the normal empty JSON instead.
 	NoServiceData bool
+	// LivenessBasis records WHAT proved the host on the wire at this scan
+	// (the liveness contract: icmp|tcp|snmp|app|udp|arp|passive). Empty when
+	// not alive. Persisted into scan_attributes so an "online" row is never a
+	// bare assertion — the UI and the API can always answer "how do we know".
+	LivenessBasis string
+	// LivenessBases lists every basis that fired, strongest first.
+	LivenessBases []string
+	// LivenessAt is the observation time of the strongest basis. For a
+	// passive-only sighting it is the announcement time, not the scan time.
+	LivenessAt time.Time
 }
 
 // OrchestratorConfig tunes orchestrator behavior.
@@ -119,6 +131,19 @@ type Orchestrator struct {
 	// (default) disables the post-scan MAC re-read. Injected by the engine layer
 	// to avoid a scannerv2 → probe → scannerv2 import cycle.
 	macResolver func(ip string) (mac, device, vendor, ouiPrefix string)
+	// arpPreLookup / arpPostLookup read the LOCAL kernel neighbour entry for
+	// ip before and after gather. Absent-before / resolved-after means the
+	// neighbour answered ARP during this scan (presence, basis arp);
+	// present-before is a cache row of unknown age (identity only), so a STALE
+	// row for a device that left minutes ago never keeps it alive. Both must
+	// be LOCAL reads: the macResolver falls back to a router's SNMP ARP table
+	// for cross-subnet hosts, and a table row on another box proves nothing
+	// about this scan. nil disables the arp basis.
+	arpPreLookup  func(ip string) (mac string)
+	arpPostLookup func(ip string) (mac string)
+	// seedTTL bounds how long a passive observation (seed) vouches for
+	// presence; 0 = liveness.DefaultSeedTTL.
+	seedTTL time.Duration
 	// neighborIdentityInfer is called during the neighbor enrichment pass to infer
 	// device identity (vendor/model/type) from neighbor evidence carrying identity
 	// keys (sys_name, sys_desc, platform, version). Returns a map of fields to
@@ -140,6 +165,23 @@ func (o *Orchestrator) SetSeedEvidence(f func(ip string) []Evidence) {
 // construction time.
 func (o *Orchestrator) SetMACResolver(f func(ip string) (mac, device, vendor, ouiPrefix string)) {
 	o.macResolver = f
+}
+
+// SetARPLookups injects the local pre-/post-gather neighbour-cache reads (see
+// LookupMACPreScan / LookupMACPostScan in package probe). Either nil disables
+// the arp liveness basis. Safe to call once at engine construction time.
+func (o *Orchestrator) SetARPLookups(pre, post func(ip string) (mac string)) {
+	o.arpPreLookup = pre
+	o.arpPostLookup = post
+}
+
+// SetSeedTTL bounds passive-observation validity for every scan. <= 0 selects
+// the contract default. Safe to call once at engine construction time.
+func (o *Orchestrator) SetSeedTTL(ttl time.Duration) {
+	if ttl <= 0 {
+		ttl = liveness.DefaultSeedTTL
+	}
+	o.seedTTL = ttl
 }
 
 // SetNeighborIdentityInfer injects a neighbor identity inference callback used
@@ -194,6 +236,15 @@ func (o *Orchestrator) SetTimeouts(perHost time.Duration, concurrentHosts int) {
 func (o *Orchestrator) Run(ctx context.Context, ip string, hint ProbeHint) HostReport {
 	report := HostReport{IP: ip, Collected: make(map[string]CollectedData)}
 
+	// ⓪ Pre-gather neighbour snapshot. Whether the scanner's kernel already
+	// holds a resolved entry for this IP tells, after gather, whether the
+	// neighbour answered ARP DURING this scan (a fresh resolution = presence)
+	// or merely still sits in the cache from an earlier exchange (a STALE row
+	// for a device that left minutes ago is identity, never presence).
+	preMAC := ""
+	if o.arpPreLookup != nil {
+		preMAC = o.arpPreLookup(ip)
+	}
 	// ① gather: run every probe in parallel, prepending any passive-discovery
 	// seed evidence for this IP (lease hostnames / mDNS / SSDP announcements;
 	// #377: the passive channel's data must reach the classifiers too).
@@ -203,11 +254,68 @@ func (o *Orchestrator) Run(ctx context.Context, ip string, hint ProbeHint) HostR
 			evidence = append(seeds, evidence...)
 		}
 	}
+
+	// Post-gather MAC re-read: the concurrent ARPProbe may have run before the
+	// ICMP/TCP probes populated the kernel's neighbour cache, missing the entry
+	// on a cold scan. By now gather has completed, so re-query the cache and
+	// synthesize a "mac" evidence. This lifts cold-scan MAC coverage from ~3%
+	// to ~60%+ in testing. The resolver also carries the OUI-derived vendor so
+	// the synthesized evidence matches the shape ARPProbe emits.
+	//
+	// The resolver's answer is CURRENT L2 truth and outranks every passive
+	// seed: a DHCP lease / mDNS cache entry for this IP may name its PREVIOUS
+	// occupant. The report builder takes the FIRST "mac" evidence, so a stale
+	// seed used to win whenever the ARP probe missed, moving a live device onto
+	// an address it no longer held (field-seen: .150/.41 shadow rows that made
+	// the real host disappear from the inventory). Always ask the resolver and
+	// put its answer first.
+	var postMAC, postDev, postVendor, postPrefix string
+	if o.macResolver != nil {
+		postMAC, postDev, postVendor, postPrefix = o.macResolver(ip)
+	}
+	if postMAC != "" && firstMAC(evidence) != postMAC {
+		raw := map[string]string{"mac": postMAC, "device": postDev}
+		if postVendor != "" {
+			raw["vendor"] = postVendor
+			raw["oui_prefix"] = postPrefix
+			raw["oui_vendor"] = postVendor
+		}
+		evidence = append([]Evidence{{
+			Source:     "active:arp",
+			Kind:       "mac",
+			IP:         ip,
+			Protocol:   "arp",
+			RawData:    raw,
+			Confidence: 1.0,
+			ObservedAt: time.Now(),
+		}}, evidence...)
+	}
+
+	// ①′ Liveness contract (package liveness): presence needs a RESPONSE
+	// from the target during this scan, a neighbour entry the kernel resolved
+	// during it, or a FRESH passive observation. Kernel ARP rows, reverse-DNS
+	// answers and lease-table seeds describe the device without proving it is
+	// on the wire — they enrich a live row but can never create one. Stale
+	// seeds are dropped from the evidence altogether (they may name the
+	// address's previous occupant). Both engines share this contract and the
+	// vectors in contracts/liveness/.
+	now := time.Now()
+	// The arp basis uses LOCAL reads only (see arpPreLookup).
+	localPostMAC := ""
+	if o.arpPostLookup != nil {
+		localPostMAC = o.arpPostLookup(ip)
+	}
+	verdict := liveness.Evaluate(evidence, liveness.Options{
+		Now:                   now,
+		SeedTTL:               o.seedTTL,
+		ARPResolvedDuringScan: o.arpPreLookup != nil && o.arpPostLookup != nil && preMAC == "" && localPostMAC != "",
+	})
+	evidence = verdict.Evidence
 	report.Evidence = evidence
-	// Liveness heuristic: a host with at least one non-icmp evidence OR an
-	// explicit port_open evidence is alive. (ICMP liveness is set by the icmp
-	// probe emitting a port_open/echo evidence, see probe/icmp.go in Phase 2.)
-	report.Alive = len(evidence) > 0
+	report.Alive = verdict.Alive
+	report.LivenessBasis = string(verdict.Basis)
+	report.LivenessBases = basesToStrings(verdict.Bases)
+	report.LivenessAt = verdict.At
 
 	// ① persist raw evidence (persistence failures never abort; see Phase 1).
 	if o.repo != nil {
@@ -227,44 +335,6 @@ func (o *Orchestrator) Run(ctx context.Context, ip string, hint ProbeHint) HostR
 	}
 	report.Services = services
 
-	// Post-gather MAC re-read: the concurrent ARPProbe may have run before the
-	// ICMP/TCP probes populated the kernel's neighbour cache, missing the entry
-	// on a cold scan. By now gather has completed, so re-query the cache and
-	// synthesize a "mac" evidence. This lifts cold-scan MAC coverage from ~3%
-	// to ~60%+ in testing. The resolver also carries the OUI-derived vendor so
-	// the synthesized evidence matches the shape ARPProbe emits.
-	//
-	// The resolver's answer is CURRENT L2 truth and outranks every passive
-	// seed: a DHCP lease / mDNS cache entry for this IP may name its PREVIOUS
-	// occupant. The report builder takes the FIRST "mac" evidence, so a stale
-	// seed used to win whenever the ARP probe missed, moving a live device onto
-	// an address it no longer held (field-seen: .150/.41 shadow rows that made
-	// the real host disappear from the inventory). Always ask the resolver and
-	// put its answer first.
-	if o.macResolver != nil {
-		if mac, dev, vendor, ouiPrefix := o.macResolver(ip); mac != "" {
-			if firstMAC(evidence) != mac {
-				raw := map[string]string{"mac": mac, "device": dev}
-				if vendor != "" {
-					raw["vendor"] = vendor
-					raw["oui_prefix"] = ouiPrefix
-					raw["oui_vendor"] = vendor
-				}
-				ev := Evidence{
-					Source:     "active:arp",
-					Kind:       "mac",
-					IP:         ip,
-					Protocol:   "arp",
-					RawData:    raw,
-					Confidence: 1.0,
-					ObservedAt: time.Now(),
-				}
-				evidence = append([]Evidence{ev}, evidence...)
-				report.Evidence = evidence
-			}
-		}
-	}
-
 	// ② persist service identities. Called even with zero services when the
 	// scan positively closed ports (RST evidence), confirmed-gone rows must
 	// be removed; a zero-service cycle with no closure signal keeps the old
@@ -279,6 +349,18 @@ func (o *Orchestrator) Run(ctx context.Context, ip string, hint ProbeHint) HostR
 	o.dispatch(ctx, &report, hint)
 
 	return report
+}
+
+// basesToStrings renders the fired bases for the report (nil when none).
+func basesToStrings(bases []liveness.Basis) []string {
+	if len(bases) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(bases))
+	for _, b := range bases {
+		out = append(out, string(b))
+	}
+	return out
 }
 
 // firstMAC returns the MAC carried by the first "mac" evidence, or "" when

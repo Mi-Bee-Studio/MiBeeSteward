@@ -163,6 +163,7 @@ async fn run_agent(cfg: Config, config_path: &str) -> Result<(), String> {
         routers: cfg.scanner.router_arp.routers.clone(),
         allow_reserved: cfg.scanner.allow_reserved_targets,
         seeds: AsyncMutex::new(std::collections::HashMap::new()),
+        seed_ttl: Duration::from_secs(cfg.scanner.discovery.seed_ttl_seconds.max(0) as u64),
     });
 
     let client = Arc::new(CenterClient::new(
@@ -361,22 +362,34 @@ async fn run_agent(cfg: Config, config_path: &str) -> Result<(), String> {
             let engine = engine_disc;
             let reporter = reporter_disc;
             loop {
-                for (ip, hostname, mac) in sources.sweep(&engine, &mut state).await {
+                for sighting in sources.sweep(&engine, &mut state).await {
+                    // Presence gate (liveness contract): a table-reading source
+                    // (dhcp_leases, router_arp) describes a booking or a
+                    // remembered neighbour — it must NOT be reported as an
+                    // alive host. Only a sighting the DEVICE produced
+                    // (arp_cache, conntrack, dns_log, mdns/ssdp...) may report
+                    // passive presence; the table sources still seeded the
+                    // engine's observation cache inside sweep() for identity.
+                    if !mibee_agent::engine::liveness::event_vouches_presence(sighting.source) {
+                        continue;
+                    }
                     // Passive names (DHCP lease files, DNS sightings) can carry
                     // mojibake exactly like the probe decoders do — the same
                     // plausibility gate applies before the name reaches the wire.
-                    let hostname = hostname
+                    let hostname = sighting
+                        .hostname
                         .filter(|h| mibee_agent::engine::identify::plausible_hostname(h));
-                    let mut host = mibee_agent::wire::ReportedHost {
-                        ip,
+                    let now = mibee_agent::wire::now_rfc3339();
+                    let host = mibee_agent::wire::ReportedHost {
+                        ip: sighting.ip,
                         alive: true,
+                        liveness_basis: "passive".to_string(),
+                        liveness_bases: vec!["passive".to_string()],
+                        liveness_at: now,
                         hostname: hostname.unwrap_or_default(),
-                        mac: mac.unwrap_or_default(),
+                        mac: sighting.mac.unwrap_or_default(),
                         ..Default::default()
                     };
-                    if host.mac.is_empty() {
-                        // avoid empty-string wire fields (omitempty handles it)
-                    }
                     reporter.report_passive(host).await;
                 }
                 tokio::select! {

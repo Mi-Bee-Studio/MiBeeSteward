@@ -128,6 +128,14 @@ pub struct DiscoveryConfig {
     /// Poll cadence seconds (default 60).
     #[serde(default)]
     pub interval: i64,
+    /// How long a passive observation (lease hostname, overheard mDNS/SSDP
+    /// announcement, ARP sighting) stays usable as scan seed evidence and may
+    /// vouch for presence — the liveness contract (Go
+    /// `scanner.discovery.seed_ttl_seconds`). An older observation may name the
+    /// address's PREVIOUS occupant, so it is dropped rather than trusted.
+    /// Default 600 = one scan cadence + the poll.
+    #[serde(default)]
+    pub seed_ttl_seconds: i64,
     #[serde(default)]
     pub trigger_identify: bool,
     #[serde(default)]
@@ -246,6 +254,14 @@ impl Config {
         }
         if self.scanner.discovery.interval <= 0 {
             self.scanner.discovery.interval = 60;
+        }
+        // Seed TTL: one scan cadence + the discovery poll; floor 30s so a typo
+        // can never expire observations faster than a sweep runs (Go parity).
+        if self.scanner.discovery.seed_ttl_seconds <= 0 {
+            self.scanner.discovery.seed_ttl_seconds = 600;
+        }
+        if self.scanner.discovery.seed_ttl_seconds < 30 {
+            self.scanner.discovery.seed_ttl_seconds = 30;
         }
         if !self.center.fingerprint_sync.interval.is_empty()
             && duration_secs(&self.center.fingerprint_sync.interval) < 60

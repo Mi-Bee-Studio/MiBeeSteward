@@ -8978,6 +8978,17 @@ export interface components {
             scan_source?: string;
             /** @description RFC3339; empty when never scanned */
             last_scanned_at?: string;
+            /**
+             * @description Liveness contract: the strongest proof that the device was on the wire at its last observation. icmp/tcp/snmp/app/udp = the device answered a probe; arp = its neighbour entry was resolved during the scan; passive = only an overheard announcement or flow (no probe answered). Empty on rows written before the contract existed.
+             * @enum {string}
+             */
+            liveness_basis?: "" | "icmp" | "tcp" | "snmp" | "app" | "udp" | "arp" | "passive";
+            /** @description Every proof that fired at the last observation, strongest first. */
+            liveness_bases?: ("icmp" | "tcp" | "snmp" | "app" | "udp" | "arp" | "passive")[];
+            /** @description RFC3339 observation time of liveness_basis; for a passive sighting the announcement time */
+            liveness_at?: string;
+            /** @description Presence rests solely on a passive observation — on the wire */
+            liveness_passive?: boolean;
             inferred_type?: string;
             /**
              * @description protocol = evidence-backed (trustworthy); heuristic = hostname/brand guess (spoofable)

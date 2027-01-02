@@ -11,9 +11,11 @@ package runner
 
 import (
 	"strconv"
+	"time"
 
 	"mibee-steward/internal/domain"
 	"mibee-steward/internal/service/scannerv2"
+	"mibee-steward/internal/service/scannerv2/liveness"
 	"mibee-steward/internal/service/scannerv2/store"
 )
 
@@ -203,13 +205,35 @@ func ReportedHostToReport(h domain.ReportedHost) scannerv2.HostReport {
 		})
 	}
 
+	// Liveness explainability from the wire: the agent's verdict travels into
+	// the report so the row records what proved presence. Unknown basis values
+	// are dropped (a buggy or newer agent cannot invent a basis the center
+	// cannot explain); an agent too old to send any basis leaves the fields
+	// empty, which the bridge reads as "legacy, unproven" rather than guessing.
+	basis := liveness.ParseBasis(h.LivenessBasis)
+	var bases []string
+	for _, b := range h.LivenessBases {
+		if pb := liveness.ParseBasis(b); pb != liveness.BasisNone {
+			bases = append(bases, string(pb))
+		}
+	}
+	var livenessAt time.Time
+	if h.LivenessAt != "" {
+		if ts, err := time.Parse(time.RFC3339, h.LivenessAt); err == nil {
+			livenessAt = ts
+		}
+	}
+
 	return scannerv2.HostReport{
-		IP:         h.IP,
-		Alive:      h.Alive,
-		RTTMs:      h.RTTMs,
-		Evidence:   evidence,
-		Services:   services,
-		Heartbeats: heartbeats,
+		IP:            h.IP,
+		Alive:         h.Alive,
+		RTTMs:         h.RTTMs,
+		Evidence:      evidence,
+		Services:      services,
+		Heartbeats:    heartbeats,
+		LivenessBasis: string(basis),
+		LivenessBases: bases,
+		LivenessAt:    livenessAt,
 		Device: scannerv2.DeviceRef{
 			IP:     h.IP,
 			Name:   wireHostname,

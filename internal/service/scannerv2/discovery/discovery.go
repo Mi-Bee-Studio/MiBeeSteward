@@ -41,6 +41,7 @@ import (
 	"mibee-steward/internal/service/identity"
 	"mibee-steward/internal/service/scannerv2"
 	"mibee-steward/internal/service/scannerv2/engine"
+	"mibee-steward/internal/service/scannerv2/liveness"
 	"mibee-steward/internal/service/scannerv2/runner"
 )
 
@@ -101,9 +102,24 @@ type Config struct {
 	Interval time.Duration
 	// TriggerIdentify, when true, runs a single-IP full identification scan on
 	// each genuinely-new host so it gets a type + services immediately. When
-	// false, the host is recorded with inferred_type="unknown" + a bare ICMP
-	// heartbeat.
+	// false, only a sighting that itself vouches for presence (the device
+	// transmitted: mDNS/SSDP, ARP resolution, a conntrack flow...) is recorded,
+	// as inferred_type="unknown" + a bare ICMP heartbeat. A table-reading
+	// source (DHCP leases, router ARP) must pass a probe first either way: a
+	// lease says the device is booked here, not that it is here.
 	TriggerIdentify bool
+	// SeedTTL bounds how long a passive observation stays usable as seed
+	// evidence (and may vouch for presence). <= 0 selects the liveness
+	// contract default. The engine's evaluator and this cache must agree.
+	SeedTTL time.Duration
+}
+
+// seedTTL resolves the effective observation TTL.
+func (c Config) seedTTL() time.Duration {
+	if c.SeedTTL <= 0 {
+		return liveness.DefaultSeedTTL
+	}
+	return c.SeedTTL
 }
 
 // Service is the passive-discovery coordinator. It owns the sources and the
@@ -155,16 +171,17 @@ type Service struct {
 // written under statsMu (handle runs on the single consumer goroutine) and read
 // by the status endpoint, so a RWMutex is sufficient, no atomics needed.
 type statsSnapshot struct {
-	EventsReceived    int64 // total events pushed into the consumer
-	SuppressedRecent  int64 // dropped by the 5-min memory dedup
-	KnownHostSkipped  int64 // dropped by the DB pre-check (already tracked)
-	IdentifyTriggered int64 // single-IP identify scan ran
-	IdentifyAlive     int64 // identify scan found the host alive
-	IdentifyDead      int64 // identify scan found host unresponsive (synthesized instead)
-	DeviceRecorded    int64 // sink.Apply created a new device
-	MACOnlyEnriched   int64 // MAC-only sighting merged wifi telemetry into a known device
-	MACOnlyAnchored   int64 // MAC-only sighting of an unknown chassis synthesized a device row (#522)
-	OffNetworkDropped int64 // dropped: matched no known CIDR while geometry exists
+	EventsReceived      int64 // total events pushed into the consumer
+	SuppressedRecent    int64 // dropped by the 5-min memory dedup
+	KnownHostSkipped    int64 // dropped by the DB pre-check (already tracked)
+	IdentifyTriggered   int64 // single-IP identify scan ran
+	IdentifyAlive       int64 // identify scan found the host alive
+	IdentifyDead        int64 // identify scan found the host unresponsive (recorded only when the sighting itself vouches for presence)
+	DeviceRecorded      int64 // sink.Apply created a new device
+	MACOnlyEnriched     int64 // MAC-only sighting merged wifi telemetry into a known device
+	MACOnlyAnchored     int64 // MAC-only sighting of an unknown chassis synthesized a device row (#522)
+	OffNetworkDropped   int64 // dropped: matched no known CIDR while geometry exists
+	IdentityOnlySkipped int64 // dropped: a table-reading sighting failed its probe (no presence proof)
 }
 
 // recentEvent is one entry in the status endpoint's "last N discoveries" ring.
@@ -254,6 +271,17 @@ func (s *Service) Observe(ip string, evs ...scannerv2.Evidence) {
 	if ip == "" || len(evs) == 0 {
 		return
 	}
+	// An observation is only as good as its timestamp: the seed TTL (and the
+	// liveness contract's passive basis) key on ObservedAt, so a source that
+	// forgot to stamp it gets the observation time it actually happened at —
+	// never a zero time that would read as "stale forever" or "fresh forever"
+	// depending on the reader.
+	now := time.Now()
+	for i := range evs {
+		if evs[i].ObservedAt.IsZero() {
+			evs[i].ObservedAt = now
+		}
+	}
 	s.obsMu.Lock()
 	defer s.obsMu.Unlock()
 	if len(s.obs) >= maxObservedIPs {
@@ -300,15 +328,34 @@ func (s *Service) Observe(ip string, evs ...scannerv2.Evidence) {
 
 // EvidenceFor returns the cached passive observations for an IP, newest first
 // (oldest dropped at the cap). The engine's seed hook calls this at scan time;
-// an empty slice means "nothing overheard".
+// an empty slice means "nothing overheard". Observations older than the seed
+// TTL are NOT returned and are evicted from the cache: a lease hostname or an
+// mDNS announcement from hours ago may describe the address's previous
+// occupant, so it must reach neither the classifiers nor the liveness verdict.
 func (s *Service) EvidenceFor(ip string) []scannerv2.Evidence {
 	s.obsMu.Lock()
 	defer s.obsMu.Unlock()
-	if len(s.obs[ip]) == 0 {
+	cached := s.obs[ip]
+	if len(cached) == 0 {
 		return nil
 	}
-	out := make([]scannerv2.Evidence, len(s.obs[ip]))
-	copy(out, s.obs[ip])
+	cutoff := time.Now().Add(-s.cfg.seedTTL())
+	fresh := cached[:0:0]
+	for _, ev := range cached {
+		if ev.ObservedAt.Before(cutoff) {
+			continue
+		}
+		fresh = append(fresh, ev)
+	}
+	if len(fresh) == 0 {
+		delete(s.obs, ip)
+		return nil
+	}
+	if len(fresh) != len(cached) {
+		s.obs[ip] = fresh
+	}
+	out := make([]scannerv2.Evidence, len(fresh))
+	copy(out, fresh)
 	return out
 }
 
@@ -463,32 +510,58 @@ func (s *Service) handle(ctx context.Context, ev NewHostEvent) {
 
 	s.logger.Info("discovery: new host found", "ip", ev.IP, "mac", ev.MAC, "source", ev.Source)
 
+	// Presence gate (liveness contract). A sighting may mint a device row
+	// only when something proves the device is on the wire: the identify
+	// probe answering, or the sighting itself being a frame/fact the DEVICE
+	// produced (liveness.EventVouchesPresence). A table-reading source — the
+	// DHCP lease file, a router's SNMP ARP table — describes a booking or a
+	// remembered neighbour; recording it as "online" is how sleeping phones
+	// and long-gone laptops accumulated as ghosts. Such a sighting that fails
+	// its probe is dropped: the next scan finds the device when it is really
+	// back, and a device that never answers anything is invisible by design.
+	vouches := liveness.EventVouchesPresence(ev.Source)
+	identifyTry := s.cfg.TriggerIdentify && s.ident != nil
 	var rep scannerv2.HostReport
-	if s.cfg.TriggerIdentify && s.ident != nil {
+	proven := false
+	if identifyTry {
 		s.statsMu.Lock()
 		s.stats.IdentifyTriggered++
 		s.statsMu.Unlock()
 		if r, alive := s.ident.Identify(ctx, ev.IP); alive {
-			rep = r
 			// If the source carried a MAC the identify scan might not have
 			// (cross-subnet), fold it in so the bridge's MAC-primary identity
 			// matches across roamers.
-			rep = foldMAC(rep, ev.MAC)
-			rep = foldHints(rep, ev.Hints)
+			rep = foldHints(foldMAC(r, ev.MAC), ev.Hints)
+			proven = true
 			s.statsMu.Lock()
 			s.stats.IdentifyAlive++
 			s.statsMu.Unlock()
-		} else {
-			// Host was ARP-seen but didn't respond to the active probes (firewalled
-			// ICMP, scan raced ahead of boot). Record it minimally so it's at least
-			// tracked, rather than silently dropping the sighting.
-			rep = synthesizeReport(ev)
+		}
+	}
+	switch {
+	case proven:
+		// Probe-proven report; falls through to Apply below.
+	case vouches:
+		// The device transmitted (mDNS announcement, ARP reply, flow...) but
+		// answers no probe — a stealthy IoT box. Record it as a PASSIVE
+		// presence with the sighting time, never as probe-proven.
+		rep = synthesizeReport(ev)
+		if identifyTry {
 			s.statsMu.Lock()
 			s.stats.IdentifyDead++
 			s.statsMu.Unlock()
 		}
-	} else {
-		rep = synthesizeReport(ev)
+	default:
+		s.statsMu.Lock()
+		if identifyTry {
+			s.stats.IdentifyDead++
+		}
+		s.stats.IdentityOnlySkipped++
+		s.statsMu.Unlock()
+		s.recordEvent(ev, "skipped_no_presence")
+		s.logger.Debug("discovery: sighting vouches for nothing and its probe did not answer; not recorded",
+			"ip", ev.IP, "source", ev.Source)
+		return
 	}
 
 	isNew := s.sink.Apply(ctx, rep)
@@ -743,17 +816,48 @@ func (s *Service) sweepRecent() {
 		}
 	}
 	s.recentMu.Unlock()
+	s.sweepObservations()
 }
 
-// synthesizeReport builds a minimal HostReport for a host that was seen by a
-// passive source but not (or not yet) identified. It carries the MAC as evidence
-// (so the bridge's MAC-primary identity logic still works for roamers) and an
-// "unknown" type so the device is tracked even when the identify scan is
-// disabled or the host is unresponsive to active probes.
+// sweepObservations evicts observation-cache entries whose newest fact is
+// older than the seed TTL. Runs with the recent-map sweep so an IP that is
+// never scanned (outside every task's targets, or a device that left and let
+// its lease lapse) does not linger until the hard 4096-IP cap.
+func (s *Service) sweepObservations() {
+	cutoff := time.Now().Add(-s.cfg.seedTTL())
+	s.obsMu.Lock()
+	for ip, evs := range s.obs {
+		fresh := false
+		for _, ev := range evs {
+			if !ev.ObservedAt.Before(cutoff) {
+				fresh = true
+				break
+			}
+		}
+		if !fresh {
+			delete(s.obs, ip)
+		}
+	}
+	s.obsMu.Unlock()
+}
+
+// synthesizeReport builds a minimal HostReport for a host whose sighting
+// itself vouches for presence (the device transmitted) but which was not (or
+// could not be) identified by a probe. It carries the MAC as evidence (so the
+// bridge's MAC-primary identity logic still works for roamers), an "unknown"
+// type, and the PASSIVE liveness basis with the sighting time — the row is
+// honest about being observed, not probed.
 func synthesizeReport(ev NewHostEvent) scannerv2.HostReport {
+	at := ev.ObservedAt
+	if at.IsZero() {
+		at = time.Now()
+	}
 	rep := scannerv2.HostReport{
-		IP:    ev.IP,
-		Alive: true,
+		IP:            ev.IP,
+		Alive:         true,
+		LivenessBasis: string(liveness.BasisPassive),
+		LivenessBases: []string{string(liveness.BasisPassive)},
+		LivenessAt:    at,
 		Device: scannerv2.DeviceRef{
 			IP:     ev.IP,
 			Fields: map[string]string{"inferred_type": "unknown"},

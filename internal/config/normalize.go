@@ -123,6 +123,14 @@ func normalizeDiscovery(cfg *Config) {
 	if d.Interval <= 0 {
 		d.Interval = 60
 	}
+	// Seed TTL: one scan cadence + the discovery poll. Clamped to a sane floor
+	// (30s) so a typo can never expire observations faster than a sweep runs.
+	if d.SeedTTLSeconds <= 0 {
+		d.SeedTTLSeconds = 600
+	}
+	if d.SeedTTLSeconds < 30 {
+		d.SeedTTLSeconds = 30
+	}
 }
 
 // normalizeRBAC canonicalizes rbac.scope_default. Empty or unrecognized values

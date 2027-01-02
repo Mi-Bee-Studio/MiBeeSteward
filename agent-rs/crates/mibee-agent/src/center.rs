@@ -325,8 +325,13 @@ pub struct Reporter {
 }
 
 struct ReporterState {
+    /// Scan-batch hosts (origin "", carries the network state hash).
     buffer: Vec<crate::wire::ReportedHost>,
-    passive: bool,
+    /// Passive-origin hosts (origin "passive", no state hash). A SEPARATE
+    /// buffer on purpose: one shared buffer with a single flag used to mark a
+    /// coalesced scan+passive batch "passive" wholesale, so the center lost
+    /// the state hash and treated every scanned host as passive.
+    passive_buffer: Vec<crate::wire::ReportedHost>,
     pending: Vec<AgentReport>, // oldest-first, cap 100 drop-oldest
     last_post_ms: i64,
     /// First unix-ms a POST may be attempted again after a 401; 0 = none.
@@ -350,7 +355,7 @@ impl Reporter {
             clock,
             state: Mutex::new(ReporterState {
                 buffer: Vec::new(),
-                passive: false,
+                passive_buffer: Vec::new(),
                 pending: Vec::new(),
                 last_post_ms: 0,
                 auth_retry_after_ms: 0,
@@ -378,31 +383,39 @@ impl Reporter {
         *self.clock_offset_ms.lock().unwrap() = offset_ms;
     }
 
-    /// Buffer alive hosts from a scan; early flush at max_buf.
+    /// Buffer alive hosts from a scan; early flush at max_buf. Scan batches
+    /// always carry the state hash and origin "" — never mixed with passive
+    /// hosts (see passive_buffer).
     pub async fn report(&self, hosts: Vec<crate::wire::ReportedHost>) {
         self.scans_total.fetch_add(1, Ordering::Relaxed);
         let mut st = self.state.lock().await;
         st.buffer.extend(hosts);
         if st.buffer.len() >= self.max_buf {
             let batch = std::mem::take(&mut st.buffer);
-            let passive = std::mem::take(&mut st.passive);
             drop(st);
-            self.flush(batch, passive).await;
+            self.flush(batch, false).await;
         }
     }
 
     /// Buffer a single passive-origin host (origin:"passive", no state hash).
+    /// Kept in its own buffer so a passive sighting can never flip a scan
+    /// batch's origin or strip its state hash; early flush at max_buf.
     pub async fn report_passive(&self, host: crate::wire::ReportedHost) {
         let mut st = self.state.lock().await;
-        st.buffer.push(host);
-        st.passive = true;
+        st.passive_buffer.push(host);
+        if st.passive_buffer.len() >= self.max_buf {
+            let batch = std::mem::take(&mut st.passive_buffer);
+            drop(st);
+            self.flush(batch, true).await;
+        }
     }
 
-    /// One flush tick: drain ONE pending retry (no state hash), then the
-    /// current buffer (with hash unless passive), else heartbeat when idle
-    /// and >=30s since any successful POST. During a 401 cool-down the tick
-    /// is a no-op — the center just told us our token is unknown, so we
-    /// stay quiet and keep buffering until the window passes (#554).
+    /// One flush tick: drain ONE pending retry (no state hash), then the scan
+    /// buffer (with hash), then the passive buffer (origin "passive"), else
+    /// heartbeat when idle and >=30s since any successful POST. During a 401
+    /// cool-down the tick is a no-op — the center just told us our token is
+    /// unknown, so we stay quiet and keep buffering until the window passes
+    /// (#554).
     pub async fn tick(&self) {
         {
             let mut st = self.state.lock().await;
@@ -418,9 +431,14 @@ impl Reporter {
         let mut st = self.state.lock().await;
         if !st.buffer.is_empty() {
             let batch = std::mem::take(&mut st.buffer);
-            let passive = std::mem::take(&mut st.passive);
             drop(st);
-            self.flush(batch, passive).await;
+            self.flush(batch, false).await;
+            return;
+        }
+        if !st.passive_buffer.is_empty() {
+            let batch = std::mem::take(&mut st.passive_buffer);
+            drop(st);
+            self.flush(batch, true).await;
             return;
         }
         let now = self.clock.now_unix_ms();
@@ -471,9 +489,14 @@ impl Reporter {
         }
         if !st.buffer.is_empty() {
             let batch = std::mem::take(&mut st.buffer);
-            let passive = std::mem::take(&mut st.passive);
             drop(st);
-            self.flush(batch, passive).await;
+            self.flush(batch, false).await;
+            st = self.state.lock().await;
+        }
+        if !st.passive_buffer.is_empty() {
+            let batch = std::mem::take(&mut st.passive_buffer);
+            drop(st);
+            self.flush(batch, true).await;
         }
     }
 

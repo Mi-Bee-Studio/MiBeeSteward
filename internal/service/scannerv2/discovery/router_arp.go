@@ -149,7 +149,7 @@ func (s *RouterARPSource) sweep(ctx context.Context) {
 		if _, wasPresent := prev[ip]; wasPresent {
 			continue
 		}
-		s.svc.Emit(NewHostEvent{IP: ip, MAC: mac, Source: "router_arp"})
+		s.svc.Emit(NewHostEvent{IP: ip, MAC: mac, Source: "router_arp", ObservedAt: time.Now().UTC()})
 	}
 }
 

@@ -35,7 +35,9 @@
 	import HeartbeatExpandableRow from '#lib/components/HeartbeatExpandableRow.svelte';
 	import IdentityReviewPanel from '#lib/components/IdentityReviewPanel.svelte';
 	import ColumnPicker from '#lib/components/ColumnPicker.svelte';
+	import LivenessBadge from '#lib/components/LivenessBadge.svelte';
 	import { tagDisplayName } from '#lib/api/archiveTags.ts';
+	import { formatLivenessAge, livenessDotClass, readLiveness, type LivenessBasis, type LivenessInfo } from '#lib/utils/liveness.ts';
 
 interface Stats {
     by_status: Record<string, number>;
@@ -836,15 +838,40 @@ interface AddDevicesResponse {
 		return `${mins}m`;
 	}
 
-	// statusDotTitle returns the hover title for the status dot. Online/unknown
-	// get a plain label; offline gets "已离线 Nd Nh" (the actionable bit).
+	// statusDotTitle returns the hover title for the status dot. Offline gets
+	// "已离线 Nd Nh" (the actionable bit); online names the liveness proof (the
+	// liveness contract: an "online" row must be able to say how we know);
+	// unknown gets a plain label.
 	function statusDotTitle(status: string, row: Record<string, unknown>): string {
 		if (status === 'offline') {
 			const dur = formatOfflineDuration((row.offline_since as string | null | undefined) ?? null);
 			return dur ? m['devices.Offline For']({ duration: dur }) : m['devices.Offline']();
 		}
-		if (status === 'online') return m['devices.Online']();
+		if (status === 'online') {
+			const lv = readLiveness(row.scan_attributes);
+			if (!lv) return m['devices.Online']();
+			if (lv.passive) {
+				const age = formatLivenessAge(lv.at);
+				return age ? m['devices.Online Via Passive']({ age }) : m['devices.Online Via']({ basis: livenessBasisLabel(lv) });
+			}
+			return m['devices.Online Via']({ basis: livenessBasisLabel(lv) });
+		}
 		return m['devices.Unknown']();
+	}
+
+	// livenessBasisLabel names the proof in the current locale. Message keys are
+	// static literals (the i18n coverage guard forbids dynamic keys).
+	function livenessBasisLabel(lv: LivenessInfo): string {
+		switch (lv.basis as LivenessBasis) {
+			case 'icmp': return m['devices.Liveness icmp']();
+			case 'tcp': return m['devices.Liveness tcp']();
+			case 'snmp': return m['devices.Liveness snmp']();
+			case 'app': return m['devices.Liveness app']();
+			case 'udp': return m['devices.Liveness udp']();
+			case 'arp': return m['devices.Liveness arp']();
+			case 'passive': return m['devices.Liveness passive']();
+			default: return m['devices.Online']();
+		}
 	}
 
 	// --- Server-computed identity badges (#781) ------------------------------
@@ -1420,8 +1447,12 @@ interface AddDevicesResponse {
 					{/if}
 					<span class="text-xs px-1.5 py-0.5 rounded bg-accent/10 text-accent">{typeLabel[t] || typeLabel['other']!}</span>
 					<span class="text-xs inline-flex items-center gap-1.5 text-muted">
-						<span class="inline-block w-2 h-2 rounded-full {statusDotClass(statusStr)}"></span>
+						<span class="inline-block w-2 h-2 rounded-full {livenessDotClass(statusStr, sa)}"></span>
 						{statusStr === 'online' ? m['devices.Online']() : statusStr === 'offline' ? m['devices.Offline']() : m['devices.Unknown']()}
+						{#if statusStr === 'online'}
+							{const lv = $derived(readLiveness(sa))}
+							{#if lv}<span class="ml-1"><LivenessBadge info={lv} /></span>{/if}
+						{/if}
 					</span>
 				</div>
 
@@ -1500,6 +1531,16 @@ interface AddDevicesResponse {
 								<span class="text-text truncate">{formatDateTime(sa?.last_scanned_at || device.last_scanned_at)}</span>
 							</summary>
 						{/if}
+						{#if device.status === 'online'}
+							{const lv = $derived(readLiveness(sa))}
+							{#if lv}
+								<!-- Liveness proof (the liveness contract): what proved the device on the wire, so "online" is never a bare assertion. -->
+								<summary class="flex flex-col gap-0.5 min-w-0">
+									<span class="text-muted">{m['devices.Liveness Basis']()}</span>
+									<span class="text-text truncate"><LivenessBadge info={lv} /></span>
+								</summary>
+							{/if}
+						{/if}
 					</div>
 				</div>
 
@@ -1557,7 +1598,8 @@ interface AddDevicesResponse {
 					</button>
 				{:else if col.key === 'status'}
 					{const s = $derived(String(row.status ?? 'unknown'))}
-					<span class="inline-block w-2.5 h-2.5 rounded-full {statusDotClass(s)}" title={statusDotTitle(s, row)}></span>
+					<!-- Probe-proven online = solid pulsing dot; passive-only online (on the wire, no probe answered) = hollow ring. -->
+					<span class="inline-block w-2.5 h-2.5 rounded-full {livenessDotClass(s, row.scan_attributes)}" title={statusDotTitle(s, row)} data-status={s} data-liveness={readLiveness(row.scan_attributes)?.basis ?? ''}></span>
 				{:else if col.key === 'name'}
 					{const best = $derived(identityBestMatch(row))}
 					{const tags = $derived((row.dictionary_tags as { key: string; name: string; color: string; builtin: boolean }[] | undefined) ?? [])}

@@ -122,6 +122,11 @@ type Config struct {
 	// wires this to the discovery service's observation cache; nil (default,
 	// unit tests) disables seeding.
 	SeedEvidence func(ip string) []scannerv2.Evidence
+	// SeedTTL bounds how long a passive observation (a SeedEvidence entry)
+	// vouches for presence. <= 0 selects the liveness contract default. Must
+	// match the discovery coordinator's own cache TTL so the two never disagree
+	// about what "fresh" means. See package liveness.
+	SeedTTL time.Duration
 	// OUIPath is the path to the IEEE OUI vendor-mapping file (optional). When
 	// empty or missing, the ARP probe still records MAC addresses but skips the
 	// vendor lookup. The path is overridable via MIBEE_SCANNER_OUI_PATH.
@@ -330,6 +335,15 @@ func NewEngine(db *sql.DB, cfg Config, logger *slog.Logger) (*Engine, error) {
 		return m, d, v, p
 	})
 	orch.SetMACResolver(probe.ResolveMACPostScan)
+	// Liveness contract wiring: the arp basis needs the LOCAL neighbour
+	// entry before and after gather (see Orchestrator.SetARPLookups). The
+	// pre-read rides the 1s cache; the post-read bypasses it so a neighbour
+	// resolved by this scan's probes is always visible.
+	orch.SetARPLookups(probe.LookupMACPreScan, func(ip string) string {
+		m, _ := probe.LookupMACPostScan(ip)
+		return m
+	})
+	orch.SetSeedTTL(cfg.SeedTTL)
 
 	// Wire neighbor identity inference: when LLDP/CDP probes capture neighbor identity
 	// (sys_name, sys_desc, platform), synthesize a classifiable Evidence, run it

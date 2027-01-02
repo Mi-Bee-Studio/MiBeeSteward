@@ -1985,6 +1985,75 @@ func (e ScanAttributesInferredTypeSource) Valid() bool {
 	}
 }
 
+// Defines values for ScanAttributesLivenessBases.
+const (
+	ScanAttributesLivenessBasesApp     ScanAttributesLivenessBases = "app"
+	ScanAttributesLivenessBasesArp     ScanAttributesLivenessBases = "arp"
+	ScanAttributesLivenessBasesIcmp    ScanAttributesLivenessBases = "icmp"
+	ScanAttributesLivenessBasesPassive ScanAttributesLivenessBases = "passive"
+	ScanAttributesLivenessBasesSnmp    ScanAttributesLivenessBases = "snmp"
+	ScanAttributesLivenessBasesTcp     ScanAttributesLivenessBases = "tcp"
+	ScanAttributesLivenessBasesUdp     ScanAttributesLivenessBases = "udp"
+)
+
+// Valid indicates whether the value is a known member of the ScanAttributesLivenessBases enum.
+func (e ScanAttributesLivenessBases) Valid() bool {
+	switch e {
+	case ScanAttributesLivenessBasesApp:
+		return true
+	case ScanAttributesLivenessBasesArp:
+		return true
+	case ScanAttributesLivenessBasesIcmp:
+		return true
+	case ScanAttributesLivenessBasesPassive:
+		return true
+	case ScanAttributesLivenessBasesSnmp:
+		return true
+	case ScanAttributesLivenessBasesTcp:
+		return true
+	case ScanAttributesLivenessBasesUdp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScanAttributesLivenessBasis.
+const (
+	ScanAttributesLivenessBasisApp     ScanAttributesLivenessBasis = "app"
+	ScanAttributesLivenessBasisArp     ScanAttributesLivenessBasis = "arp"
+	ScanAttributesLivenessBasisEmpty   ScanAttributesLivenessBasis = ""
+	ScanAttributesLivenessBasisIcmp    ScanAttributesLivenessBasis = "icmp"
+	ScanAttributesLivenessBasisPassive ScanAttributesLivenessBasis = "passive"
+	ScanAttributesLivenessBasisSnmp    ScanAttributesLivenessBasis = "snmp"
+	ScanAttributesLivenessBasisTcp     ScanAttributesLivenessBasis = "tcp"
+	ScanAttributesLivenessBasisUdp     ScanAttributesLivenessBasis = "udp"
+)
+
+// Valid indicates whether the value is a known member of the ScanAttributesLivenessBasis enum.
+func (e ScanAttributesLivenessBasis) Valid() bool {
+	switch e {
+	case ScanAttributesLivenessBasisApp:
+		return true
+	case ScanAttributesLivenessBasisArp:
+		return true
+	case ScanAttributesLivenessBasisEmpty:
+		return true
+	case ScanAttributesLivenessBasisIcmp:
+		return true
+	case ScanAttributesLivenessBasisPassive:
+		return true
+	case ScanAttributesLivenessBasisSnmp:
+		return true
+	case ScanAttributesLivenessBasisTcp:
+		return true
+	case ScanAttributesLivenessBasisUdp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ScanRunStatus.
 const (
 	ScanRunStatusCancelled ScanRunStatus = "cancelled"
@@ -5267,6 +5336,18 @@ type ScanAttributes struct {
 	// LastScannedAt RFC3339; empty when never scanned
 	LastScannedAt *string `json:"last_scanned_at,omitempty"`
 
+	// LivenessAt RFC3339 observation time of liveness_basis; for a passive sighting the announcement time
+	LivenessAt *string `json:"liveness_at,omitempty"`
+
+	// LivenessBases Every proof that fired at the last observation, strongest first.
+	LivenessBases *[]ScanAttributesLivenessBases `json:"liveness_bases,omitempty"`
+
+	// LivenessBasis Liveness contract: the strongest proof that the device was on the wire at its last observation. icmp/tcp/snmp/app/udp = the device answered a probe; arp = its neighbour entry was resolved during the scan; passive = only an overheard announcement or flow (no probe answered). Empty on rows written before the contract existed.
+	LivenessBasis *ScanAttributesLivenessBasis `json:"liveness_basis,omitempty"`
+
+	// LivenessPassive Presence rests solely on a passive observation — on the wire
+	LivenessPassive *bool `json:"liveness_passive,omitempty"`
+
 	// Mac normalized lowercase aa:bb:cc:..
 	Mac *string `json:"mac,omitempty"`
 
@@ -5301,6 +5382,12 @@ type ScanAttributes struct {
 
 // ScanAttributesInferredTypeSource protocol = evidence-backed (trustworthy); heuristic = hostname/brand guess (spoofable)
 type ScanAttributesInferredTypeSource string
+
+// ScanAttributesLivenessBases defines model for ScanAttributes.LivenessBases.
+type ScanAttributesLivenessBases string
+
+// ScanAttributesLivenessBasis Liveness contract: the strongest proof that the device was on the wire at its last observation. icmp/tcp/snmp/app/udp = the device answered a probe; arp = its neighbour entry was resolved during the scan; passive = only an overheard announcement or flow (no probe answered). Empty on rows written before the contract existed.
+type ScanAttributesLivenessBasis string
 
 // ScanResult One per-IP scan outcome. ports/services/snmp_data are legacy JSON-string columns (parse client-side).
 type ScanResult struct {
@@ -6756,6 +6843,38 @@ func (a *ScanAttributes) UnmarshalJSON(b []byte) error {
 		delete(object, "last_scanned_at")
 	}
 
+	if raw, found := object["liveness_at"]; found {
+		err = json.Unmarshal(raw, &a.LivenessAt)
+		if err != nil {
+			return fmt.Errorf("error reading 'liveness_at': %w", err)
+		}
+		delete(object, "liveness_at")
+	}
+
+	if raw, found := object["liveness_bases"]; found {
+		err = json.Unmarshal(raw, &a.LivenessBases)
+		if err != nil {
+			return fmt.Errorf("error reading 'liveness_bases': %w", err)
+		}
+		delete(object, "liveness_bases")
+	}
+
+	if raw, found := object["liveness_basis"]; found {
+		err = json.Unmarshal(raw, &a.LivenessBasis)
+		if err != nil {
+			return fmt.Errorf("error reading 'liveness_basis': %w", err)
+		}
+		delete(object, "liveness_basis")
+	}
+
+	if raw, found := object["liveness_passive"]; found {
+		err = json.Unmarshal(raw, &a.LivenessPassive)
+		if err != nil {
+			return fmt.Errorf("error reading 'liveness_passive': %w", err)
+		}
+		delete(object, "liveness_passive")
+	}
+
 	if raw, found := object["mac"]; found {
 		err = json.Unmarshal(raw, &a.Mac)
 		if err != nil {
@@ -6984,6 +7103,34 @@ func (a ScanAttributes) MarshalJSON() ([]byte, error) {
 		object["last_scanned_at"], err = json.Marshal(a.LastScannedAt)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'last_scanned_at': %w", err)
+		}
+	}
+
+	if a.LivenessAt != nil {
+		object["liveness_at"], err = json.Marshal(a.LivenessAt)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'liveness_at': %w", err)
+		}
+	}
+
+	if a.LivenessBases != nil {
+		object["liveness_bases"], err = json.Marshal(a.LivenessBases)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'liveness_bases': %w", err)
+		}
+	}
+
+	if a.LivenessBasis != nil {
+		object["liveness_basis"], err = json.Marshal(a.LivenessBasis)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'liveness_basis': %w", err)
+		}
+	}
+
+	if a.LivenessPassive != nil {
+		object["liveness_passive"], err = json.Marshal(a.LivenessPassive)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'liveness_passive': %w", err)
 		}
 	}
 

@@ -30,6 +30,7 @@ import (
 	"net"
 	"sync"
 	"syscall"
+	"time"
 )
 
 // LLDPEdge is defined in lldp_types.go (shared across build variants).
@@ -134,7 +135,7 @@ func (s *LLDPFrameSource) listen(ctx context.Context, iface string) {
 		}
 		// (a) host discovery, the chassis is a host on this network.
 		if s.svc != nil {
-			s.svc.Emit(NewHostEvent{IP: "", MAC: edge.NeighborMAC, Source: "lldp_frame"})
+			s.svc.Emit(NewHostEvent{IP: "", MAC: edge.NeighborMAC, Source: "lldp_frame", ObservedAt: time.Now().UTC()})
 		}
 		// (b) neighbor edge, local interface sees this neighbor.
 		if s.neighborSink != nil {
