@@ -56,6 +56,16 @@ SELECT identity_merged_into FROM devices WHERE id = ?;
 -- name: ClearOnlineSince :execrows
 UPDATE devices SET online_since = NULL, updated_at = ? WHERE id = ?;
 
+-- name: NormalizeArchivedOnline :execrows
+-- Self-heal for an archived row stuck in status='online' while its recorded
+-- slot is held by a live row: the restore guard skips it forever, and the
+-- "online" state can only be a stale write (the device is not the one holding
+-- the address). Normalize the archive record to offline so it stops claiming
+-- presence and drops out of the restore candidate set.
+UPDATE devices
+SET status = 'offline', online_since = NULL, updated_at = ?
+WHERE id = ? AND archived_at IS NOT NULL AND status = 'online';
+
 -- name: SetDeviceArchivePin :execrows
 UPDATE devices SET archive_pin = ?, updated_at = ? WHERE id = ?;
 

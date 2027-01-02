@@ -309,10 +309,6 @@ func (s *Service) restoreCheck(ctx context.Context, cfg config.ArchiveConfig) {
 		if r.ArchivePin == PinForceArchive {
 			continue
 		}
-		if r.OnlineSince == nil || r.OnlineSince.After(cutoff) {
-			continue
-		}
-		minutes := int(now.Sub(*r.OnlineSince).Minutes())
 		// IP-conflict guard (#737): the archived device's recorded address may
 		// meanwhile have been claimed by an active device. Auto-restore skips
 		// (the row stays archived, the claim stays visible); a manual restore
@@ -320,16 +316,27 @@ func (s *Service) restoreCheck(ctx context.Context, cfg config.ArchiveConfig) {
 		if _, err := s.queries.FindLiveIPOccupant(ctx, db.FindLiveIPOccupantParams{
 			IpAddress: r.IpAddress, ID: r.ID, NetworkID: r.NetworkID,
 		}); err == nil {
-			// The slot is held by a live row (a leftover placeholder whose
-			// own scan has not parked it yet, a same-MAC duplicate, or a new
-			// device that moved in). Restoring would violate the partial
-			// unique index, so skip — at Debug, not Warn: an archived row
-			// can sit in this state for as long as the occupant lives and a
-			// per-tick warning is pure log spam.
-			s.logger.Debug("archive: restore skipped, recorded IP now held by an active device",
-				"device_id", r.ID, "ip", r.IpAddress)
+			// Self-heal the historical stuck state: an archived row marked
+			// online while its slot belongs to a live row. That "online" can
+			// never be this device's (the occupant holds the address — a
+			// real return would have parked the placeholder via the identity
+			// resolver first), and the guard would skip it every tick forever.
+			// Normalize the archive record to offline so it stops claiming
+			// presence and leaves the restore candidate set.
+			if _, nerr := s.queries.NormalizeArchivedOnline(ctx, db.NormalizeArchivedOnlineParams{
+				UpdatedAt: now, ID: r.ID,
+			}); nerr != nil {
+				s.logger.Warn("archive: normalize stuck archived-online failed", "device_id", r.ID, "error", nerr)
+			} else {
+				s.logger.Debug("archive: normalized archived row stuck online behind a live IP occupant",
+					"device_id", r.ID, "ip", r.IpAddress)
+			}
 			continue
 		}
+		if r.OnlineSince == nil || r.OnlineSince.After(cutoff) {
+			continue
+		}
+		minutes := int(now.Sub(*r.OnlineSince).Minutes())
 		if _, err := s.queries.RestoreArchivedDevice(ctx, db.RestoreArchivedDeviceParams{
 			OfflineSince: &now, UpdatedAt: now, ID: r.ID,
 		}); err != nil {
