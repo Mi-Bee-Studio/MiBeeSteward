@@ -528,6 +528,30 @@ func (q *Queries) ListPeriodicDeviceStates(ctx context.Context) ([]ListPeriodicD
 	return items, nil
 }
 
+const normalizeArchivedOnline = `-- name: NormalizeArchivedOnline :execrows
+UPDATE devices
+SET status = 'offline', online_since = NULL, updated_at = ?
+WHERE id = ? AND archived_at IS NOT NULL AND status = 'online'
+`
+
+type NormalizeArchivedOnlineParams struct {
+	UpdatedAt time.Time `json:"updated_at"`
+	ID        int64     `json:"id"`
+}
+
+// Self-heal for an archived row stuck in status='online' while its recorded
+// slot is held by a live row: the restore guard skips it forever, and the
+// "online" state can only be a stale write (the device is not the one holding
+// the address). Normalize the archive record to offline so it stops claiming
+// presence and drops out of the restore candidate set.
+func (q *Queries) NormalizeArchivedOnline(ctx context.Context, arg NormalizeArchivedOnlineParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, normalizeArchivedOnline, arg.UpdatedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const restoreArchivedDevice = `-- name: RestoreArchivedDevice :execrows
 UPDATE devices
 SET archived_at = NULL,

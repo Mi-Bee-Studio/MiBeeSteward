@@ -477,3 +477,31 @@ func TestRestore_AutoSkipWhenIPClaimed(t *testing.T) {
 	require.True(t, archived, "restore must be skipped while an active device holds the recorded IP")
 	require.Equal(t, int64(0), countEvents(t, conn, ghost, EventRestored, TriggerAutoRestore))
 }
+
+// TestRestoreCheck_NormalizesStuckArchivedOnline: the historical stuck state —
+// an archived row left status='online' while a live row holds its slot — must
+// self-heal. Its "online" can never be its own observation (the occupant holds
+// the address), and the IP-conflict guard would skip it every tick forever.
+// restoreCheck now normalizes the archive record to offline.
+func TestRestoreCheck_NormalizesStuckArchivedOnline(t *testing.T) {
+	conn, err := testutil.SetupTestDBFromSchema()
+	require.NoError(t, err)
+	t.Cleanup(func() { conn.Close() })
+	ctx := context.Background()
+
+	stuck := insertDevice(t, conn, "stuck-online", "scanner_v2", "online", "aa:bb:cc:dd:ee:12", "192.0.2.12",
+		nil, ptr(time.Now().AddDate(0, 0, -2)), ptr(time.Now().Add(-90*time.Minute)))
+	// A live occupant now owns the slot.
+	insertDevice(t, conn, "occupant", "scanner_v2", "online", "bb:bb:bb:bb:bb:07", "192.0.2.12",
+		nil, nil, nil)
+
+	newSvc(t, conn).runOnce(ctx)
+
+	archived, _, onlineSince := deviceState(t, conn, stuck)
+	require.True(t, archived, "still archived")
+	require.False(t, onlineSince.Valid, "the stale online clock is cleared")
+	var status string
+	require.NoError(t, conn.QueryRow(`SELECT status FROM devices WHERE id = ?`, stuck).Scan(&status))
+	require.Equal(t, "offline", status, "stuck archived+online row normalized to offline")
+	require.Equal(t, int64(0), countEvents(t, conn, stuck, EventRestored, TriggerAutoRestore))
+}
