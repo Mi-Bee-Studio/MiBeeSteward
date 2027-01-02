@@ -505,3 +505,29 @@ func TestRestoreCheck_NormalizesStuckArchivedOnline(t *testing.T) {
 	require.Equal(t, "offline", status, "stuck archived+online row normalized to offline")
 	require.Equal(t, int64(0), countEvents(t, conn, stuck, EventRestored, TriggerAutoRestore))
 }
+
+// TestRestoreCheck_NormalizesStuckArchivedOnline_Pinned: the stale-online
+// self-heal must reach force_archive-pinned rows too (the pin only blocks
+// auto-restore, not the normalization of a bogus online status).
+func TestRestoreCheck_NormalizesStuckArchivedOnline_Pinned(t *testing.T) {
+	conn, err := testutil.SetupTestDBFromSchema()
+	require.NoError(t, err)
+	t.Cleanup(func() { conn.Close() })
+	ctx := context.Background()
+
+	stuck := insertDevice(t, conn, "stuck-pinned", "scanner_v2", "online", "aa:bb:cc:dd:ee:13", "192.0.2.13",
+		nil, ptr(time.Now().AddDate(0, 0, -2)), ptr(time.Now().Add(-90*time.Minute)))
+	_, err = conn.ExecContext(ctx, `UPDATE devices SET archive_pin = 'force_archive' WHERE id = ?`, stuck)
+	require.NoError(t, err)
+	insertDevice(t, conn, "occupant", "scanner_v2", "online", "bb:bb:bb:bb:bb:08", "192.0.2.13",
+		nil, nil, nil)
+
+	newSvc(t, conn).runOnce(ctx)
+
+	var status, pin string
+	require.NoError(t, conn.QueryRow(`SELECT status, archive_pin FROM devices WHERE id = ?`, stuck).Scan(&status, &pin))
+	require.Equal(t, "offline", status, "pinned stuck archived+online row normalized to offline")
+	require.Equal(t, "force_archive", pin, "the pin itself is untouched")
+	archived, _, _ := deviceState(t, conn, stuck)
+	require.True(t, archived, "still archived")
+}

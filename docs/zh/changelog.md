@@ -21,7 +21,7 @@
 - **归档条目仍被物理删除**：漫游孤儿清扫（`cleanup.pruneRoamedOrphans`）没有 `archived_at` 过滤，会选中归档行并物理 DELETE（主库关闭了 foreign_keys，子表记录变成孤儿）——违反「归档行及其历史永久保留」的契约。现在孤儿与其在线双胞胎都必须是活跃行（`archived_at IS NULL`）。
 - **归档设备生命周期死锁**：归档设备在记录地址回归、而该槽位仍被活跃的无 MAC 占位行（或同 MAC 重复行）占用时，会永远停在「已归档 + 在线」——恢复守卫每个 tick 都因 IP 冲突跳过，而按 IP 判活的链路又让占位行一直在线。身份解析器现在会停泊（`ParkHolderID`）这类残留占位行，让恢复时钟走完；占用者是另一真实 MAC 的设备时沿用替换原则（漫游路径同理）。另有：手动恢复离线归档行不再被下一个引擎 tick 撤销（恢复会重启 `offline_since`）；周期模式恢复遵守同一 IP 守卫并在设置 periodic 标志之前检查（不再每 tick 重复 `pattern_learned` 事件 + WARN）；每 tick 的 IP 冲突警告降为 Debug；心跳不再探测归档行/合并墓碑（归档行的 `ip_address` 是历史——地址被重新分配后探测会让新占用者「替」它应答）；批量改状态跳过归档行/墓碑。
 - **悬空的已批准 MAC 别名会卡死该 MAC 的所有扫描**：已批准别名指向的目标行被删除后，`ResolveDeviceIdentity` 在正常查找之前就报错，静默丢弃该 MAC 的所有上报。现在别名会被撤销并回落到正常查找。
-- **卡死的「已归档 + 在线」行自愈**：归档行停留在 `status='online'`、而其记录地址被活跃行占用（历史遗留卡死态：旧心跳/扫描写入方留下的，IP 冲突守卫每 tick 跳过）——现在恢复流程会把它归一到 offline（新增 `NormalizeArchivedOnline` sqlc 查询；占用者守卫移到恢复计时检查之前）：它的在线状态只能是陈旧写入，并退出恢复候选集。
+- **卡死的「已归档 + 在线」行自愈**：归档行停留在 `status='online'`、而其记录地址被活跃行占用（历史遗留卡死态：旧心跳/扫描写入方留下的，IP 冲突守卫每 tick 跳过）——现在恢复流程会把它归一到 offline（新增 `NormalizeArchivedOnline` sqlc 查询；占用者守卫移到恢复计时检查与 pin 检查之前，`force_archive` 固定行同样自愈——pin 只阻止自动恢复）：它的在线状态只能是陈旧写入，并退出恢复候选集。
 - **启动对账生成的墓碑无法管理**：`ReconcileUnattributedDevices` 归档无 MAC 双胞胎时设置了 `identity_merged_into` 却没有合并记录——对所有列表不可见、无法恢复（`ErrIdentityMerged`）、无法删除、无撤销路径。现在以 `force_archive` 归档且不设身份墓碑（档案库中可见/可恢复/可删除）。
 - **`offline_since` 格式不一致**：心跳 `syncStatus` 与批量状态翻转写入 SQLite `CURRENT_TIMESTAMP`（`YYYY-MM-DD HH:MM:SS`），而其他写入方都用 RFC3339——字符串比较（`' ' < 'T'`）让同日的行看起来早于漫游孤儿宽限截止时间。两处写入方现改为 `scannerv2.DBTime`（RFC3339）。
 - **agent-rs `dir_writable` 探针竞态**：可写性探针文件名只用 pid，并发的 `capability()` 检查（并行测试，或自更新与启动检查相撞）在 create-new 上冲突，其中一个会误报目录不可写。探针名现在带每调用序号。
