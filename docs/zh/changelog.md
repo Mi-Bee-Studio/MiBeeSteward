@@ -9,7 +9,13 @@
 
 ### Added
 
+- **活性契约（主机在场证明）**：主机是否存活改由全项目唯一的一份契约裁决——Go 中心引擎（`internal/service/scannerv2/liveness`）与 Rust 采集器（`agent-rs/.../engine/liveness.rs`）逐条对齐，`contracts/liveness/vectors.json` 用同一组向量把两套实现钉在相同答案上（两侧测试套件均加载）。在场需要：扫描内的**响应**（ICMP/TCP/UDP/SNMP/HTTP/TLS/……）、扫描内被解析的内核邻居条目（依据 `arp`）、或**新鲜的**被动观察（早于新增的 `scanner.discovery.seed_ttl_seconds`，默认 600 秒）。裁决结果写在每一行——`scan_attributes.liveness_basis` / `liveness_bases` / `liveness_at` / `liveness_passive`——并在 UI 呈现（列表行与详情页显示依据徽标 + 时长；仅被动观察的在线设备画成空心圆环而非实心点），"在线"状态永远能回答*凭什么*。同步更新 OpenAPI、en/zh 文档、配置示例与 i18n。
 - **采集器版本管理与在线自升级**：agent 现在上报归一化后的版本/构建/安装元数据（`os`、`arch`、`install_mode`、`update_capable`、`update_reason`），center 可将其收敛到目标发布版本。中心通过内嵌发布基线和/或配置的上游 `agent_fleet.update.manifest_url` 提供 Ed25519 签名发布清单与压缩 agent 制品（校验签名、本地缓存，刷新失败保留当前清单），并通过 `GET /api/v1/agents/update/artifacts/{os}/{arch}` 向已认证 agent 分发。v1 仅升级可写二进制安装，包管理器管理的 agent 会被拒绝并提示使用包管理器。Rust agent 校验 sha256/大小、解压 gzip、`--version` 冒烟测试、原子替换二进制并保留上一版二进制 + SQLite 备份，重启后未确认健康会自动恢复；回滚仅恢复该本地备份。新增 `agent_fleet.min_agent_version` 最低版本门禁（低于最低版本的 agent 仍可上报与升级/回滚，但工作命令被拒绝）、运行时目标版本/批大小/自动收敛策略（`GET/PUT /api/v1/agents/update/policy`）、带审计日志的手动 `POST /api/v1/agents/{agentId}/update` / `rollback`，以及 Agents 页策略面板、版本状态徽标与升级/回滚操作。同步更新 OpenAPI、Go/TS 生成客户端、en/zh 文档、配置示例与 i18n。
+
+### Fixed
+
+- **仅身份证据导致的幽灵设备**：两套引擎过去把*任何*证据都当作在场（`len(evidence) > 0`）。于是一条内核 ARP 缓存、一个反向 DNS 应答、一个 DHCP 租约主机名或一条路由器 ARP 表记录都能让主机"在线"——在解析器对每个租约都回答 PTR 的网络里，整个 /24 被只有一条 DNS 应答背书的行填满，两个测试 center 的差距逐日拉大。现在仅身份证据只能丰富一条已存活的行，永远不能创建或维持它；DHCP 租约或路由器 ARP 目击必须先通过识别探测才会建行。
+- **被动观察永不过期**：center 与采集器的发现 seed 缓存会把每个旁听到的主机名/通告永久保留，一个曾经有过租约的地址会一直"存活"到进程重启。现在观察带时间戳并在 seed TTL 后过期；过期的在分类前就被丢弃（它描述的可能是该地址的上一个占用者）。
 
 ## [0.11.0] - 2026-12-29
 

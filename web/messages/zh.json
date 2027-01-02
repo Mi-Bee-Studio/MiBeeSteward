@@ -229,7 +229,22 @@
 		"Batch Tag Desc": "为选中的 {count} 台设备打上标签。",
 		"Batch Tag Success": "已为 {count} 台设备打上标签。",
 		"Tags Loading": "标签加载中…",
-		"Tags Sync Failed": "设备已保存，但标签同步失败——可在编辑弹窗中重试。"
+		"Tags Sync Failed": "设备已保存，但标签同步失败——可在编辑弹窗中重试。",
+		"Liveness Basis": "在线依据",
+		"Liveness Basis Hint": "上次观察时是什么证明了设备在线。ICMP / TCP / SNMP / 应用协议 / UDP:设备回应了探测;ARP:扫描期间其邻居条目被解析;仅被动观察:只有旁听到的通告或流量,未回应任何探测。",
+		"Liveness icmp": "ICMP 回应",
+		"Liveness tcp": "TCP",
+		"Liveness snmp": "SNMP",
+		"Liveness app": "应用协议",
+		"Liveness udp": "UDP 回应",
+		"Liveness arp": "ARP 解析",
+		"Liveness passive": "仅被动观察",
+		"Liveness Passive": "被动",
+		"Liveness Passive Hint": "设备在线但未回应任何探测——在场仅凭旁听到的通告或流量判定。",
+		"Liveness Age": "{age}前",
+		"Liveness Just Now": "刚刚",
+		"Online Via": "在线 - 依据:{basis}",
+		"Online Via Passive": "在线 - 仅被动观察({age})"
 	},
 	"identity": {
 		"Description": "比较可能代表同一台物理设备的资产记录，查看支撑证据，并打开任一设备的身份信息。",
@@ -994,7 +1009,8 @@
 		"Gateway STUN Seen": "应答 STUN 服务器数",
 		"Gateway Hole Punch": "打洞可行",
 		"Gateway Note": "备注",
-		"Gateway Sampled": "采样时间"
+		"Gateway Sampled": "采样时间",
+		"Liveness Basis": "在线依据"
 	},
 	"userfields": {
 		"Custom Attributes": "自定义属性",

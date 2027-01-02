@@ -6,6 +6,7 @@ pub mod arp_star;
 pub mod device_types;
 pub mod dns;
 pub mod identify;
+pub mod liveness;
 pub mod orchestrator;
 pub mod ports;
 pub mod probes;

@@ -155,7 +155,14 @@ func TestParseScanTargets_ExcludesReservedBounds(t *testing.T) {
 // Mijia devices on real networks) must flow through gather→classify→dispatch
 // and land the miot identity + brand on the report, with the embedded
 // fingerprint rules, no DB, and a target the active probes can't reach.
+//
+// Under the liveness contract a lease hostname is IDENTITY, not presence: on
+// its own it no longer makes the host alive (that doctrine minted a ghost row
+// per DHCP lease). The host here is proven present by a fresh liveness-grade
+// seed (the scanner's kernel just resolved its neighbour), and the lease seed
+// supplies the identity the classifiers key on.
 func TestEngine_SeedEvidenceYieldsMiotIdentity(t *testing.T) {
+	now := time.Now()
 	e, err := NewEngine(nil, Config{
 		PortSpec:             "",
 		MaxConcurrentHosts:   2,
@@ -166,15 +173,26 @@ func TestEngine_SeedEvidenceYieldsMiotIdentity(t *testing.T) {
 			if ip != "192.0.2.50" {
 				return nil
 			}
-			return []scannerv2.Evidence{{
-				Source:     "discovery:dhcp_leases",
-				Kind:       "hostname",
-				IP:         ip,
-				Protocol:   "dhcp",
-				RawData:    map[string]string{"hostname": "viomi-waterheater-e13_miap5E55"},
-				Confidence: 0.8,
-				ObservedAt: time.Now(),
-			}}
+			return []scannerv2.Evidence{
+				{
+					Source:     "discovery:arp_cache",
+					Kind:       "mac",
+					IP:         ip,
+					Protocol:   "arp",
+					RawData:    map[string]string{"mac": "aa:bb:cc:dd:ee:50"},
+					Confidence: 0.8,
+					ObservedAt: now,
+				},
+				{
+					Source:     "discovery:dhcp_leases",
+					Kind:       "hostname",
+					IP:         ip,
+					Protocol:   "dhcp",
+					RawData:    map[string]string{"hostname": "viomi-waterheater-e13_miap5E55"},
+					Confidence: 0.8,
+					ObservedAt: now,
+				},
+			}
 		},
 		EBPF: ebpf.Config{Enabled: false},
 	}, nil)
@@ -190,7 +208,10 @@ func TestEngine_SeedEvidenceYieldsMiotIdentity(t *testing.T) {
 	}
 	rep := reports[0]
 	if !rep.Alive {
-		t.Fatal("seed evidence must count toward liveness")
+		t.Fatal("a fresh liveness-grade seed (kernel neighbour just resolved) must prove presence")
+	}
+	if rep.LivenessBasis != "passive" || len(rep.LivenessBases) != 1 {
+		t.Fatalf("presence must rest solely on the passive seed; got basis %q bases %v", rep.LivenessBasis, rep.LivenessBases)
 	}
 	var miot *scannerv2.ServiceIdentity
 	for i := range rep.Services {

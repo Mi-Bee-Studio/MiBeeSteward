@@ -37,8 +37,8 @@ func TestMetrics_EventsCounterBySourceAndOutcome(t *testing.T) {
 
 	// Genuinely-new host → recorded; immediate repeat → skipped_recent;
 	// host already in the device DB → skipped_known.
-	svc.Emit(NewHostEvent{IP: "10.0.0.1", MAC: "aa:bb:cc:dd:ee:01", Source: "dhcp_leases"})
-	svc.Emit(NewHostEvent{IP: "10.0.0.1", Source: "dhcp_leases"})
+	svc.Emit(NewHostEvent{IP: "10.0.0.1", MAC: "aa:bb:cc:dd:ee:01", Source: "arp_cache"})
+	svc.Emit(NewHostEvent{IP: "10.0.0.1", Source: "arp_cache"})
 	svc.Emit(NewHostEvent{IP: "10.0.0.9", Source: "mdns"})
 
 	deadline := time.Now().Add(2 * time.Second)
@@ -52,8 +52,8 @@ func TestMetrics_EventsCounterBySourceAndOutcome(t *testing.T) {
 	for _, tc := range []struct {
 		source, outcome string
 	}{
-		{"dhcp_leases", "recorded"},
-		{"dhcp_leases", "skipped_recent"},
+		{"arp_cache", "recorded"},
+		{"arp_cache", "skipped_recent"},
 		{"mdns", "skipped_known"},
 	} {
 		if got := testutil.ToFloat64(eventsCounter.WithLabelValues(tc.source, tc.outcome)); got != 1 {

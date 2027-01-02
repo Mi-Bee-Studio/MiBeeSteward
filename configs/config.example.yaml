@@ -535,9 +535,19 @@ scanner:
   discovery:
     enabled: false
     interval: 60          # seconds: poll cadence for the ARP-based sources
-    trigger_identify: true # run a single-IP full identification scan on each
-                           # new host so it gets a type + services immediately
-                           # (recommended; set false to record as "unknown")
+    # seed_ttl_seconds: how long a passive observation (lease hostname,
+    # overheard mDNS/SSDP announcement, ARP sighting) stays usable as scan
+    # seed evidence and may vouch for presence (the liveness contract). An
+    # older observation may name the address's PREVIOUS occupant, so it is
+    # dropped rather than trusted. Default 600 = one scan cadence + the poll.
+    seed_ttl_seconds: 600
+    # trigger_identify: run a single-IP full identification scan on each new
+    # host so it gets a type + services immediately (recommended). With false,
+    # only a sighting that itself vouches for presence (mDNS/SSDP, ARP
+    # resolution, conntrack, DNS log, hostapd) is recorded as "unknown"; a
+    # DHCP-lease or router-ARP row must still pass a probe first — a lease is
+    # a booking, not presence.
+    trigger_identify: true
     # router_arp: walks scanner.router_arp.routers' SNMP ARP tables. Widest
     # coverage: a gateway knows every host that talks through it. One SNMP Walk
     # per router per interval; no end-host traffic. No-op without routers.

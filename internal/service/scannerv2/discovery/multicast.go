@@ -275,7 +275,7 @@ func (m *mdnsListener) readLoop(ctx context.Context, conn net.PacketConn) {
 			}
 		}
 		hints := parseMDNSHints(buf[:n])
-		m.svc.Emit(NewHostEvent{IP: ip, Source: "mdns", Hints: hints})
+		m.svc.Emit(NewHostEvent{IP: ip, Source: "mdns", Hints: hints, ObservedAt: time.Now().UTC()})
 	}
 }
 
@@ -381,7 +381,7 @@ func (s *ssdpListener) readLoop(ctx context.Context, conn net.PacketConn) {
 			})
 		}
 		hints := parseSSDPHints(buf[:n])
-		s.svc.Emit(NewHostEvent{IP: ip, Source: "ssdp", Hints: hints})
+		s.svc.Emit(NewHostEvent{IP: ip, Source: "ssdp", Hints: hints, ObservedAt: time.Now().UTC()})
 	}
 }
 

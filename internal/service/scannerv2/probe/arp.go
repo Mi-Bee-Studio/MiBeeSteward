@@ -72,6 +72,18 @@ func LookupMACPostScan(ip string) (mac, device string) {
 	return "", ""
 }
 
+// LookupMACPreScan is the pre-gather counterpart of LookupMACPostScan: it
+// reports whether the kernel ALREADY holds a resolved neighbour entry for ip
+// before any probe of this scan runs. The orchestrator compares the two reads:
+// absent-before / resolved-after means the neighbour answered ARP during the
+// scan (presence, liveness basis "arp"); present-before is a cache row of
+// unknown age (identity only). Uses the 1s process-wide cache: a /24 sweep
+// must not re-read /proc/net/arp per host for a yes/no question.
+func LookupMACPreScan(ip string) (mac string) {
+	m, _ := lookupMACOnce(ip)
+	return m
+}
+
 // postScanMACResolver is the OUI-aware variant set by NewARPProbe via
 // SetPostScanResolver. It is invoked by the engine after gather so the
 // orchestrator's synthesized "mac" evidence carries the same vendor field the

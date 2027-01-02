@@ -24,6 +24,8 @@
 	import type { DeviceDiagnosis } from '#lib/types/diagnosis.ts';
 	import DeviceNetworkPanel from '#lib/components/DeviceNetworkPanel.svelte';
 	import DeviceHeartbeatPanel from '#lib/components/DeviceHeartbeatPanel.svelte';
+	import LivenessBadge from '#lib/components/LivenessBadge.svelte';
+	import { livenessDotClass, readLiveness } from '#lib/utils/liveness.ts';
 	// Static i18n mappings for diagnosis codes/kinds (paraglide keys are fixed
 	// at compile time, so dynamic template keys cannot be used here).
 	function diagnosisSummaryLabel(code: string): string {
@@ -1182,10 +1184,11 @@
 	}
 
 	// --- Helpers ---
+	// The status dot follows the liveness contract: a passive-only online device
+	// (on the wire, no probe answered) is a hollow ring, a probe-proven one the
+	// solid pulsing dot.
 	function statusDotClass(status: string): string {
-		if (status === 'online') return 'bg-success animate-pulse-green';
-		if (status === 'offline') return 'bg-error animate-pulse-red';
-		return 'bg-muted';
+		return livenessDotClass(status, device?.scan_attributes);
 	}
 
 	const typeLabel: Record<string, string> = {
@@ -1398,6 +1401,10 @@
 					<span class="inline-block w-3 h-3 rounded-full {statusDotClass(device.status)}" aria-hidden="true"></span>
 					<h2 class="text-2xl font-bold text-primary">{device.name}</h2>
 					<span class="sr-only">{device.status}</span>
+					{#if device.status === 'online'}
+						{const lv = $derived(readLiveness(sa))}
+						{#if lv}<span class="text-xs"><LivenessBadge info={lv} /></span>{/if}
+					{/if}
 					<span class="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
 						{typeLabel[device.type] || typeLabel['other']!}
 					</span>
@@ -1492,6 +1499,16 @@
 					{device.status}
 				</span>
 			</div>
+			{#if device.status === 'online'}
+				{const lv = $derived(readLiveness(device.scan_attributes))}
+				{#if lv}
+					<!-- Liveness proof (the liveness contract): what makes "online" true for this device. -->
+					<div class="health-item">
+						<span class="health-label">{m['devices.Liveness Basis']()}</span>
+						<span class="health-value"><LivenessBadge info={lv} /></span>
+					</div>
+				{/if}
+			{/if}
 			<div class="health-item">
 				<span class="health-label">{m['devicedetail.Health Heartbeat']()}</span>
 				<span class="health-value">
@@ -1910,7 +1927,7 @@
 		{const wifi = $derived((sa as { wifi?: { source?: string; seen_at?: string; signal_dbm?: string | number; ssid?: string; connected_secs?: string | number } }).wifi)}
 		{const gw = $derived((sa as { gateway?: { checked_at?: string; upnp_available?: boolean; upnp_server?: string; wan_ip?: string; port_mapping_ok?: boolean; nat_mapping?: string; public_ip?: string; stun_servers_seen?: number; hole_punch_viable?: boolean; note?: string } }).gateway)}
 		{const hasDiscoveryData = $derived(Boolean(
-			sa.vendor || sa.mac || sa.hostname || sa.os || sa.os_version ||
+			sa.liveness_basis || sa.vendor || sa.mac || sa.hostname || sa.os || sa.os_version ||
 			sa.kernel_version || sa.firmware_version || sa.cpu_count || sa.cpu_model ||
 			sa.memory_total_bytes || sa.uptime_seconds || sa.ttl || sa.inferred_type ||
 			sa.inferred_description || (sa.snmp && (sa.snmp.sys_descr || sa.snmp.sys_object_id || sa.snmp.sys_location || sa.snmp.sys_contact)) ||
@@ -1928,6 +1945,10 @@
 					{m['scanfields.Discovery']()}
 				</h3>
 				<div class="scan-info-grid">
+					{#if readLiveness(sa)}
+						<!-- Liveness proof (the liveness contract): first, because every other field here is only as fresh as this proof. -->
+						<div class="scan-info-field"><span class="scan-info-label">{m['scanfields.Liveness Basis']()}</span><span class="scan-info-value"><LivenessBadge info={readLiveness(sa)!} /></span></div>
+					{/if}
 					{#if sa.vendor}<div class="scan-info-field"><span class="scan-info-label">{m['scanfields.Vendor']()}</span><span class="scan-info-value">{sa.vendor}</span></div>{/if}
 					{#if sa.oui_vendor}<div class="scan-info-field"><span class="scan-info-label">{m['scanfields.OUI Vendor']()}</span><span class="scan-info-value font-mono text-xs" title={sa.oui_prefix ? `IEEE block ${sa.oui_prefix}` : ''}>{sa.oui_vendor}</span></div>{/if}
 					{#if sa.mac}<div class="scan-info-field"><span class="scan-info-label">{m['scanfields.MAC']()}</span><span class="scan-info-value font-mono text-xs">{sa.mac}{#if sa.mac_is_locally_administered}<span class="badge badge-warning ml-2 align-middle" title={m['scanfields.Locally Administered MAC Hint']()}>{m['scanfields.Locally Administered MAC']()}</span>{/if}</span></div>{/if}

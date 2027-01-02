@@ -81,6 +81,7 @@ func (w *routerWiring) phaseScannerEngine() {
 		PerProbeTimeout:       time.Duration(w.cfg.Scanner.PerProbeTimeout) * time.Second,
 		PersistRawEvidence:    w.cfg.Scanner.PersistRawEvidence,
 		SeedEvidence:          w.seedFromPassive,
+		SeedTTL:               time.Duration(w.cfg.Scanner.Discovery.SeedTTLSeconds) * time.Second,
 		OUIPath:               w.cfg.Scanner.OUIPath,
 		FingerprintPath:       w.cfg.Scanner.FingerprintPath,
 		FingerprintManagedDir: w.fpManagedDir,

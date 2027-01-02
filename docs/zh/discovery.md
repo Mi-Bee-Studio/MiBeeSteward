@@ -708,6 +708,33 @@ OUI 加载器按**最长前缀匹配**将 MAC 地址解析为 IEEE 注册厂商�
 
 
 
+## 活性契约（主机在场证明）
+
+一台主机是否**存活**，由全项目唯一的一份契约裁决——Go 中心引擎（`internal/service/scannerv2/liveness`）与 Rust 采集器（`agent-rs/crates/mibee-agent/src/engine/liveness.rs`）逐条对齐实现，`contracts/liveness/vectors.json` 用同一组向量把两套实现钉在相同答案上（两侧测试套件加载同一份向量）。
+
+证据分三个等级，只有其中两个算"在场"：
+
+| 等级 | 例子 | 算在场？ |
+|---|---|---|
+| **响应证据**——目标在*本次扫描内*回应了探测 | ICMP 回应、TCP 连接成功/RST、mDNS/SSDP/NetBIOS/WS-Discovery 回应、SNMP、HTTP/TLS/SMB/RTSP/ONVIF | **是** |
+| **仅身份证据**——关于设备的记录 | 内核 ARP 缓存条目、反向 DNS 应答、DHCP 租约、路由器 SNMP ARP 表 | **否** |
+| **被动观察**——设备自身产生的帧/事实 | 旁听到的 mDNS/SSDP 通告、NDP/eBPF 目击、conntrack 流、DNS 查询、hostapd 关联、扫描器内核在本次扫描内解析出的 ARP 条目 | **是，但有时效** |
+
+主机存活，当且仅当：有响应证据；**或**扫描器内核对它的邻居条目在本次扫描内从无到有（依据 `arp`）；**或**有比 `scanner.discovery.seed_ttl_seconds`（默认 600 秒）更新的被动观察。仅身份证据永远不能单独判活：租约说明设备在该地址*登记*过，PTR 记录说明 DNS 服务器*记得*它——都不说明它现在在线。把它们当作在场，正是过去"每个 DHCP 租约造一条 online 行"、整个 /24 被只有一条反向 DNS 应答背书的幽灵填满的根因。
+
+裁决结果写在每一行上，所以"在线"状态永远不是一句空口断言（`scan_attributes`）：
+
+| 字段 | 含义 |
+|---|---|
+| `liveness_basis` | 最强证据：`icmp` › `tcp` › `snmp` › `app` › `udp` › `arp` › `passive` |
+| `liveness_bases` | 本次触发的全部证据，由强到弱 |
+| `liveness_at` | `liveness_basis` 的 RFC3339 观察时间（被动目击时为通告时间） |
+| `liveness_passive` | 在场仅凭被动观察——在线，但没有回应任何探测 |
+
+设备列表把"仅被动观察"的在线设备画成空心圆环而非实心脉冲点；列表行与详情页都显示依据（如 `ICMP 回应 · 2m前`、`仅被动观察 · 5m前`）。过期的被动观察在分类前就被丢弃：它描述的可能是该地址的上一个占用者。
+
+对发现协调器的影响：来自"读表型"来源（`dhcp_leases`、`router_arp`）的目击必须先通过识别探测才会建行；`scanner.discovery.trigger_identify: false` 时，只有本身就能证明在场的目击（mDNS/SSDP、ARP 解析、conntrack、DNS 日志、hostapd、LLDP/CDP 帧）才会被记录并标记为被动。既不回应也不通告的设备按设计不可见——诚实的空白好过捏造的记录。
+
 ## 身份归并与设备替换
 
 

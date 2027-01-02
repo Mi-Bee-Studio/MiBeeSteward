@@ -263,7 +263,7 @@ func (s *ARPScanSource) sweep(ctx context.Context) {
 		if _, wasPresent := prev[ip]; wasPresent {
 			continue
 		}
-		s.svc.Emit(NewHostEvent{IP: ip, MAC: mac, Source: "arp_scan"})
+		s.svc.Emit(NewHostEvent{IP: ip, MAC: mac, Source: "arp_scan", ObservedAt: time.Now().UTC()})
 	}
 }
 

@@ -64,6 +64,7 @@ func (w *routerWiring) phaseDiscoveryAndScheduler() {
 		scannerv2discovery.Config{
 			Interval:        time.Duration(w.cfg.Scanner.Discovery.Interval) * time.Second,
 			TriggerIdentify: w.cfg.Scanner.Discovery.TriggerIdentify,
+			SeedTTL:         time.Duration(w.cfg.Scanner.Discovery.SeedTTLSeconds) * time.Second,
 		},
 		scannerv2discovery.SinkAdapter{
 			Runner:   w.scanRunner,

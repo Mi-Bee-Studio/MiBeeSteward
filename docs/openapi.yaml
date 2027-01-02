@@ -3396,6 +3396,21 @@ components:
         last_scan_rtt_ms: {type: integer, format: int64}
         scan_source: {type: string}
         last_scanned_at: {type: string, description: RFC3339; empty when never scanned}
+        liveness_basis:
+          type: string
+          enum: ["", icmp, tcp, snmp, app, udp, arp, passive]
+          description: >-
+            Liveness contract: the strongest proof that the device was on the
+            wire at its last observation. icmp/tcp/snmp/app/udp = the device
+            answered a probe; arp = its neighbour entry was resolved during the
+            scan; passive = only an overheard announcement or flow (no probe
+            answered). Empty on rows written before the contract existed.
+        liveness_bases:
+          type: array
+          items: {type: string, enum: [icmp, tcp, snmp, app, udp, arp, passive]}
+          description: Every proof that fired at the last observation, strongest first.
+        liveness_at: {type: string, description: RFC3339 observation time of liveness_basis; for a passive sighting the announcement time, not the scan time}
+        liveness_passive: {type: boolean, description: Presence rests solely on a passive observation — on the wire, but no probe answered}
         inferred_type: {type: string}
         inferred_type_source: {type: string, enum: ["", protocol, heuristic], description: "protocol = evidence-backed (trustworthy); heuristic = hostname/brand guess (spoofable)"}
         inferred_description: {type: string}

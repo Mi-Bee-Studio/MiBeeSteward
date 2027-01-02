@@ -293,6 +293,20 @@ fn wifi_evidence(info: &StaInfo) -> Evidence {
     }
 }
 
+/// One newly-sighted host from a passive source. `source` is the liveness
+/// contract's presence gate: only a sighting that itself vouches for presence
+/// (the device transmitted: mdns/ssdp, arp_cache, conntrack, dns_log,
+/// hostapd) may be reported to the center as an alive host; a table-reading
+/// source (dhcp_leases, router_arp) only feeds the identity seed cache and
+/// must wait for a probe or scan to prove presence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PassiveSighting {
+    pub ip: String,
+    pub hostname: Option<String>,
+    pub mac: Option<String>,
+    pub source: &'static str,
+}
+
 /// The passive discovery loop: poll interval sources, diff against the
 /// previous snapshot, feed observations + passive host reports.
 pub struct DiscoverySources {
@@ -341,8 +355,8 @@ pub const HOSTAPD_CTRL_DIR: &str = "/var/run/hostapd";
 impl DiscoverySources {
     /// One sweep: returns passive observations to report upstream
     /// (ip, hostname?, mac?) for genuinely-new hosts.
-    pub async fn sweep(&self, engine: &ScanEngine, state: &mut DiscoveryState) -> Vec<(String, Option<String>, Option<String>)> {
-        let mut newly: Vec<(String, Option<String>, Option<String>)> = Vec::new();
+    pub async fn sweep(&self, engine: &ScanEngine, state: &mut DiscoveryState) -> Vec<PassiveSighting> {
+        let mut newly: Vec<PassiveSighting> = Vec::new();
         let mut observations: Vec<(String, Evidence)> = Vec::new();
 
         if self.enabled_hostapd {
@@ -387,11 +401,12 @@ impl DiscoverySources {
                                 observations.push((lease.ip.clone(), wifi));
                             }
                             if state.known.insert(format!("lease:{}", lease.ip)) {
-                                newly.push((
-                                    lease.ip.clone(),
-                                    if lease.hostname.is_empty() { None } else { Some(lease.hostname.clone()) },
-                                    Some(lease.mac.clone()),
-                                ));
+                                newly.push(PassiveSighting {
+                                    ip: lease.ip.clone(),
+                                    hostname: if lease.hostname.is_empty() { None } else { Some(lease.hostname.clone()) },
+                                    mac: Some(lease.mac.clone()),
+                                    source: "dhcp_leases",
+                                });
                             }
                         }
                     }
@@ -420,7 +435,12 @@ impl DiscoverySources {
                         observations.push((ip.clone(), wifi));
                     }
                     if state.known.insert(format!("arp:{ip}")) {
-                        newly.push((ip, None, Some(mac)));
+                        newly.push(PassiveSighting {
+                            ip,
+                            hostname: None,
+                            mac: Some(mac),
+                            source: "arp_cache",
+                        });
                     }
                 }
             }
@@ -442,7 +462,12 @@ impl DiscoverySources {
                     // sighting of the same IP fills the MAC and the center
                     // bridge reconciles by IP+network.
                     if state.known.insert(format!("ct:{ip}")) {
-                        newly.push((ip, None, None));
+                        newly.push(PassiveSighting {
+                            ip,
+                            hostname: None,
+                            mac: None,
+                            source: "conntrack",
+                        });
                     }
                 }
             }
@@ -491,7 +516,12 @@ impl DiscoverySources {
                         // Devices that block every inbound probe still make
                         // outbound DNS: the query itself is the sighting.
                         if state.known.insert(format!("dns:{ip}")) {
-                            newly.push((ip, None, None));
+                            newly.push(PassiveSighting {
+                                ip,
+                                hostname: None,
+                                mac: None,
+                                source: "dns_log",
+                            });
                         }
                     }
                 }
@@ -558,7 +588,12 @@ impl DiscoverySources {
                     observations.push((ip.clone(), wifi));
                 }
                 if state.known.insert(format!("router_arp:{ip}")) {
-                    newly.push((ip, None, Some(mac)));
+                    newly.push(PassiveSighting {
+                        ip,
+                        hostname: None,
+                        mac: Some(mac),
+                        source: "router_arp",
+                    });
                 }
             }
         }
@@ -695,6 +730,7 @@ mod tests {
             routers: vec![],
             allow_reserved: true,
             seeds: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+            seed_ttl: Duration::from_secs(600),
         })
     }
 
@@ -729,10 +765,11 @@ mod tests {
         let mut state = DiscoveryState::default();
         let newly = sources.sweep(&engine, &mut state).await;
         let mut sorted = newly;
-        sorted.sort();
+        sorted.sort_by(|a, b| a.ip.cmp(&b.ip));
         assert_eq!(sorted.len(), 2);
-        assert_eq!(sorted[0].0, "192.0.2.50");
-        assert_eq!(sorted[0].2.as_deref(), Some("aa:bb:cc:dd:ee:50"));
+        assert_eq!(sorted[0].ip, "192.0.2.50");
+        assert_eq!(sorted[0].mac.as_deref(), Some("aa:bb:cc:dd:ee:50"));
+        assert_eq!(sorted[0].source, "router_arp");
         // seeds carry the mac evidence for the next scan
         {
             let seeds = engine.seeds.lock().await;
@@ -863,8 +900,9 @@ mod tests {
         let mut state = DiscoveryState::default();
         let newly = sources.sweep(&engine, &mut state).await;
         assert_eq!(newly.len(), 1, "{newly:?}");
-        assert_eq!(newly[0].0, "192.0.2.50");
-        assert!(newly[0].1.is_none() && newly[0].2.is_none());
+        assert_eq!(newly[0].ip, "192.0.2.50");
+        assert!(newly[0].hostname.is_none() && newly[0].mac.is_none());
+        assert_eq!(newly[0].source, "conntrack");
         // Second sweep over the same table: nothing new.
         let again = sources.sweep(&engine, &mut state).await;
         assert!(again.is_empty(), "{again:?}");
@@ -898,7 +936,7 @@ mod tests {
         assert_eq!(bytes.len(), tail as usize, "must read exactly the tail range");
         let text = String::from_utf8_lossy(&bytes);
         assert!(text.contains("tail.test"), "{text:?}");
-        assert!(!text.contains(" "), "no history bytes may leak in");
+        assert!(!text.contains("\0"), "no history bytes may leak in");
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -968,7 +1006,8 @@ mod tests {
         drop(f);
         let second = sources.sweep(&engine, &mut state).await;
         assert_eq!(second.len(), 1, "{second:?}");
-        assert_eq!(second[0].0, "192.0.2.61");
+        assert_eq!(second[0].ip, "192.0.2.61");
+        assert_eq!(second[0].source, "dns_log");
         {
             let seeds = engine.seeds.lock().await;
             let evs = seeds.get("192.0.2.61").expect("seeded");
@@ -996,7 +1035,7 @@ mod tests {
 ").unwrap();
         let fourth = sources.sweep(&engine, &mut state).await;
         assert_eq!(fourth.len(), 1, "{fourth:?}");
-        assert_eq!(fourth[0].0, "192.0.2.62");
+        assert_eq!(fourth[0].ip, "192.0.2.62");
         std::fs::remove_dir_all(&dir).ok();
     }
 

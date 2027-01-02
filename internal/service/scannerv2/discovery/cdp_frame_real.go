@@ -28,6 +28,7 @@ import (
 	"net"
 	"sync"
 	"syscall"
+	"time"
 )
 
 // CDPFrameSource passively listens for CDP broadcasts on one or more NICs.
@@ -130,7 +131,7 @@ func (s *CDPFrameSource) listen(ctx context.Context, iface string) {
 		}
 		// (a) host discovery, the device is a host on this network.
 		if s.svc != nil && edge.NeighborIP != "" {
-			s.svc.Emit(NewHostEvent{IP: edge.NeighborIP, MAC: edge.NeighborMAC, Source: "cdp_frame"})
+			s.svc.Emit(NewHostEvent{IP: edge.NeighborIP, MAC: edge.NeighborMAC, Source: "cdp_frame", ObservedAt: time.Now().UTC()})
 		}
 		// (b) neighbor edge, local interface sees this neighbor.
 		if s.neighborSink != nil {

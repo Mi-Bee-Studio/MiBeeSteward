@@ -229,7 +229,22 @@
 		"Batch Tag Desc": "Assign a tag to the {count} selected device(s).",
 		"Batch Tag Success": "Tag applied to {count} device(s).",
 		"Tags Loading": "Loading tags…",
-		"Tags Sync Failed": "Device saved, but tag sync failed — retry from the edit dialog."
+		"Tags Sync Failed": "Device saved, but tag sync failed — retry from the edit dialog.",
+		"Liveness Basis": "Liveness Proof",
+		"Liveness Basis Hint": "What proved the device is on the wire at its last observation. ICMP / TCP / SNMP / App / UDP: the device answered a probe. ARP: its neighbour entry was resolved during the scan. Passive: only an overheard announcement or flow - no probe answered.",
+		"Liveness icmp": "ICMP echo",
+		"Liveness tcp": "TCP",
+		"Liveness snmp": "SNMP",
+		"Liveness app": "App protocol",
+		"Liveness udp": "UDP reply",
+		"Liveness arp": "ARP resolution",
+		"Liveness passive": "Passive only",
+		"Liveness Passive": "passive",
+		"Liveness Passive Hint": "On the wire, but no probe was answered - presence rests solely on an overheard announcement or flow.",
+		"Liveness Age": "{age} ago",
+		"Liveness Just Now": "just now",
+		"Online Via": "Online - proven by {basis}",
+		"Online Via Passive": "Online - passive only, observed {age}"
 	},
 	"identity": {
 		"Description": "Compare inventory rows that may represent the same physical device, inspect the supporting evidence, and open either device's identity facts.",
@@ -994,7 +1009,8 @@
 		"Gateway STUN Seen": "STUN servers answered",
 		"Gateway Hole Punch": "Hole punch viable",
 		"Gateway Note": "Notes",
-		"Gateway Sampled": "Sampled at"
+		"Gateway Sampled": "Sampled at",
+		"Liveness Basis": "Liveness Proof"
 	},
 	"userfields": {
 		"Custom Attributes": "Custom Attributes",

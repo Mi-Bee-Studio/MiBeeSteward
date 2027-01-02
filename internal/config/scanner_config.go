@@ -205,10 +205,18 @@ type DiscoveryConfig struct {
 	// Default 60. The multicast source is event-driven (listens continuously),
 	// so this only affects router_arp + arp_cache.
 	Interval int `koanf:"interval"`
+	// SeedTTLSeconds bounds how long a passive observation (a lease hostname,
+	// an overheard mDNS/SSDP announcement, an ARP sighting) stays usable as
+	// scan seed evidence and may vouch for presence. Default 600 (one scan
+	// cadence + the discovery poll). An observation older than that may name
+	// the address's previous occupant, so it is dropped rather than trusted.
+	SeedTTLSeconds int `koanf:"seed_ttl_seconds"`
 	// TriggerIdentify, when true, runs a single-IP full identification scan
 	// (the existing probe set) against each newly-discovered host so it gets a
-	// type + services immediately. When false, the host is recorded with
-	// inferred_type="unknown" and a bare ICMP heartbeat. Default true.
+	// type + services immediately. When false, only a sighting that itself
+	// vouches for presence is recorded (inferred_type="unknown" + a bare ICMP
+	// heartbeat); a DHCP lease or router-ARP row must pass a probe first.
+	// Default true.
 	TriggerIdentify bool `koanf:"trigger_identify"`
 	// RouterARP walks scanner.router_arp.routers' SNMP ARP tables (the widest-
 	// coverage source, a gateway knows every host that talks through it).

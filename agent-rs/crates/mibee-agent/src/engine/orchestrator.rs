@@ -38,6 +38,10 @@ pub struct ScanEngine {
     pub allow_reserved: bool,
     /// Passive observation cache: ip -> evidence (the seed channel).
     pub seeds: tokio::sync::Mutex<std::collections::HashMap<String, Vec<Evidence>>>,
+    /// How long a passive observation vouches for presence and stays usable
+    /// as seed evidence (the liveness contract; Go
+    /// `scanner.discovery.seed_ttl_seconds`). Zero selects the contract default.
+    pub seed_ttl: Duration,
 }
 
 /// An SNMP credential resolved from the agent-local vault before a scan
@@ -70,6 +74,12 @@ impl ScanEngine {
             snmp_v3: cred.v3.clone(),
             community_override: cred.community.clone(),
         };
+        // Pre-gather neighbour snapshot (liveness contract): whether the
+        // agent's kernel ALREADY holds a resolved entry tells, after gather,
+        // whether the neighbour answered ARP DURING this scan (presence) or
+        // merely still sits in the cache from an earlier exchange (identity).
+        let pre_mac = crate::engine::probes::arp::lookup_mac_pre_scan(&ip.to_string()).await;
+
         // gather: base probes concurrently under the per-host timeout, then —
         // only when the host proved it speaks SNMP (the sys* Get succeeded, or
         // a passive observation said so) — the L2 MIB family. Go runs the
@@ -91,6 +101,35 @@ impl ScanEngine {
         let mut evidence: Vec<Evidence> = Vec::new();
         for evs in gathered.drain(..) {
             evidence.extend(evs);
+        }
+        // Post-gather local neighbour re-read (Go LookupMACPostScan parity):
+        // the concurrent ArpProbe can race ahead of ICMP and miss the entry
+        // on a cold scan, which left agent-reported rows MAC-less. Synthesize
+        // the mac evidence FIRST so the fold's first-mac-wins takes current L2
+        // truth over any (possibly stale) seed.
+        let local_post = crate::engine::probes::arp::lookup_mac_post_scan(&ip.to_string()).await;
+        if let Some((mac, device)) = &local_post {
+            if !evidence.iter().any(|e| e.kind == "mac" && e.raw_data.as_ref().and_then(|rd| rd.get("mac")) == Some(mac)) {
+                let mut rd = std::collections::BTreeMap::from([
+                    ("mac".to_string(), mac.clone()),
+                    ("device".to_string(), device.clone()),
+                ]);
+                if let Some((vendor, prefix)) = self.oui.lookup_full(mac) {
+                    rd.insert("vendor".to_string(), vendor.clone());
+                    rd.insert("oui_prefix".to_string(), prefix);
+                    rd.insert("oui_vendor".to_string(), vendor);
+                }
+                evidence.insert(0, Evidence {
+                    source: "active:arp".into(),
+                    kind: "mac".into(),
+                    ip: ip.to_string(),
+                    protocol: "arp".into(),
+                    confidence: 1.0,
+                    raw_data: Some(rd),
+                    observed_at: crate::wire::now_rfc3339(),
+                    ..Default::default()
+                });
+            }
         }
         // seed evidence (passive observations, possibly a known-SNMP hint)
         // PREPENDS active evidence
@@ -120,6 +159,26 @@ impl ScanEngine {
             }
         }
 
+        // Liveness contract (engine::liveness, mirrored from the Go center):
+        // presence needs a RESPONSE from the target during this scan, a
+        // LOCAL neighbour entry the kernel resolved during it, or a FRESH
+        // passive observation. Kernel ARP rows, reverse-DNS answers and
+        // lease-table seeds describe the device without proving it is on the
+        // wire — they enrich a live row but can never create one. Stale seeds
+        // are dropped from the evidence altogether.
+        let verdict = crate::engine::liveness::evaluate(
+            &evidence,
+            crate::engine::liveness::Options {
+                now: chrono::Utc::now(),
+                seed_ttl: chrono::Duration::from_std(self.seed_ttl).unwrap_or_default(),
+                arp_resolved_during_scan: pre_mac.is_none() && local_post.is_some(),
+            },
+        );
+        let evidence = verdict.evidence;
+        if !verdict.alive {
+            return None; // not alive
+        }
+
         // Cross-subnet MAC fallback (Go SetPostScanResolver + engine wiring):
         // when no probe resolved a MAC (the local ARP cache is blind off the
         // agent's own subnet) and routers are configured, ask the router that
@@ -128,6 +187,9 @@ impl ScanEngine {
         // difference. Non-fatal: a dead router just leaves the MAC empty.
         // Timeout = per-probe timeout (Go passes the whole-pipeline default,
         // which can stall a scan 5 minutes on an unreachable router).
+        // Identity only: a router-table row is never presence (the verdict
+        // above is already settled), it just fills the MAC.
+        let mut evidence = evidence;
         if !self.routers.is_empty() && !evidence.iter().any(|e| e.kind == "mac") {
             let community = cred
                 .community
@@ -159,9 +221,6 @@ impl ScanEngine {
                 });
             }
         }
-        if evidence.is_empty() {
-            return None; // not alive
-        }
 
         // classify: rule corpus + SNMP logic classifier (concatenated)
         let mut identities: Vec<ServiceIdentity> = self.classifier.classify(&evidence);
@@ -180,17 +239,46 @@ impl ScanEngine {
             .collect();
         apply_device_bridge(&self.rules, &mut fields, &identities, &open_ports);
 
-        Some(host_to_reported(ip, &evidence, &identities, &fields))
+        let mut host = host_to_reported(ip, &evidence, &identities, &fields);
+        host.liveness_basis = verdict.basis.map(|b| b.as_str().to_string()).unwrap_or_default();
+        host.liveness_bases = verdict.bases.iter().map(|b| b.as_str().to_string()).collect();
+        host.liveness_at = verdict.at.to_rfc3339();
+        Some(host)
     }
 
     /// Record passive observations for an IP (discovery sources call this).
+    ///
+    /// Every observation is stamped with the time it happened: the seed TTL
+    /// (and the liveness contract's passive basis) key on `observed_at`, so a
+    /// source that forgot to stamp it gets the real observation time — never
+    /// an empty string that would read as "stale forever". Expired entries are
+    /// pruned here as well: an observation older than the TTL may name the
+    /// address's previous occupant and must reach neither the classifiers nor
+    /// the liveness verdict.
     pub async fn observe(&self, ip: &str, evs: Vec<Evidence>) {
         if ip.is_empty() || evs.is_empty() {
             return;
         }
+        let now = crate::wire::now_rfc3339();
+        let ttl = chrono::Duration::from_std(self.seed_ttl).unwrap_or_default();
+        let cutoff = chrono::Utc::now() - ttl;
         let mut seeds = self.seeds.lock().await;
+        // Age out every entry whose newest fact is past the TTL, not just the
+        // one being touched: an IP that is never scanned must not linger.
+        seeds.retain(|_, entry| {
+            entry.iter().any(|e| {
+                chrono::DateTime::parse_from_rfc3339(&e.observed_at)
+                    .map(|t| t.with_timezone(&chrono::Utc) >= cutoff)
+                    .unwrap_or(false)
+            })
+        });
         let entry = seeds.entry(ip.to_string()).or_default();
-        entry.extend(evs);
+        entry.extend(evs.into_iter().map(|mut e| {
+            if e.observed_at.is_empty() {
+                e.observed_at = now.clone();
+            }
+            e
+        }));
         let cap = 16;
         if entry.len() > cap {
             let excess = entry.len() - cap;
@@ -543,6 +631,7 @@ mod tests {
             routers: vec![format!("127.0.0.1:{}", router.port())],
             allow_reserved: true,
             seeds: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+            seed_ttl: Duration::from_secs(600),
         };
         let host = engine
             .scan_host("127.0.0.1".parse().unwrap())
@@ -590,6 +679,7 @@ mod tests {
             routers: vec![],
             allow_reserved: true,
             seeds: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+            seed_ttl: Duration::from_secs(600),
         };
         let host = engine
             .scan_host("127.0.0.1".parse().unwrap())
@@ -641,6 +731,7 @@ mod tests {
             routers: vec![],
             allow_reserved: true,
             seeds: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+            seed_ttl: Duration::from_secs(600),
         };
         let host = engine
             .scan_host("127.0.0.1".parse().unwrap())
@@ -714,6 +805,7 @@ mod tests {
             routers: vec![],
             allow_reserved: true,
             seeds: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+            seed_ttl: Duration::from_secs(600),
         };
         let host = engine
             .scan_host("127.0.0.1".parse().unwrap())

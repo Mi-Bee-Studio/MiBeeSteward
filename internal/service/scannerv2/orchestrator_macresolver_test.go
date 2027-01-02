@@ -116,8 +116,10 @@ func TestOrchestrator_MACResolverSameMACNoDuplicate(t *testing.T) {
 	}})
 	orch := NewOrchestrator(reg, repo, OrchestratorConfig{MaxConcurrentHosts: 1}, nil)
 	orch.SetSeedEvidence(func(ip string) []Evidence {
-		return []Evidence{{Kind: "mac", Source: "dhcp_leases", IP: ip,
-			RawData: map[string]string{"mac": "aa:bb:cc:dd:ee:08"}}}
+		// A FRESH identity-grade seed (the contract drops stale ones outright;
+		// here the point is dedup against the resolver, so the seed must survive).
+		return []Evidence{{Kind: "mac", Source: "discovery:dhcp_leases", IP: ip,
+			RawData: map[string]string{"mac": "aa:bb:cc:dd:ee:08"}, ObservedAt: time.Now()}}
 	})
 	orch.SetMACResolver(func(string) (string, string, string, string) {
 		return "aa:bb:cc:dd:ee:08", "", "", ""
