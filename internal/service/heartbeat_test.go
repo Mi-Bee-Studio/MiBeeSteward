@@ -894,6 +894,35 @@ func TestHeartbeat_ListEnabledConfigs_ExcludesAgentNetwork(t *testing.T) {
 	require.Equal(t, centerDev, enabled[0].DeviceID, "only center-network device probed")
 }
 
+// Archived rows and merge tombstones are never heartbeat-probed: an archived
+// row's ip_address is HISTORY — probing it after the address was reassigned
+// lets the new occupant answer for the archived device (the row flips online,
+// the restore clock starts, and the IP-conflict guard skips the restore
+// forever). An archived device returns only through a MAC-matched scan
+// observation.
+func TestHeartbeat_ListEnabledConfigs_ExcludesArchivedAndTombstones(t *testing.T) {
+	svc, dbConn, queries := setupHeartbeatTest(t)
+	ctx := context.Background()
+
+	live := insertTestDevice(t, queries, ctx, "live-device", "192.168.1.60")
+	insertTestConfig(t, queries, ctx, live, "icmp", "192.168.1.60", 1)
+
+	archived := insertTestDevice(t, queries, ctx, "archived-device", "192.168.1.61")
+	_, err := dbConn.ExecContext(ctx, `UPDATE devices SET archived_at = CURRENT_TIMESTAMP WHERE id = ?`, archived)
+	require.NoError(t, err)
+	insertTestConfig(t, queries, ctx, archived, "icmp", "192.168.1.61", 1)
+
+	tomb := insertTestDevice(t, queries, ctx, "tombstone", "192.168.1.62")
+	_, err = dbConn.ExecContext(ctx, `UPDATE devices SET archived_at = CURRENT_TIMESTAMP, identity_merged_into = ? WHERE id = ?`, live, tomb)
+	require.NoError(t, err)
+	insertTestConfig(t, queries, ctx, tomb, "icmp", "192.168.1.62", 1)
+
+	enabled, err := svc.listLocalProbeConfigs(ctx)
+	require.NoError(t, err)
+	require.Len(t, enabled, 1, "archived rows and tombstones must not be heartbeat-probed")
+	require.Equal(t, live, enabled[0].DeviceID)
+}
+
 // TestSyncStatus_StampOfflineSince verifies the offline_since column is maintained
 // correctly across status flips in syncStatus (the center heartbeat path):
 //   - flipping online→offline stamps offline_since = now

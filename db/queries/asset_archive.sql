@@ -38,8 +38,16 @@ FROM devices
 WHERE archived_at IS NOT NULL AND status = 'offline' AND online_since IS NOT NULL AND identity_merged_into IS NULL;
 
 -- name: RestoreArchivedDevice :execrows
+-- Restoring an OFFLINE row restarts its offline clock (offline_since = the
+-- restore instant): the previous offline_since is often already past the
+-- auto-archive threshold, and the very next engine tick would re-archive the
+-- row right after the restore. A row that is online keeps offline_since NULL
+-- (it has just been observed).
 UPDATE devices
-SET archived_at = NULL, online_since = NULL, updated_at = ?
+SET archived_at = NULL,
+    online_since = NULL,
+    offline_since = CASE WHEN status = 'offline' THEN ? ELSE NULL END,
+    updated_at = ?
 WHERE id = ? AND archived_at IS NOT NULL AND identity_merged_into IS NULL;
 
 -- name: GetDeviceIdentityMergedInto :one
@@ -76,9 +84,13 @@ ORDER BY occurred_at ASC, id ASC;
 -- Archived devices are re-evaluated every tick: a recognized pattern both
 -- flags the device periodic AND auto-restores it out of the archive. The
 -- threshold override rides along: the exemption only applies below the
--- max_threshold_days cap, evaluated per device.
+-- max_threshold_days cap, evaluated per device. ip_address/network_id let the
+-- restore pass honor the same live-IP-occupant guard as the auto/manual
+-- restore paths (a slot that was meanwhile claimed by a live row would
+-- otherwise violate the partial unique index on every tick).
 -- name: ListArchivedDeviceOverrides :many
-SELECT id, COALESCE(archive_offline_days_override, 0) AS offline_days_override
+SELECT id, COALESCE(archive_offline_days_override, 0) AS offline_days_override,
+       ip_address, network_id
 FROM devices WHERE archived_at IS NOT NULL AND identity_merged_into IS NULL;
 
 -- Periodic devices are checked for pattern expiry (absent > 2x cycle).

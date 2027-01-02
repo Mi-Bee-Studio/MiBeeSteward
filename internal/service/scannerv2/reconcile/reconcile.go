@@ -311,9 +311,13 @@ func (s *Service) checkNetwork(ctx context.Context, n netCache) ([]Mismatch, err
 	// Parked holders ('#park:<id>' sentinels from the randomized-MAC guard)
 	// hold no IP claim at all — excluded like the empty-string rows, else
 	// reconcile counts them as drift every pass (field-found 2026-10-14).
+	// Archived rows are excluded too: their ip_address is HISTORY (the last
+	// address the device held), so it may legitimately lie outside the
+	// network's current cidr — and CleanupGhosts must never physically delete
+	// an archive record.
 	rows, err := s.dbConn.QueryContext(ctx,
 		`SELECT id, ip_address FROM devices
-		 WHERE network_id = ? AND ip_address != '' AND ip_address NOT LIKE '#park:%' AND identity_merged_into IS NULL`, n.id)
+		 WHERE network_id = ? AND ip_address != '' AND ip_address NOT LIKE '#park:%' AND identity_merged_into IS NULL AND archived_at IS NULL`, n.id)
 	if err != nil {
 		return nil, err
 	}
@@ -410,8 +414,10 @@ func (s *Service) CleanupReservedAddressDevices(ctx context.Context) ([]string, 
 				`DELETE FROM scan_snapshots WHERE network_id = ? AND ip = ?`, n.id, ip); err != nil {
 				return removed, fmt.Errorf("delete reserved-address lease %s: %w", ip, err)
 			}
+			// Archived rows are never deleted (the archive keeps its records
+			// and history; a reserved-address row there is inert history).
 			res, err := s.dbConn.ExecContext(ctx,
-				`DELETE FROM devices WHERE network_id = ? AND ip_address = ? AND identity_merged_into IS NULL`, n.id, ip)
+				`DELETE FROM devices WHERE network_id = ? AND ip_address = ? AND identity_merged_into IS NULL AND archived_at IS NULL`, n.id, ip)
 			if err != nil {
 				return removed, fmt.Errorf("delete reserved-address device %s: %w", ip, err)
 			}

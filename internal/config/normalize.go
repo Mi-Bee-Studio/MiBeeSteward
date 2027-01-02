@@ -88,12 +88,19 @@ func normalizeRetention(cfg *Config) {
 }
 
 // normalizeArchive fills the asset-archive engine defaults (#663): 7d offline
-// threshold, 60min continuous-online restore, 60s engine tick. Same zero-value
-// convention as normalizeRetention: 0 means "use the default", never "disabled".
+// threshold (1d for MAC-less provisional rows), 60min continuous-online
+// restore, 60s engine tick. Same zero-value convention as normalizeRetention:
+// 0 means "use the default", never "disabled".
 func normalizeArchive(cfg *Config) {
 	a := &cfg.Archive
 	if a.OfflineDays <= 0 {
 		a.OfflineDays = 7
+	}
+	if a.OfflineDaysNoMAC <= 0 {
+		a.OfflineDaysNoMAC = 1
+	}
+	if a.OfflineDaysNoMAC > a.OfflineDays {
+		a.OfflineDaysNoMAC = a.OfflineDays
 	}
 	if a.RestoreOnlineMinutes <= 0 {
 		a.RestoreOnlineMinutes = 60

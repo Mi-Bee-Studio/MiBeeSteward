@@ -23,6 +23,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net"
 	"strings"
 
@@ -121,13 +122,25 @@ func (r *SQLiteRepository) ResolveDeviceIdentity(ctx context.Context, mac, ip st
 	matchedByAlias := false
 	aliasErr := r.db.QueryRowContext(ctx,
 		`SELECT device_id FROM identity_mac_aliases WHERE mac_address=? AND status='approved'`, normalizedMAC).Scan(&aliasTargetID)
-	if aliasErr == nil {
-		targetID, err = r.canonicalDeviceID(ctx, aliasTargetID)
-		if err != nil {
-			return scannerv2.IdentityResolution{}, err
+	switch {
+	case aliasErr == nil:
+		canonical, cerr := r.canonicalDeviceID(ctx, aliasTargetID)
+		switch {
+		case cerr == nil:
+			targetID = canonical
+			matchedByAlias = true
+		case errors.Is(cerr, sql.ErrNoRows):
+			// Dangling alias: its target row was deleted. A dead pointer used
+			// to fail EVERY scan for this MAC forever (the report was dropped
+			// before the normal lookup). Revoke the alias and fall through to
+			// the global MAC lookup.
+			_, _ = r.db.ExecContext(ctx,
+				`DELETE FROM identity_mac_aliases WHERE mac_address=? AND status='approved'`, normalizedMAC)
+			r.logger.Warn("device identity: dangling MAC alias revoked", "mac", normalizedMAC, "alias_target_id", aliasTargetID)
+		default:
+			return scannerv2.IdentityResolution{}, cerr
 		}
-		matchedByAlias = true
-	} else if aliasErr != sql.ErrNoRows {
+	case aliasErr != sql.ErrNoRows:
 		return scannerv2.IdentityResolution{}, aliasErr
 	}
 
@@ -230,9 +243,10 @@ func (r *SQLiteRepository) ResolveDeviceIdentity(ctx context.Context, mac, ip st
 	var macRowIP string
 	var macRowMAC string
 	var macRowNet sql.NullInt64
+	var macRowArchived bool
 	if qerr := r.db.QueryRowContext(ctx,
-		`SELECT ip_address, mac_address, network_id FROM devices WHERE id = ?`, targetID).
-		Scan(&macRowIP, &macRowMAC, &macRowNet); qerr != nil {
+		`SELECT ip_address, mac_address, network_id, archived_at IS NOT NULL FROM devices WHERE id = ?`, targetID).
+		Scan(&macRowIP, &macRowMAC, &macRowNet, &macRowArchived); qerr != nil {
 		// Failing to read the row's ip is unexpected; proceed with the plain match.
 		return scannerv2.IdentityResolution{TargetID: targetID}, nil
 	}
@@ -243,11 +257,22 @@ func (r *SQLiteRepository) ResolveDeviceIdentity(ctx context.Context, mac, ip st
 		// observing network instead of leaving the asset unassigned forever
 		// (field-found 2026-12-13: a center-scanned "default" row and its
 		// agent-reported lan-62 twin both showed up in the registry).
-		if !scannerv2.CarriesNoLocation(ip) && networkID.Valid &&
+		adopt := !scannerv2.CarriesNoLocation(ip) && networkID.Valid &&
 			(!macRowNet.Valid || macRowNet.Int64 != networkID.Int64) &&
 			!r.networkHasCIDR(ctx, macRowNet) &&
 			r.networkContainsIP(ctx, networkID.Int64, ip) &&
-			!r.slotHeldByDifferentMAC(ctx, networkID.Int64, ip, targetID, mac) {
+			!r.slotHeldByDifferentMAC(ctx, networkID.Int64, ip, targetID, mac)
+		if macRowArchived && !scannerv2.CarriesNoLocation(ip) {
+			// An archived record returning at its recorded address while a live
+			// leftover (MAC-less placeholder / same-MAC duplicate) still holds
+			// the slot: park the leftover so the online→restore clock is not
+			// blocked by the IP-conflict guard forever (the C1 deadlock). A
+			// different real-MAC holder follows the replacement doctrine.
+			if rec, ok, rerr := r.archivedSlotRecovery(ctx, targetID, mac, ip, networkID); rerr == nil && ok {
+				return rec, nil
+			}
+		}
+		if adopt {
 			return scannerv2.IdentityResolution{TargetID: targetID, Roamed: true}, nil
 		}
 		return scannerv2.IdentityResolution{TargetID: targetID}, nil // same ip (or no ip info): normal update.
@@ -296,7 +321,14 @@ func (r *SQLiteRepository) ResolveDeviceIdentity(ctx context.Context, mac, ip st
 	// offline and made scan-alive hosts vanish from the online count
 	// (field-found 2026-12-14: four alive lan-63 hosts never flipped online).
 	if ipHolderMAC == "" || ipHolderMAC == mac {
-		return scannerv2.IdentityResolution{TargetID: targetID, Roamed: true}, nil
+		res := scannerv2.IdentityResolution{TargetID: targetID, Roamed: true}
+		if macRowArchived {
+			// The partial slot index ignores archived rows, so the roam UPDATE
+			// succeeds and the apply-time eviction never runs — the leftover
+			// placeholder would block the restore guard forever. Park it here.
+			res.ParkHolderID = ipHolderID
+		}
+		return res, nil
 	}
 	// #472 anti-flap (same rule as the take-over branch): when the scanned
 	// MAC is a recorded alias of the ip-holder, the two rows are one
@@ -316,6 +348,56 @@ func (r *SQLiteRepository) ResolveDeviceIdentity(ctx context.Context, mac, ip st
 	// Device replacement: the ip-holder becomes the target, the MAC-matched row
 	// (the prior asset now sitting on a stale ip) is superseded.
 	return scannerv2.IdentityResolution{TargetID: ipHolderID, ReplacedID: targetID}, nil
+}
+
+// liveSlotOccupant returns the live row holding (ip, network) other than
+// exceptID; id 0 when the slot is free.
+func (r *SQLiteRepository) liveSlotOccupant(ctx context.Context, ip string, networkID sql.NullInt64, exceptID int64) (int64, string, error) {
+	var id int64
+	var mac string
+	var err error
+	if networkID.Valid {
+		err = r.db.QueryRowContext(ctx,
+			`SELECT id, mac_address FROM devices WHERE ip_address = ? AND network_id = ? AND archived_at IS NULL AND identity_merged_into IS NULL AND id != ? LIMIT 1`,
+			ip, networkID.Int64, exceptID).Scan(&id, &mac)
+	} else {
+		err = r.db.QueryRowContext(ctx,
+			`SELECT id, mac_address FROM devices WHERE ip_address = ? AND network_id IS NULL AND archived_at IS NULL AND identity_merged_into IS NULL AND id != ? LIMIT 1`,
+			ip, exceptID).Scan(&id, &mac)
+	}
+	if err == sql.ErrNoRows {
+		return 0, "", nil
+	}
+	if err != nil {
+		return 0, "", err
+	}
+	return id, mac, nil
+}
+
+// archivedSlotRecovery resolves the "archived record returns to a slot a live
+// row still occupies" deadlock: the scan just observed this MAC at this
+// address, so the archived row is the authority for the slot.
+//
+//   - live holder is a MAC-less placeholder or a same-MAC duplicate: the
+//     leftover is PARKED (IP claim cleared, identity preserved) so the
+//     archived row's online→restore clock can complete instead of being
+//     skipped by the IP-conflict guard forever;
+//   - otherwise a different real device holds the slot: mirror the
+//     replacement doctrine used when a MAC-matched row roams onto an occupied
+//     IP — the ip-holder becomes the target (force-updated with the scanned
+//     identity) and the superseded row is marked offline.
+func (r *SQLiteRepository) archivedSlotRecovery(ctx context.Context, targetID int64, mac, ip string, networkID sql.NullInt64) (scannerv2.IdentityResolution, bool, error) {
+	holderID, holderMAC, err := r.liveSlotOccupant(ctx, ip, networkID, targetID)
+	if err != nil || holderID == 0 {
+		return scannerv2.IdentityResolution{}, false, err
+	}
+	if holderMAC == "" || strings.EqualFold(holderMAC, mac) {
+		return scannerv2.IdentityResolution{TargetID: targetID, ParkHolderID: holderID}, true, nil
+	}
+	if IsLocallyAdministeredMAC(mac) && !IsLocallyAdministeredMAC(holderMAC) {
+		return scannerv2.IdentityResolution{TargetID: targetID, ParkHolderID: holderID}, true, nil
+	}
+	return scannerv2.IdentityResolution{TargetID: holderID, ReplacedID: targetID}, true, nil
 }
 
 // existingIdentityUpdate is the static UPDATE for an existing device (normal

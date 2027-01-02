@@ -60,9 +60,11 @@ func TestReconcileUnattributedDevices_MovesAndMergesPlaceholder(t *testing.T) {
 
 	var archived any
 	var mergedInto any
-	require.NoError(t, db.QueryRow(`SELECT archived_at, identity_merged_into FROM devices WHERE id = ?`, holder).Scan(&archived, &mergedInto))
+	var pin string
+	require.NoError(t, db.QueryRow(`SELECT archived_at, identity_merged_into, archive_pin FROM devices WHERE id = ?`, holder).Scan(&archived, &mergedInto, &pin))
 	require.NotNil(t, archived, "MAC-less placeholder archived")
-	require.Equal(t, src, mergedInto, "placeholder linked to the surviving asset")
+	require.Nil(t, mergedInto, "placeholder archived WITHOUT an identity tombstone (visible/restorable on the archive page)")
+	require.Equal(t, "force_archive", pin, "placeholder pinned out of the auto-restore path")
 
 	var hb int
 	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM heartbeat_configs WHERE device_id = ?`, holder).Scan(&hb))

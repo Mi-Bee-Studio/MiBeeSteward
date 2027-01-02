@@ -171,3 +171,33 @@ func TestPruneRoamedOrphans_SilentDeviceStays(t *testing.T) {
 		`SELECT count(*) FROM devices WHERE id = ?`, id).Scan(&kept))
 	require.Equal(t, int64(1), kept, "plain offline device must stay (archive engine owns it, #663)")
 }
+
+// TestPruneRoamedOrphans_ArchivedRowNeverDeleted: the archive contract says an
+// archived row keeps its row and history forever. The roamed-orphan sweep used
+// to select archived rows too (no archived_at filter), physically deleting the
+// archive entry (and orphaning its FK children — the main DB runs with
+// foreign_keys OFF, so ON DELETE CASCADE/SET NULL never fire).
+func TestPruneRoamedOrphans_ArchivedRowNeverDeleted(t *testing.T) {
+	conn, err := testutil.SetupTestDBFromSchema()
+	require.NoError(t, err)
+	t.Cleanup(func() { conn.Close() })
+	queries := db.New(conn)
+	ctx := context.Background()
+
+	archivedID := insertDevice(t, conn, "archived-twin", "scanner_v2", "offline", "aa:bb:cc:dd:ee:88", "192.0.2.88",
+		utcPtr(time.Now().Add(-48*time.Hour)))
+	_, err = conn.ExecContext(ctx, `UPDATE devices SET archived_at = ? WHERE id = ?`,
+		time.Now().Add(-24*time.Hour).UTC(), archivedID)
+	require.NoError(t, err)
+	// Live online twin with the same MAC: the trigger condition of the sweep.
+	liveID := insertDevice(t, conn, "live-twin", "scanner_v2", "online", "aa:bb:cc:dd:ee:88", "198.51.100.88", nil)
+	require.NotZero(t, liveID)
+
+	svc := New(queries, nil, nil, conn, nil, config.RetentionConfig{BatchSize: 1000})
+	svc.pruneRoamedOrphans(ctx)
+
+	var kept int64
+	require.NoError(t, conn.QueryRowContext(ctx,
+		`SELECT count(*) FROM devices WHERE id = ?`, archivedID).Scan(&kept))
+	require.Equal(t, int64(1), kept, "archived rows must never be physically deleted (archive keeps history)")
+}

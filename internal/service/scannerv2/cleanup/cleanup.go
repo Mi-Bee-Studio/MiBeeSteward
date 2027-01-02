@@ -528,6 +528,7 @@ func (s *Service) pruneRoamedOrphans(ctx context.Context) {
 			FROM devices
 			WHERE scan_source = 'scanner_v2'
 			  AND identity_merged_into IS NULL
+			  AND archived_at IS NULL
 			  AND status = 'offline'
 			  AND offline_since IS NOT NULL
 			  AND mac_address != ''
@@ -537,6 +538,7 @@ func (s *Service) pruneRoamedOrphans(ctx context.Context) {
 			    WHERE d2.mac_address = devices.mac_address
 			      AND d2.id != devices.id
 			      AND d2.identity_merged_into IS NULL
+			      AND d2.archived_at IS NULL
 			      AND d2.status = 'online'
 			  )
 			LIMIT ?`,

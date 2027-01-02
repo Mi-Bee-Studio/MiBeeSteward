@@ -181,6 +181,19 @@ func (s *Service) patternSweep(ctx context.Context, cfg config.ArchiveConfig) {
 		if !exemptionActive(cfg, threshold) {
 			continue // this device's threshold is at/above the cap: no exemption
 		}
+		// IP-conflict guard (same rule as the auto/manual restore paths): an
+		// archived device whose recorded address is now held by a live row
+		// cannot be restored — the partial slot index would reject the write.
+		// Check BEFORE touching state: the old order set the periodic flag,
+		// then the restore failed, and every tick repeated the pair (one
+		// pattern_learned event + one WARN per minute, forever).
+		if ad.IpAddress != "" {
+			if _, err := s.queries.FindLiveIPOccupant(ctx, db.FindLiveIPOccupantParams{
+				IpAddress: ad.IpAddress, ID: ad.ID, NetworkID: ad.NetworkID,
+			}); err == nil {
+				continue
+			}
+		}
 		events, err := s.queries.ListDeviceArchiveEvents(ctx, ad.ID)
 		if err != nil {
 			s.logger.Warn("archive: pattern event load failed", "device_id", ad.ID, "error", err)
@@ -195,7 +208,7 @@ func (s *Service) patternSweep(ctx context.Context, cfg config.ArchiveConfig) {
 			continue
 		}
 		if _, err := s.queries.RestoreArchivedDevice(ctx, db.RestoreArchivedDeviceParams{
-			UpdatedAt: now, ID: ad.ID,
+			OfflineSince: &now, UpdatedAt: now, ID: ad.ID,
 		}); err != nil {
 			s.logger.Warn("archive: pattern restore failed", "device_id", ad.ID, "error", err)
 			continue

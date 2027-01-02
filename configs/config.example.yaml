@@ -689,6 +689,11 @@ archive:
   # Days a device may stay offline before auto-archive. Per-device override:
   # devices.archive_offline_days_override (unset = follow this global value).
   offline_days: 7
+  # Auto-archive threshold for PROVISIONAL rows (no MAC address — an IP-keyed
+  # placeholder that never acquired an identity). They cannot merge back into
+  # a real asset by MAC, so they leave the live library sooner. Clamped to
+  # offline_days when larger. 0 = default 1 (24h).
+  offline_days_no_mac: 1
   # Minutes an archived device must stay CONTINUOUSLY online before it
   # auto-restores. Brief blips record online_blip events and stay archived.
   restore_online_minutes: 60

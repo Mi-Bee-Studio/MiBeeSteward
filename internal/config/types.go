@@ -277,6 +277,12 @@ type ArchiveConfig struct {
 	// offline before it moves to the archive. Per-device override:
 	// devices.archive_offline_days_override (NULL/0 = follow this). 0 → 7.
 	OfflineDays int `koanf:"offline_days" json:"offline_days"`
+	// OfflineDaysNoMAC is the auto-archive threshold for PROVISIONAL rows —
+	// devices without a MAC address (an IP-keyed placeholder that never
+	// acquired an identity). They cannot merge back into a real asset by MAC
+	// and would otherwise sit in the live library for the full OfflineDays
+	// window; 0 → 1 (24h). Clamped to OfflineDays when larger.
+	OfflineDaysNoMAC int `koanf:"offline_days_no_mac" json:"offline_days_no_mac"`
 	// RestoreOnlineMinutes is how long an archived device must stay
 	// CONTINUOUSLY online before it auto-restores into the asset library.
 	// Shorter appearances record online_blip events and stay archived. 0 → 60.

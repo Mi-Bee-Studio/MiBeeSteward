@@ -30,9 +30,10 @@ import (
 // The move is only safe when the target (ip, network) slot is free or held by
 // a MAC-less placeholder. A placeholder is the agent-reported twin of the same
 // addressed asset (field-found 2026-12-13: 28 default rows + 28 lan-62
-// placeholders for the same hosts). It is archived with an identity link and
-// its heartbeat configs are removed, then the richer MAC-bearing row moves in.
-// A slot held by a DIFFERENT real MAC is a genuine conflict and is left alone.
+// placeholders for the same hosts). It is archived (force_archive pin, no
+// identity tombstone) and its heartbeat configs are removed, then the richer
+// MAC-bearing row moves in. A slot held by a DIFFERENT real MAC is a genuine
+// conflict and is left alone.
 //
 // Idempotent; runs at startup after PruneInvalidSubnets.
 func ReconcileUnattributedDevices(ctx context.Context, dbConn *sql.DB, logger *slog.Logger) (moved, merged int) {
@@ -131,9 +132,18 @@ func ReconcileUnattributedDevices(ctx context.Context, dbConn *sql.DB, logger *s
 			continue
 		}
 		if herr == nil {
+			// Archive the placeholder WITHOUT identity_merged_into: that column
+			// is the identity-merge tombstone (a merge record must exist to
+			// undo it) — a bare tombstone is invisible to every list, cannot be
+			// restored (ErrIdentityMerged), cannot be deleted, and has no undo
+			// path (manual SQL only). Archived is enough: the row leaves the
+			// live library and frees the (ip, network) slot (the partial unique
+			// index ignores archived rows), it stays visible and manageable on
+			// the archive page, and it can never be re-adopted by scans (slot
+			// lookups exclude archived rows; it holds no MAC).
 			if _, aerr := tx.ExecContext(ctx, `
-				UPDATE devices SET archived_at = ?, archive_pin = 'force_archive', identity_merged_into = ?, updated_at = ?
-				WHERE id = ? AND archived_at IS NULL AND identity_merged_into IS NULL`, now, o.id, now, holderID); aerr != nil {
+				UPDATE devices SET archived_at = ?, archive_pin = 'force_archive', updated_at = ?
+				WHERE id = ? AND archived_at IS NULL AND identity_merged_into IS NULL`, now, now, holderID); aerr != nil {
 				_ = tx.Rollback()
 				logger.Warn("device reconcile: archive placeholder failed", "holder_id", holderID, "error", aerr)
 				continue

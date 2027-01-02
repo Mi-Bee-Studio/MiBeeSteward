@@ -146,3 +146,73 @@ func TestResolveDeviceIdentity_LiveHolderStillTakenOver(t *testing.T) {
 	require.Error(t, err, "two live rows cannot hold the same (ip, network) slot")
 	require.True(t, strings.Contains(strings.ToLower(err.Error()), "unique"))
 }
+
+// C1 deadlock fix: an archived record returning at its recorded address while
+// a live MAC-less placeholder still occupies the slot must PARK the
+// placeholder (ParkHolderID). Otherwise the placeholder keeps the IP occupied
+// (the restore IP-conflict guard skips the archived row every tick, and the
+// IP-keyed liveness keeps the placeholder itself online).
+func TestResolveDeviceIdentity_ArchivedRowReturns_ParksLivePlaceholder(t *testing.T) {
+	repo, nid, db, ctx := resolveRepo(t, 1)
+	archived := seedArchivedRow(t, db, "10.0.0.6", "aa:bb:cc:dd:ee:06", nid)
+	placeholder := seedDeviceRow(t, db, "10.0.0.6", "", nid)
+
+	res, err := repo.ResolveDeviceIdentity(ctx, "aa:bb:cc:dd:ee:06", "10.0.0.6", nid)
+	require.NoError(t, err)
+	require.Equal(t, archived, res.TargetID, "the MAC-matched archived row is the target")
+	require.Equal(t, placeholder, res.ParkHolderID, "the live placeholder must be parked to free the slot")
+	require.False(t, res.IsNew)
+	require.Zero(t, res.ReplacedID)
+}
+
+// A LIVE holder of a different real MAC at the archived row's recorded
+// address follows the replacement doctrine: the scan saw the archived MAC
+// here, so the holder slot becomes the live identity and the archived record
+// is marked offline (instead of sitting archived+online forever).
+func TestResolveDeviceIdentity_ArchivedRowReturns_DifferentHolderReplaced(t *testing.T) {
+	repo, nid, db, ctx := resolveRepo(t, 1)
+	archived := seedArchivedRow(t, db, "10.0.0.7", "aa:bb:cc:dd:ee:07", nid)
+	holder := seedDeviceRow(t, db, "10.0.0.7", "bb:bb:bb:bb:bb:07", nid)
+
+	res, err := repo.ResolveDeviceIdentity(ctx, "aa:bb:cc:dd:ee:07", "10.0.0.7", nid)
+	require.NoError(t, err)
+	require.Equal(t, holder, res.TargetID, "the live slot holder becomes the target")
+	require.Equal(t, archived, res.ReplacedID, "the superseded archived row is marked offline")
+}
+
+// Same deadlock on a roam: the archived row returns at a DIFFERENT address
+// whose slot is held by a live MAC-less placeholder. The partial index ignores
+// archived rows so the roam UPDATE would succeed without any eviction — the
+// placeholder has to be parked explicitly.
+func TestResolveDeviceIdentity_ArchivedRowRoams_ParksPlaceholder(t *testing.T) {
+	repo, nid, db, ctx := resolveRepo(t, 1)
+	archived := seedArchivedRow(t, db, "10.0.0.20", "aa:bb:cc:dd:ee:20", nid)
+	placeholder := seedDeviceRow(t, db, "10.0.0.30", "", nid)
+
+	res, err := repo.ResolveDeviceIdentity(ctx, "aa:bb:cc:dd:ee:20", "10.0.0.30", nid)
+	require.NoError(t, err)
+	require.Equal(t, archived, res.TargetID)
+	require.True(t, res.Roamed)
+	require.Equal(t, placeholder, res.ParkHolderID, "roam onto a placeholder slot parks it for archived targets")
+}
+
+// A dangling approved MAC alias (its target row was deleted) must not fail
+// every scan for that MAC: the alias is revoked and resolution falls back to
+// the normal MAC lookup.
+func TestResolveDeviceIdentity_DanglingAliasRevokedAndFallsBack(t *testing.T) {
+	repo, nid, db, ctx := resolveRepo(t, 1)
+	survivor := seedDeviceRow(t, db, "10.0.0.40", "aa:bb:cc:dd:ee:40", nid)
+	_, err := db.Exec(`INSERT INTO users (username, email, password_hash, role) VALUES ('alias-user', 'alias@example.test', 'x', 'operator')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO identity_mac_aliases (mac_address, device_id, status, note, created_by)
+		VALUES ('aa:bb:cc:dd:ee:40', 999999, 'approved', 'dangling', 1)`)
+	require.NoError(t, err)
+
+	res, err := repo.ResolveDeviceIdentity(ctx, "aa:bb:cc:dd:ee:40", "10.0.0.40", nid)
+	require.NoError(t, err, "a dangling alias must not fail the scan")
+	require.Equal(t, survivor, res.TargetID, "falls back to the normal MAC lookup")
+
+	var n int
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM identity_mac_aliases WHERE mac_address = 'aa:bb:cc:dd:ee:40'`).Scan(&n))
+	require.Zero(t, n, "the dangling alias was revoked")
+}
