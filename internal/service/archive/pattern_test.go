@@ -253,3 +253,37 @@ func TestPattern_ActiveCandidateExemptAtDecisionPoint(t *testing.T) {
 	require.Equal(t, int64(1), periodic)
 	require.InDelta(t, 35.0, cycle, 6.0, "learned cycle ≈ 35d (restores ~35d apart)")
 }
+
+// TestPattern_IPConflictSkipsWithoutSpam: a recognized periodic pattern whose
+// archived row's recorded address is now held by a LIVE row must be skipped
+// BEFORE setPeriodic — the restore would violate the partial slot index. The
+// old order set the periodic flag, the restore failed, and every tick repeated
+// the pair (a pattern_learned event + WARN per minute, forever).
+func TestPattern_IPConflictSkipsWithoutSpam(t *testing.T) {
+	conn, err := testutil.SetupTestDBFromSchema()
+	require.NoError(t, err)
+	t.Cleanup(func() { conn.Close() })
+	ctx := context.Background()
+	now := time.Now()
+
+	id := insertDevice(t, conn, "monthly-blocked", "scanner_v2", "offline", "aa:bb:cc:dd:ee:22", "192.0.2.22",
+		ptr(now.AddDate(0, 0, -75)), ptr(now.AddDate(0, 0, -70)), nil)
+	addEvent(t, conn, id, EventArchived, TriggerAutoOffline, now.AddDate(0, 0, -70))
+	addEvent(t, conn, id, EventOnlineBlip, TriggerAutoRestore, now.AddDate(0, 0, -62))
+	addEvent(t, conn, id, EventOnlineBlip, TriggerAutoRestore, now.AddDate(0, 0, -31))
+	addEvent(t, conn, id, EventOnlineBlip, TriggerAutoRestore, now.Add(-2*time.Hour))
+	// A live device now holds the archived record's recorded address.
+	occupant := insertDevice(t, conn, "occupant", "manual", "online", "bb:bb:bb:bb:bb:22", "192.0.2.22", nil, nil, nil)
+	require.NotZero(t, occupant)
+
+	svc := newSvc(t, conn)
+	svc.runOnce(ctx)
+	svc.runOnce(ctx)
+	svc.runOnce(ctx)
+
+	archived, _, _ := deviceState(t, conn, id)
+	require.True(t, archived, "restore is blocked by the live slot occupant")
+	periodic, _ := devicePeriodic(t, conn, id)
+	require.Equal(t, int64(0), periodic, "periodic flag must not be set when the restore cannot happen")
+	require.Equal(t, int64(0), countEvents(t, conn, id, EventPatternLearned, TriggerPattern), "no per-tick event spam")
+}

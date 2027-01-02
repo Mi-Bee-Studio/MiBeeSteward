@@ -12,8 +12,18 @@
 - **活性契约（主机在场证明）**：主机是否存活改由全项目唯一的一份契约裁决——Go 中心引擎（`internal/service/scannerv2/liveness`）与 Rust 采集器（`agent-rs/.../engine/liveness.rs`）逐条对齐，`contracts/liveness/vectors.json` 用同一组向量把两套实现钉在相同答案上（两侧测试套件均加载）。在场需要：扫描内的**响应**（ICMP/TCP/UDP/SNMP/HTTP/TLS/……）、扫描内被解析的内核邻居条目（依据 `arp`）、或**新鲜的**被动观察（早于新增的 `scanner.discovery.seed_ttl_seconds`，默认 600 秒）。裁决结果写在每一行——`scan_attributes.liveness_basis` / `liveness_bases` / `liveness_at` / `liveness_passive`——并在 UI 呈现（列表行与详情页显示依据徽标 + 时长；仅被动观察的在线设备画成空心圆环而非实心点），"在线"状态永远能回答*凭什么*。同步更新 OpenAPI、en/zh 文档、配置示例与 i18n。
 - **采集器版本管理与在线自升级**：agent 现在上报归一化后的版本/构建/安装元数据（`os`、`arch`、`install_mode`、`update_capable`、`update_reason`），center 可将其收敛到目标发布版本。中心通过内嵌发布基线和/或配置的上游 `agent_fleet.update.manifest_url` 提供 Ed25519 签名发布清单与压缩 agent 制品（校验签名、本地缓存，刷新失败保留当前清单），并通过 `GET /api/v1/agents/update/artifacts/{os}/{arch}` 向已认证 agent 分发。v1 仅升级可写二进制安装，包管理器管理的 agent 会被拒绝并提示使用包管理器。Rust agent 校验 sha256/大小、解压 gzip、`--version` 冒烟测试、原子替换二进制并保留上一版二进制 + SQLite 备份，重启后未确认健康会自动恢复；回滚仅恢复该本地备份。新增 `agent_fleet.min_agent_version` 最低版本门禁（低于最低版本的 agent 仍可上报与升级/回滚，但工作命令被拒绝）、运行时目标版本/批大小/自动收敛策略（`GET/PUT /api/v1/agents/update/policy`）、带审计日志的手动 `POST /api/v1/agents/{agentId}/update` / `rollback`，以及 Agents 页策略面板、版本状态徽标与升级/回滚操作。同步更新 OpenAPI、Go/TS 生成客户端、en/zh 文档、配置示例与 i18n。
 
+### Changed
+
+- **暂定行（无 MAC）更快离开活跃库**：新增 `archive.offline_days_no_mac`（默认 1 天）——没有 MAC 地址的设备（一个从未获得身份的 IP 键占位行）离线 24 小时即自动归档，不再占用完整 `archive.offline_days` 窗口；它们无法按 MAC 归并回真实资产，7 天窗口正是瞬时闪现在库中滞留的原因。大于 `offline_days` 时按 `offline_days` 封顶。
+
 ### Fixed
 
+- **归档条目仍被物理删除**：漫游孤儿清扫（`cleanup.pruneRoamedOrphans`）没有 `archived_at` 过滤，会选中归档行并物理 DELETE（主库关闭了 foreign_keys，子表记录变成孤儿）——违反「归档行及其历史永久保留」的契约。现在孤儿与其在线双胞胎都必须是活跃行（`archived_at IS NULL`）。
+- **归档设备生命周期死锁**：归档设备在记录地址回归、而该槽位仍被活跃的无 MAC 占位行（或同 MAC 重复行）占用时，会永远停在「已归档 + 在线」——恢复守卫每个 tick 都因 IP 冲突跳过，而按 IP 判活的链路又让占位行一直在线。身份解析器现在会停泊（`ParkHolderID`）这类残留占位行，让恢复时钟走完；占用者是另一真实 MAC 的设备时沿用替换原则（漫游路径同理）。另有：手动恢复离线归档行不再被下一个引擎 tick 撤销（恢复会重启 `offline_since`）；周期模式恢复遵守同一 IP 守卫并在设置 periodic 标志之前检查（不再每 tick 重复 `pattern_learned` 事件 + WARN）；每 tick 的 IP 冲突警告降为 Debug；心跳不再探测归档行/合并墓碑（归档行的 `ip_address` 是历史——地址被重新分配后探测会让新占用者「替」它应答）；批量改状态跳过归档行/墓碑。
+- **悬空的已批准 MAC 别名会卡死该 MAC 的所有扫描**：已批准别名指向的目标行被删除后，`ResolveDeviceIdentity` 在正常查找之前就报错，静默丢弃该 MAC 的所有上报。现在别名会被撤销并回落到正常查找。
+- **启动对账生成的墓碑无法管理**：`ReconcileUnattributedDevices` 归档无 MAC 双胞胎时设置了 `identity_merged_into` 却没有合并记录——对所有列表不可见、无法恢复（`ErrIdentityMerged`）、无法删除、无撤销路径。现在以 `force_archive` 归档且不设身份墓碑（档案库中可见/可恢复/可删除）。
+- **`offline_since` 格式不一致**：心跳 `syncStatus` 与批量状态翻转写入 SQLite `CURRENT_TIMESTAMP`（`YYYY-MM-DD HH:MM:SS`），而其他写入方都用 RFC3339——字符串比较（`' ' < 'T'`）让同日的行看起来早于漫游孤儿宽限截止时间。两处写入方现改为 `scannerv2.DBTime`（RFC3339）。
+- **agent-rs `dir_writable` 探针竞态**：可写性探针文件名只用 pid，并发的 `capability()` 检查（并行测试，或自更新与启动检查相撞）在 create-new 上冲突，其中一个会误报目录不可写。探针名现在带每调用序号。
 - **仅身份证据导致的幽灵设备**：两套引擎过去把*任何*证据都当作在场（`len(evidence) > 0`）。于是一条内核 ARP 缓存、一个反向 DNS 应答、一个 DHCP 租约主机名或一条路由器 ARP 表记录都能让主机"在线"——在解析器对每个租约都回答 PTR 的网络里，整个 /24 被只有一条 DNS 应答背书的行填满，两个测试 center 的差距逐日拉大。现在仅身份证据只能丰富一条已存活的行，永远不能创建或维持它；DHCP 租约或路由器 ARP 目击必须先通过识别探测才会建行。
 - **被动观察永不过期**：center 与采集器的发现 seed 缓存会把每个旁听到的主机名/通告永久保留，一个曾经有过租约的地址会一直"存活"到进程重启。现在观察带时间戳并在 seed TTL 后过期；过期的在分类前就被丢弃（它描述的可能是该地址的上一个占用者）。
 

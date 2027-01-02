@@ -172,11 +172,22 @@ pub fn is_package_managed_path(path: &Path) -> bool {
     false
 }
 
+/// Per-call sequence for the writability probe file name. The probe is
+/// create-new + remove; a pid-only name collided between concurrent
+/// capability() checks in the same process (parallel tests, or a self-update
+/// racing the startup check): the second caller saw AlreadyExists and reported
+/// the directory as NOT writable.
+static WRITE_PROBE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 fn dir_writable(dir: &Path) -> bool {
     if fs::create_dir_all(dir).is_err() {
         return false;
     }
-    let probe = dir.join(format!(".write-probe-{}", std::process::id()));
+    let probe = dir.join(format!(
+        ".write-probe-{}-{}",
+        std::process::id(),
+        WRITE_PROBE_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
     match fs::OpenOptions::new().create_new(true).write(true).open(&probe) {
         Ok(_) => {
             let _ = fs::remove_file(&probe);

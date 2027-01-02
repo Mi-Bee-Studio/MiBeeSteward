@@ -43,6 +43,7 @@ func newSvc(t *testing.T, conn *sql.DB) *Service {
 	t.Helper()
 	return New(db.New(conn), config.ArchiveConfig{
 		OfflineDays:          7,
+		OfflineDaysNoMAC:     1, // normalized default: provisional (no-MAC) rows leave after 24h
 		RestoreOnlineMinutes: 60,
 		SweepIntervalSeconds: 60,
 	}, nil)
@@ -362,26 +363,70 @@ func TestSetPin_Validation(t *testing.T) {
 	require.ErrorIs(t, err, ErrInvalidPin)
 }
 
-// TestAutoArchive_NoMacDeviceSameRule: the unified-window decision (#663) —
-// no-MAC devices follow the same 7d threshold (the old 24h fast-prune is
-// gone).
-func TestAutoArchive_NoMacDeviceSameRule(t *testing.T) {
+// TestAutoArchive_ProvisionalNoMacShorterWindow: PROVISIONAL rows (no MAC —
+// an IP-keyed placeholder that never acquired an identity) auto-archive after
+// the shorter archive.offline_days_no_mac window (default 1d): they cannot
+// merge back into a real asset by MAC and would otherwise linger in the live
+// library for the full OfflineDays window. A MAC-bearing device of the same
+// age stays.
+func TestAutoArchive_ProvisionalNoMacShorterWindow(t *testing.T) {
 	conn, err := testutil.SetupTestDBFromSchema()
 	require.NoError(t, err)
 	t.Cleanup(func() { conn.Close() })
 	ctx := context.Background()
 
-	early := insertDevice(t, conn, "nomac-early", "scanner_v2", "offline", "", "192.0.2.16",
+	provisional := insertDevice(t, conn, "nomac-2d", "scanner_v2", "offline", "", "192.0.2.16",
 		ptr(time.Now().AddDate(0, 0, -2)), nil, nil)
-	late := insertDevice(t, conn, "nomac-late", "scanner_v2", "offline", "", "192.0.2.17",
-		ptr(time.Now().AddDate(0, 0, -9)), nil, nil)
+	withMAC := insertDevice(t, conn, "mac-2d", "scanner_v2", "offline", "aa:bb:cc:dd:ee:16", "192.0.2.18",
+		ptr(time.Now().AddDate(0, 0, -2)), nil, nil)
+	freshProvisional := insertDevice(t, conn, "nomac-1h", "scanner_v2", "offline", "", "192.0.2.19",
+		ptr(time.Now().Add(-time.Hour)), nil, nil)
 
 	newSvc(t, conn).runOnce(ctx)
 
-	earlyArchived, _, _ := deviceState(t, conn, early)
-	require.False(t, earlyArchived, "no-MAC device at 2d (unified 7d window) must stay")
-	lateArchived, _, _ := deviceState(t, conn, late)
-	require.True(t, lateArchived, "no-MAC device past 7d must be archived (same rule as with-MAC)")
+	arch, _, _ := deviceState(t, conn, provisional)
+	require.True(t, arch, "no-MAC provisional row past the 1d window must be archived")
+	arch, _, _ = deviceState(t, conn, withMAC)
+	require.False(t, arch, "MAC-bearing device at 2d stays inside the 7d window")
+	arch, _, _ = deviceState(t, conn, freshProvisional)
+	require.False(t, arch, "provisional row inside its 1d window stays")
+}
+
+// TestRestoreManually_NotReArchivedByNextTick: a manual restore of an offline
+// archived row used to be undone by the very next engine tick — the restore
+// left the stale (already past-threshold) offline_since in place, so
+// autoArchive re-archived it immediately. The restore now restarts the offline
+// clock; the row still re-archives once a FULL fresh window passes offline.
+func TestRestoreManually_NotReArchivedByNextTick(t *testing.T) {
+	conn, err := testutil.SetupTestDBFromSchema()
+	require.NoError(t, err)
+	t.Cleanup(func() { conn.Close() })
+	ctx := context.Background()
+
+	id := insertDevice(t, conn, "old-offline", "scanner_v2", "offline", "aa:bb:cc:dd:ee:31", "192.0.2.31",
+		ptr(time.Now().AddDate(0, 0, -10)), nil, nil)
+	svc := newSvc(t, conn)
+	svc.runOnce(ctx)
+	archived, _, _ := deviceState(t, conn, id)
+	require.True(t, archived, "auto-archived after 10d offline")
+
+	require.NoError(t, svc.RestoreDeviceManually(ctx, id, false))
+	archived, _, _ = deviceState(t, conn, id)
+	require.False(t, archived, "manual restore succeeded")
+
+	svc.runOnce(ctx)
+	archived, _, _ = deviceState(t, conn, id)
+	require.False(t, archived, "manual restore must not be undone by the next tick (offline clock restarted)")
+	require.Equal(t, int64(1), countEvents(t, conn, id, EventRestored, TriggerManual))
+	require.Equal(t, int64(1), countEvents(t, conn, id, EventArchived, TriggerAutoOffline), "no second auto-archive")
+
+	// Still genuinely offline: once a full fresh window passes it re-archives.
+	_, err = conn.ExecContext(ctx, `UPDATE devices SET offline_since = ? WHERE id = ?`,
+		time.Now().AddDate(0, 0, -8).UTC().Format(time.RFC3339), id)
+	require.NoError(t, err)
+	svc.runOnce(ctx)
+	archived, _, _ = deviceState(t, conn, id)
+	require.True(t, archived, "a restored-but-still-offline row re-archives after a full fresh window")
 }
 
 // TestRestoreManually_IPConflict (#737): an archived record's ip_address is

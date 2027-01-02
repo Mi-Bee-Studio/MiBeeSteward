@@ -133,19 +133,25 @@ func (q *Queries) InsertArchiveEvent(ctx context.Context, arg InsertArchiveEvent
 }
 
 const listArchivedDeviceOverrides = `-- name: ListArchivedDeviceOverrides :many
-SELECT id, COALESCE(archive_offline_days_override, 0) AS offline_days_override
+SELECT id, COALESCE(archive_offline_days_override, 0) AS offline_days_override,
+       ip_address, network_id
 FROM devices WHERE archived_at IS NOT NULL AND identity_merged_into IS NULL
 `
 
 type ListArchivedDeviceOverridesRow struct {
-	ID                  int64 `json:"id"`
-	OfflineDaysOverride int64 `json:"offline_days_override"`
+	ID                  int64  `json:"id"`
+	OfflineDaysOverride int64  `json:"offline_days_override"`
+	IpAddress           string `json:"ip_address"`
+	NetworkID           *int64 `json:"network_id"`
 }
 
 // Archived devices are re-evaluated every tick: a recognized pattern both
 // flags the device periodic AND auto-restores it out of the archive. The
 // threshold override rides along: the exemption only applies below the
-// max_threshold_days cap, evaluated per device.
+// max_threshold_days cap, evaluated per device. ip_address/network_id let the
+// restore pass honor the same live-IP-occupant guard as the auto/manual
+// restore paths (a slot that was meanwhile claimed by a live row would
+// otherwise violate the partial unique index on every tick).
 func (q *Queries) ListArchivedDeviceOverrides(ctx context.Context) ([]ListArchivedDeviceOverridesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listArchivedDeviceOverrides)
 	if err != nil {
@@ -155,7 +161,12 @@ func (q *Queries) ListArchivedDeviceOverrides(ctx context.Context) ([]ListArchiv
 	items := []ListArchivedDeviceOverridesRow{}
 	for rows.Next() {
 		var i ListArchivedDeviceOverridesRow
-		if err := rows.Scan(&i.ID, &i.OfflineDaysOverride); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.OfflineDaysOverride,
+			&i.IpAddress,
+			&i.NetworkID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -519,17 +530,26 @@ func (q *Queries) ListPeriodicDeviceStates(ctx context.Context) ([]ListPeriodicD
 
 const restoreArchivedDevice = `-- name: RestoreArchivedDevice :execrows
 UPDATE devices
-SET archived_at = NULL, online_since = NULL, updated_at = ?
+SET archived_at = NULL,
+    online_since = NULL,
+    offline_since = CASE WHEN status = 'offline' THEN ? ELSE NULL END,
+    updated_at = ?
 WHERE id = ? AND archived_at IS NOT NULL AND identity_merged_into IS NULL
 `
 
 type RestoreArchivedDeviceParams struct {
-	UpdatedAt time.Time `json:"updated_at"`
-	ID        int64     `json:"id"`
+	OfflineSince *time.Time `json:"offline_since"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+	ID           int64      `json:"id"`
 }
 
+// Restoring an OFFLINE row restarts its offline clock (offline_since = the
+// restore instant): the previous offline_since is often already past the
+// auto-archive threshold, and the very next engine tick would re-archive the
+// row right after the restore. A row that is online keeps offline_since NULL
+// (it has just been observed).
 func (q *Queries) RestoreArchivedDevice(ctx context.Context, arg RestoreArchivedDeviceParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, restoreArchivedDevice, arg.UpdatedAt, arg.ID)
+	result, err := q.db.ExecContext(ctx, restoreArchivedDevice, arg.OfflineSince, arg.UpdatedAt, arg.ID)
 	if err != nil {
 		return 0, err
 	}

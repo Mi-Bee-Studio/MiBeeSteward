@@ -280,6 +280,17 @@ func GetProber(method, community, oid string) probe.Prober {
 // LEFT JOIN so legacy devices with no network_id (d.network_id NULL → n NULL)
 // are still probed by the center.
 //
+// Archived rows and merge tombstones are excluded too:
+//   - parked rows ('#park:<id>') hold no address;
+//   - archived rows' ip_address is HISTORY. Probing it after the address was
+//     reassigned makes the new occupant "answer for" the archived device: the
+//     row flips online, the archive engine starts its restore clock, and the
+//     IP-conflict guard skips the restore forever (a stuck archived+online row
+//     plus a per-tick warning). An archived device returns to the library only
+//     through a scan/passive observation that matches ITS MAC (MAC-primary
+//     resolver), never through an IP-keyed probe;
+//   - tombstones are invisible to the whole lifecycle.
+//
 // Defined as raw SQL (not sqlc) because sqlc's SQLite parser truncates queries
 // whose WHERE clause contains an empty-string literal (”), see the NOTE in
 // db/queries/heartbeat_configs.sql.
@@ -299,6 +310,8 @@ JOIN devices d ON d.id = hc.device_id
 LEFT JOIN networks n ON n.id = d.network_id
 WHERE hc.enabled = 1
   AND (n.agent_id IS NULL OR n.agent_id = '')
+  AND d.archived_at IS NULL
+  AND d.identity_merged_into IS NULL
   AND d.ip_address <> '' AND d.ip_address NOT LIKE '#park:%'`
 
 // probeConfig wraps a heartbeat config row with the device's CURRENT ip_address
@@ -712,21 +725,28 @@ func (s *HeartbeatService) syncStatus(ctx context.Context) {
 	}
 	for _, c := range changed {
 		// Stamp offline_since on the online→offline flip and clear it on
-		// offline→online, so the silent-device retention sweep (issue #117) has
-		// an authoritative "how long has this device had no heartbeat" signal.
-		// The CASE evaluates against the row's CURRENT status, so a no-op write
-		// (status unchanged, shouldn't happen here, lastSynced guards it, but
-		// defensive) leaves offline_since untouched.
+		// offline→online, so the archive engine (and the roamed-orphan sweep)
+		// has an authoritative "how long has this device had no heartbeat"
+		// signal. The CASE evaluates against the row's CURRENT status, so a
+		// no-op write (status unchanged, shouldn't happen here, lastSynced
+		// guards it, but defensive) leaves offline_since untouched.
+		//
+		// The stamp is RFC3339 (scannerv2.DBTime) like every other engine
+		// writer: SQLite's CURRENT_TIMESTAMP emits "YYYY-MM-DD HH:MM:SS",
+		// which string-compares as OLDER than any same-day RFC3339 cutoff
+		// (' ' < 'T') — the roamed-orphan sweep's 10-minute grace window
+		// silently did not hold for rows stamped here.
+		now := scannerv2.DBTime(time.Now())
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE devices SET
 				status = ?,
 				offline_since = CASE
-					WHEN ? = 'offline' AND status != 'offline' THEN CURRENT_TIMESTAMP
+					WHEN ? = 'offline' AND status != 'offline' THEN ?
 					WHEN ? = 'online' THEN NULL
 					ELSE offline_since
 				END,
-				updated_at = CURRENT_TIMESTAMP
-			WHERE id = ?`, c.status, c.status, c.status, c.id); err != nil {
+				updated_at = ?
+			WHERE id = ?`, c.status, c.status, now, c.status, now, c.id); err != nil {
 			slog.Error("syncStatus update failed", "device_id", c.id, "error", err)
 		}
 	}

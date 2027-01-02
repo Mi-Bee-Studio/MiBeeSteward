@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -325,6 +326,52 @@ func TestBatchService_UpdateDeviceStatuses_Success(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "online", status)
 	}
+}
+
+// Archived rows (and merge tombstones) are never touched by a manual batch
+// status write: setting an archived row 'online' by hand would start its
+// restore clock without any observation of the device.
+func TestBatchService_UpdateDeviceStatuses_SkipsArchived(t *testing.T) {
+	d := setupBatchTestDB(t)
+	defer d.Close()
+
+	auditRepo := NewAuditRepository(d)
+	svc := NewBatchService(d, auditRepo)
+	ctx := context.Background()
+
+	ids := batchInsertDevices(t, d, 1)
+	_, err := d.ExecContext(ctx, `UPDATE devices SET archived_at = CURRENT_TIMESTAMP WHERE id = ?`, ids[0])
+	require.NoError(t, err)
+
+	updated, err := svc.UpdateDeviceStatuses(ctx, ids, "online", 1)
+	require.NoError(t, err)
+	assert.Equal(t, int64(0), updated, "archived rows must not be changed by a batch status update")
+	var status string
+	require.NoError(t, d.QueryRowContext(ctx, "SELECT status FROM devices WHERE id = ?", ids[0]).Scan(&status))
+	assert.Equal(t, "unknown", status, "status of the archived row is untouched")
+}
+
+// The offline_since stamp written by a batch status flip is RFC3339 (the
+// format every other engine writer uses), not SQLite CURRENT_TIMESTAMP's
+// space-separated form.
+func TestBatchService_UpdateDeviceStatuses_OfflineSinceRFC3339(t *testing.T) {
+	d := setupBatchTestDB(t)
+	defer d.Close()
+
+	auditRepo := NewAuditRepository(d)
+	svc := NewBatchService(d, auditRepo)
+	ctx := context.Background()
+
+	ids := batchInsertDevices(t, d, 1)
+	updated, err := svc.UpdateDeviceStatuses(ctx, ids, "offline", 1)
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), updated)
+
+	var since sql.NullString
+	require.NoError(t, d.QueryRowContext(ctx, "SELECT CAST(offline_since AS TEXT) FROM devices WHERE id = ?", ids[0]).Scan(&since))
+	require.True(t, since.Valid, "offline_since must be stamped on the flip")
+	_, perr := time.Parse(time.RFC3339, since.String)
+	assert.NoError(t, perr, "offline_since must be RFC3339 (got %q)", since.String)
 }
 
 func TestBatchService_UpdateDeviceStatuses_AllValidStatuses(t *testing.T) {

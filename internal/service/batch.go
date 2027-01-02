@@ -15,9 +15,11 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"mibee-steward/internal/db"
 	"mibee-steward/internal/domain"
+	"mibee-steward/internal/service/scannerv2"
 )
 
 var (
@@ -118,10 +120,17 @@ func (s *BatchService) UpdateDeviceStatuses(ctx context.Context, ids []int64, st
 
 	// Use raw SQL for batch status update, more efficient than looping UpdateDevice
 	// since we only change one field. status is bound 3×: once for SET, twice for
-	// the offline_since CASE branches (flip-to-offline stamps, flip-to-online clears).
+	// the offline_since CASE branches (flip-to-offline stamps, flip-to-online
+	// clears). The stamp is RFC3339 (scannerv2.DBTime) like every other engine
+	// writer — SQLite CURRENT_TIMESTAMP emits a space-separated form that
+	// string-compares as OLDER than any same-day RFC3339 cutoff. Archived rows
+	// and merge tombstones are excluded: a manual status write on an archived
+	// row must not start its restore clock (only an observation of the device
+	// itself may), and tombstones are invisible to the lifecycle.
+	now := scannerv2.DBTime(time.Now())
 	placeholders := make([]string, len(ids))
-	args := make([]interface{}, 0, len(ids)+3)
-	args = append(args, status, status, status)
+	args := make([]interface{}, 0, len(ids)+5)
+	args = append(args, status, status, now, status, now)
 	for i, id := range ids {
 		placeholders[i] = "?"
 		args = append(args, id)
@@ -131,12 +140,12 @@ func (s *BatchService) UpdateDeviceStatuses(ctx context.Context, ids []int64, st
 		`UPDATE devices SET
 			status = ?,
 			offline_since = CASE
-				WHEN ? = 'offline' AND status != 'offline' THEN CURRENT_TIMESTAMP
+				WHEN ? = 'offline' AND status != 'offline' THEN ?
 				WHEN ? = 'online' THEN NULL
 				ELSE offline_since
 			END,
-			updated_at = CURRENT_TIMESTAMP
-		WHERE id IN (%s)`,
+			updated_at = ?
+		WHERE id IN (%s) AND archived_at IS NULL AND identity_merged_into IS NULL`,
 		strings.Join(placeholders, ","),
 	)
 

@@ -194,6 +194,9 @@ func (s *Service) effectiveCfg() config.ArchiveConfig {
 	if overlay.OfflineDays > 0 {
 		cfg.OfflineDays = overlay.OfflineDays
 	}
+	if overlay.OfflineDaysNoMAC > 0 {
+		cfg.OfflineDaysNoMAC = overlay.OfflineDaysNoMAC
+	}
 	if overlay.RestoreOnlineMinutes > 0 {
 		cfg.RestoreOnlineMinutes = overlay.RestoreOnlineMinutes
 	}
@@ -229,6 +232,15 @@ func (s *Service) autoArchive(ctx context.Context, cfg config.ArchiveConfig) {
 		thresholdDays := cfg.OfflineDays
 		if c.OfflineDaysOverride > 0 {
 			thresholdDays = int(c.OfflineDaysOverride)
+		}
+		// Provisional rows (no MAC) leave the live library much sooner: an
+		// IP-keyed placeholder that never acquired an identity cannot merge
+		// back into a real asset by MAC, and if the device returns WITH a MAC
+		// the scan creates its own row anyway (archived rows are slot-
+		// invisible). Holding them for the full OfflineDays window is how
+		// transient DHCP/ICMP blips linger in the inventory.
+		if c.MacAddress == "" && cfg.OfflineDaysNoMAC > 0 && thresholdDays > cfg.OfflineDaysNoMAC {
+			thresholdDays = cfg.OfflineDaysNoMAC
 		}
 		if c.OfflineSince == nil || c.OfflineSince.After(now.AddDate(0, 0, -thresholdDays)) {
 			continue
@@ -308,12 +320,18 @@ func (s *Service) restoreCheck(ctx context.Context, cfg config.ArchiveConfig) {
 		if _, err := s.queries.FindLiveIPOccupant(ctx, db.FindLiveIPOccupantParams{
 			IpAddress: r.IpAddress, ID: r.ID, NetworkID: r.NetworkID,
 		}); err == nil {
-			s.logger.Warn("archive: restore skipped, recorded IP now held by an active device",
+			// The slot is held by a live row (a leftover placeholder whose
+			// own scan has not parked it yet, a same-MAC duplicate, or a new
+			// device that moved in). Restoring would violate the partial
+			// unique index, so skip — at Debug, not Warn: an archived row
+			// can sit in this state for as long as the occupant lives and a
+			// per-tick warning is pure log spam.
+			s.logger.Debug("archive: restore skipped, recorded IP now held by an active device",
 				"device_id", r.ID, "ip", r.IpAddress)
 			continue
 		}
 		if _, err := s.queries.RestoreArchivedDevice(ctx, db.RestoreArchivedDeviceParams{
-			UpdatedAt: now, ID: r.ID,
+			OfflineSince: &now, UpdatedAt: now, ID: r.ID,
 		}); err != nil {
 			s.logger.Warn("archive: restore write failed", "device_id", r.ID, "error", err)
 			continue
@@ -421,7 +439,7 @@ func (s *Service) RestoreDeviceManually(ctx context.Context, id int64, force boo
 		return ErrIPConflict
 	}
 	if _, err := s.queries.RestoreArchivedDevice(ctx, db.RestoreArchivedDeviceParams{
-		UpdatedAt: now, ID: id,
+		OfflineSince: &now, UpdatedAt: now, ID: id,
 	}); err != nil {
 		return fmt.Errorf("restore device: %w", err)
 	}

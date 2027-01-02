@@ -304,3 +304,58 @@ func TestReconcile_ParkedRowsNotMismatches(t *testing.T) {
 	require.Equal(t, "192.168.1.20", mismatches[0].IP)
 	_ = parked
 }
+
+// TestReconcile_ArchivedRowsNotMismatches: an archived row's ip_address is
+// history — it may legitimately lie outside the network's current cidr. It is
+// never drift, and CleanupGhosts must never physically delete an archive
+// record.
+func TestReconcile_ArchivedRowsNotMismatches(t *testing.T) {
+	dbConn, err := testutil.SetupTestDBFromSchema()
+	require.NoError(t, err)
+	defer dbConn.Close()
+
+	net62 := addNetwork(t, dbConn, "lan-62", "192.168.2.0/24")
+	addDevice(t, dbConn, "192.168.2.5", net62) // in-network live device
+	// Archived row whose recorded (historical) address lies outside the cidr;
+	// a live canonical copy with the same MAC exists elsewhere, so the ghost
+	// cleanup WOULD have deleted it had it still been selected as a mismatch.
+	_, err = dbConn.Exec(`INSERT INTO devices (name, ip_address, network_id, status, type, device_uuid, mac_address, archived_at)
+		VALUES ('archived-old', '192.168.1.20', ?, 'offline', 'other', 'rc-archived-1', 'aa:bb:cc:dd:ee:20', CURRENT_TIMESTAMP)`, net62)
+	require.NoError(t, err)
+	_, err = dbConn.Exec(`INSERT INTO devices (name, ip_address, network_id, status, type, device_uuid, mac_address)
+		VALUES ('canonical', '192.168.2.20', ?, 'online', 'other', 'rc-canonical-1', 'aa:bb:cc:dd:ee:20')`, net62)
+	require.NoError(t, err)
+
+	svc := New(dbConn, 0, nil, nil)
+	mismatches, err := svc.Reconcile(context.Background())
+	require.NoError(t, err)
+	require.Empty(t, mismatches, "archived rows are history, never network drift")
+
+	_, err = svc.CleanupGhosts(context.Background())
+	require.NoError(t, err)
+	var kept int64
+	require.NoError(t, dbConn.QueryRow(`SELECT COUNT(*) FROM devices WHERE device_uuid = 'rc-archived-1'`).Scan(&kept))
+	require.Equal(t, int64(1), kept, "archive record must survive the ghost cleanup")
+}
+
+// TestCleanupReservedAddressDevices_KeepsArchived: an archived row parked at a
+// reserved address (network/broadcast) is inert history — the reserved-address
+// sweep deletes live junk only.
+func TestCleanupReservedAddressDevices_KeepsArchived(t *testing.T) {
+	dbConn, err := testutil.SetupTestDBFromSchema()
+	require.NoError(t, err)
+	t.Cleanup(func() { dbConn.Close() })
+
+	net63 := addNetwork(t, dbConn, "lan-63", "192.168.1.0/24")
+	_, err = dbConn.Exec(`INSERT INTO devices (name, ip_address, network_id, status, type, device_uuid, archived_at)
+		VALUES ('archived-bcast', '192.168.1.255', ?, 'offline', 'other', 'rc-archived-bcast', CURRENT_TIMESTAMP)`, net63)
+	require.NoError(t, err)
+
+	svc := New(dbConn, 0, nil, nil)
+	removed, err := svc.CleanupReservedAddressDevices(context.Background())
+	require.NoError(t, err)
+	require.Empty(t, removed, "nothing live to remove")
+	var kept int64
+	require.NoError(t, dbConn.QueryRow(`SELECT COUNT(*) FROM devices WHERE device_uuid = 'rc-archived-bcast'`).Scan(&kept))
+	require.Equal(t, int64(1), kept, "archived row at a reserved address must stay")
+}
