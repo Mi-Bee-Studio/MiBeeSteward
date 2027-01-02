@@ -306,13 +306,12 @@ func (s *Service) restoreCheck(ctx context.Context, cfg config.ArchiveConfig) {
 		if ctx.Err() != nil {
 			return
 		}
-		if r.ArchivePin == PinForceArchive {
-			continue
-		}
 		// IP-conflict guard (#737): the archived device's recorded address may
 		// meanwhile have been claimed by an active device. Auto-restore skips
 		// (the row stays archived, the claim stays visible); a manual restore
-		// surfaces the conflict to the user as a 409.
+		// surfaces the conflict to the user as a 409. Runs BEFORE the pin
+		// check: the stale-online self-heal below must reach force_archive
+		// rows too (clearing a bogus online status does not touch the pin).
 		if _, err := s.queries.FindLiveIPOccupant(ctx, db.FindLiveIPOccupantParams{
 			IpAddress: r.IpAddress, ID: r.ID, NetworkID: r.NetworkID,
 		}); err == nil {
@@ -331,6 +330,12 @@ func (s *Service) restoreCheck(ctx context.Context, cfg config.ArchiveConfig) {
 				s.logger.Debug("archive: normalized archived row stuck online behind a live IP occupant",
 					"device_id", r.ID, "ip", r.IpAddress)
 			}
+			continue
+		}
+		// force_archive pins are never auto-restored (they may legitimately be
+		// online at their own address — "archived even while online"); the
+		// stale-online normalization above still applies to them.
+		if r.ArchivePin == PinForceArchive {
 			continue
 		}
 		if r.OnlineSince == nil || r.OnlineSince.After(cutoff) {
